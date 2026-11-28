@@ -237,3 +237,31 @@ func (s *Store) inTx(ctx context.Context, fn func(tx *sql.Tx) error) (err error)
 	}
 	return nil
 }
+
+// LastQSOSync returns when QSOs were last synced with LoTW without error,
+// and false if they never were.
+func (s *Store) LastQSOSync(ctx context.Context) (time.Time, bool, error) {
+	var text string
+	err := s.db.QueryRowContext(ctx, "SELECT synced_at FROM lotw_qso_sync WHERE id = 1").Scan(&text)
+	if errors.Is(err, sql.ErrNoRows) {
+		return time.Time{}, false, nil
+	}
+	if err != nil {
+		return time.Time{}, false, fmt.Errorf("lotw: last qso sync: %w", err)
+	}
+	at, err := feed.ParseTime(text)
+	if err != nil {
+		return time.Time{}, false, fmt.Errorf("lotw: last qso sync: %w", err)
+	}
+	return at, true, nil
+}
+
+// RecordQSOSync stores t, to the second, as the time QSOs were last synced
+// with LoTW.
+func (s *Store) RecordQSOSync(ctx context.Context, t time.Time) error {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO lotw_qso_sync (id, synced_at) VALUES (1, ?)
+		ON CONFLICT (id) DO UPDATE SET synced_at = excluded.synced_at`, feed.FormatTime(t)); err != nil {
+		return fmt.Errorf("lotw: record qso sync: %w", err)
+	}
+	return nil
+}
