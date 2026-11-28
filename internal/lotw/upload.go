@@ -25,7 +25,7 @@ const maxResponseBytes = 1 << 20
 
 // ErrUploadRejected reports a TQ8 file that LoTW did not accept. The error
 // that wraps it carries the reason LoTW gave.
-var ErrUploadRejected = errors.New("lotw: upload rejected")
+var ErrUploadRejected = errors.New("rejected")
 
 // Markers that LoTW puts in its upload response page.
 var (

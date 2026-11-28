@@ -31,12 +31,12 @@ const reportHeader = "ARRL Logbook of the World Status Report"
 
 var (
 	// ErrAuth reports a LoTW username or password that LoTW rejected.
-	ErrAuth = errors.New("lotw: username or password incorrect")
+	ErrAuth = errors.New("username or password incorrect")
 	// ErrRateLimit reports that LoTW refused the request because too many
 	// were made recently.
-	ErrRateLimit = errors.New("lotw: page request limit reached; try again later")
+	ErrRateLimit = errors.New("page request limit reached; try again later")
 	// ErrReportTooLarge reports a report longer than the client limit.
-	ErrReportTooLarge = errors.New("lotw: report is larger than the size limit")
+	ErrReportTooLarge = errors.New("report is larger than the size limit")
 )
 
 // ReportClient downloads LoTW reports of confirmed QSOs.
