@@ -359,13 +359,15 @@ The index keys follow NeoMutt's generic menu.
 | `enter`                   | [Show the QSO](#showing-a-qso) in the pager        |
 | `e`                       | [Edit the QSO](#editing-a-qso)                     |
 | `A`                       | [Enter QSOs as FLE](#fast-log-entry) in `$EDITOR`  |
+| `W`                       | [Sync the logbook with LoTW](#lotw-sync)           |
 | `r`                       | [Set the rig](#rig-control)                        |
 | `?` / `F1`                | [Show every key](#help)                            |
 | `q` / `ctrl+c`            | Quit                                               |
 
 Keys are case-sensitive. `ctrl+l` keeps the cursor on the same QSO if it
 still exists, and redraws the whole screen, which fixes a display the
-terminal has drawn wrong. `r` is only available when rig control is on. In
+terminal has drawn wrong. `r` is only available when rig control is on, and
+`W` only when [LoTW](#lotw-sync) is configured. In
 a prompt, press `enter` to submit or `esc` to cancel.
 
 ### Help
@@ -719,6 +721,80 @@ The passwords live in the config file, so keep it private with
 can be read by group or others. To keep the passwords out of the file, set
 `JSTLOGGER_QRZ_PASSWORD` and `JSTLOGGER_HAMQTH_PASSWORD` instead; they
 override the file. `--print-config` masks the passwords.
+
+### LoTW sync
+
+jstlogger uploads QSOs to the ARRL's [Logbook of The
+World](https://lotw.arrl.org) and brings confirmations back, without
+TQSL. It signs the uploads itself with your LoTW callsign certificate.
+
+Uploads need a certificate for each station callsign, exported from TQSL
+as a `.p12` file **with no password**. Put it in
+`~/.config/jstlogger/lotw/` (or `$XDG_CONFIG_HOME/jstlogger/lotw/`), where
+jstlogger finds every `.p12` and reads the callsign from the certificate
+itself, or name it in the config. The file holds your private key, so
+jstlogger refuses one that group or others can read; run `chmod 600` on
+it. Downloading confirmations needs your LoTW username and password.
+
+```toml
+[lotw]
+username = "W1AW"
+password = "..."                         # Or set JSTLOGGER_LOTW_PASSWORD
+
+[lotw.certificates]                      # Callsign -> .p12, overriding the default directory
+W1AW     = "~/certs/W1AW.p12"
+"W1AW/4" = "~/certs/W1AW-4.p12"
+
+[stations.home]
+callsign = "W1AW"
+state = "CT"
+county = "Hartford"                      # LoTW needs the county for US stations
+```
+
+The station details LoTW wants (grid, zones, state, county or province)
+come from each QSO, and from its station profile where the QSO has none.
+A callsign can have several certificates, such as after a renewal or a
+move; each QSO is signed with the one whose DXCC entity and QSO dates fit
+it.
+
+`W` syncs the whole logbook, and `;w` the marked QSOs only. After a y/N
+question, jstlogger:
+
+1. **Uploads** each QSO whose LoTW sent status is empty, `N`, `R` or `Q`,
+   in batches, showing `Uploading 120/450… esc to stop`. A QSO is skipped
+   when no certificate covers its station callsign, the certificate is
+   for another DXCC entity or has expired, or the QSO date is outside the
+   certificate's QSO dates. Uploaded QSOs are marked sent today.
+2. **Downloads** the confirmations, showing `Downloading confirmations…`.
+   Each one is matched to a QSO by station callsign, call, band, mode and
+   a start time within 15 minutes, and marks it received. Empty grid,
+   state, county, zones and DXCC fields are filled in from the
+   confirmation; values the QSO already has are kept. A confirmation that
+   matches no QSO is counted, never added as a new QSO.
+
+The status line then sums it up, such as `312 uploaded, 9 skipped (no
+certificate), 41 confirmed, 2 unmatched`. `esc` stops a sync. A bad
+login, a network failure or an unreadable certificate stops it too, with
+the reason. With `;w`, a sync that finishes unmarks the QSOs it uploaded
+or found already sent, and leaves the skipped ones marked. A sync that
+stops early leaves every QSO marked, so pressing `;w` again retries it. To sync from a script or
+cron job, run `jstlogger --sync-lotw-qsos`, which prints the same summary.
+Only one sync, with LoTW or the callbook (`;c`), runs at a time.
+
+Some things to know:
+
+- **Sent means accepted for processing.** LoTW checks uploads later and
+  gives no answer for each QSO, so a QSO it rejects still shows as sent.
+  To upload one again, clear its LoTW sent status and sync.
+- **Confirmations are fetched incrementally.** `W` only asks for
+  confirmations newer than the latest LoTW received date in the logbook,
+  including dates set by hand or by an ADIF import. A confirmation dated
+  before that is never fetched. To recover one, mark its QSOs and press
+  `;w`, which asks for every confirmation of QSOs since the earliest marked
+  one.
+- **Don't sync too often.** The ARRL asks for no more than one sync every
+  hour or two; the y/N question warns when the last one was less than an
+  hour ago.
 
 ### ADIF import and export
 
