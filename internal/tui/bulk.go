@@ -47,7 +47,8 @@ type indexBulkMsg struct {
 }
 
 // bulkFuncs returns the bulk operations on the marked QSOs, which the
-// mark-prefix runs. The sync with the callbook needs a callbook.
+// mark-prefix runs. The sync with the callbook needs a callbook, and the
+// sync with LoTW a LoTW syncer.
 func (m Model) bulkFuncs() []markedFunc {
 	k := m.indexKeys
 	funcs := []markedFunc{
@@ -64,6 +65,9 @@ func (m Model) bulkFuncs() []markedFunc {
 	}
 	if m.callbook != nil {
 		funcs = append(funcs, markedFunc{keys: k.BulkSync, run: Model.askSync})
+	}
+	if m.lotwSyncer != nil {
+		funcs = append(funcs, markedFunc{keys: k.BulkSyncLoTW, run: Model.askLoTWSync})
 	}
 	return funcs
 }

@@ -173,7 +173,9 @@ type indexKeyMap struct {
 	SearchNext     key.Binding
 	SearchOpposite key.Binding
 	Delete         key.Binding
-	MarkPrefix     key.Binding
+	// SyncLoTW syncs the whole logbook with LoTW.
+	SyncLoTW   key.Binding
+	MarkPrefix key.Binding
 	// PrefixCancel cancels the mark-prefix. It has no help, so help does not
 	// list it.
 	PrefixCancel key.Binding
@@ -184,6 +186,8 @@ type indexKeyMap struct {
 	BulkTag    key.Binding
 	BulkUntag  key.Binding
 	BulkSync   key.Binding
+	// BulkSyncLoTW syncs the marked QSOs with LoTW.
+	BulkSyncLoTW key.Binding
 }
 
 // defaultIndexKeys returns the index keybindings, disabled, and so hidden
@@ -312,6 +316,10 @@ func defaultIndexKeys(enabled bool) indexKeyMap {
 			key.WithKeys("d"),
 			key.WithHelp("d", "delete"),
 		),
+		SyncLoTW: key.NewBinding(
+			key.WithKeys("W"),
+			key.WithHelp("W", "sync with LoTW"),
+		),
 		MarkPrefix: key.NewBinding(
 			key.WithKeys(";"),
 			key.WithHelp(";", "mark-prefix"),
@@ -339,14 +347,18 @@ func defaultIndexKeys(enabled bool) indexKeyMap {
 			key.WithKeys("c"),
 			key.WithHelp(";c", "sync marked with callbook"),
 		),
+		BulkSyncLoTW: key.NewBinding(
+			key.WithKeys("w"),
+			key.WithHelp(";w", "sync marked with LoTW"),
+		),
 	}
 	for _, b := range []*key.Binding{
 		&k.Next, &k.Prev, &k.NextPage, &k.PrevPage, &k.HalfDown, &k.HalfUp,
 		&k.NextLine, &k.PrevLine, &k.TopPage, &k.MiddlePage, &k.BottomPage,
 		&k.First, &k.Last, &k.Jump, &k.Open, &k.NewQSO, &k.FLE, &k.Edit, &k.Mark, &k.MarkPattern, &k.UnmarkPattern,
 		&k.Limit, &k.Sort, &k.SortReverse, &k.Reload, &k.Search, &k.SearchReverse, &k.SearchNext,
-		&k.SearchOpposite, &k.Delete, &k.MarkPrefix, &k.PrefixCancel,
-		&k.BulkDelete, &k.BulkSave, &k.BulkTag, &k.BulkUntag, &k.BulkSync,
+		&k.SearchOpposite, &k.Delete, &k.SyncLoTW, &k.MarkPrefix, &k.PrefixCancel,
+		&k.BulkDelete, &k.BulkSave, &k.BulkTag, &k.BulkUntag, &k.BulkSync, &k.BulkSyncLoTW,
 	} {
 		b.SetEnabled(enabled)
 	}
@@ -367,12 +379,12 @@ func (k indexKeyMap) sections() []helpSection {
 			k.Next, k.Prev, k.NextLine, k.PrevLine, k.NextPage, k.PrevPage, k.HalfDown, k.HalfUp,
 			k.TopPage, k.MiddlePage, k.BottomPage, k.First, k.Last, k.Jump,
 		}},
-		{"QSOs", []key.Binding{k.Open, k.NewQSO, k.FLE, k.Edit, k.Delete}},
+		{"QSOs", []key.Binding{k.Open, k.NewQSO, k.FLE, k.Edit, k.Delete, k.SyncLoTW}},
 		{"view", []key.Binding{k.Limit, k.Sort, k.SortReverse, k.Reload}},
 		{"search", []key.Binding{k.Search, k.SearchReverse, k.SearchNext, k.SearchOpposite}},
 		{"marks", []key.Binding{
 			k.Mark, k.MarkPattern, k.UnmarkPattern, k.MarkPrefix,
-			k.BulkDelete, k.BulkSave, k.BulkTag, k.BulkUntag, k.BulkSync,
+			k.BulkDelete, k.BulkSave, k.BulkTag, k.BulkUntag, k.BulkSync, k.BulkSyncLoTW,
 		}},
 	}
 }

@@ -56,8 +56,8 @@ type callbookSyncStepMsg struct {
 // askSync asks whether to look up the marked QSOs in the callbook. A yes
 // looks up the QSOs the question counted. Only one sync runs at a time.
 func (m Model) askSync(ids []int64) (Model, tea.Cmd) {
-	if m.sync != nil {
-		m.idx.msg = msgSyncRunning
+	if busy := m.syncRunning(); busy != "" {
+		m.idx.msg = busy
 		return m, nil
 	}
 	q := fmt.Sprintf("Look up %s in the callbook? [y/N]", countQSOs(len(ids)))
@@ -69,8 +69,8 @@ func (m Model) askSync(ids []int64) (Model, tea.Cmd) {
 // startSync starts looking up the QSOs with the given IDs in the callbook,
 // the first of them at once.
 func (m Model) startSync(ids []int64) (Model, tea.Cmd) {
-	if m.sync != nil {
-		m.idx.msg = msgSyncRunning
+	if busy := m.syncRunning(); busy != "" {
+		m.idx.msg = busy
 		return m, nil
 	}
 	m.syncGen++
