@@ -350,9 +350,13 @@ func (h helpModal) view(st styles, width, height int) string {
 }
 
 // contextKeys returns the keybindings in effect, which the footer and the
-// help modal show: the open rig modal's, or else the open FLE dialog's, or
-// else the open prompt's, or else the New QSO screen's or its open pick
-// list's, or else the global keys and the pager's or the index's.
+// help modal show. The first of these that applies wins:
+//
+//   - the keys of the open rig modal
+//   - the keys of the open FLE dialog
+//   - the keys of the open prompt
+//   - the keys of the open pick list, or else of the New QSO screen
+//   - the global keys, with the keys of the pager or else of the index
 func (m Model) contextKeys() helpKeyMap {
 	if m.rigModal.open {
 		return m.rigModal.keys()

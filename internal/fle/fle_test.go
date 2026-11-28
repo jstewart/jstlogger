@@ -200,8 +200,8 @@ func TestParseIgnored(t *testing.T) {
 	tests := []struct {
 		name string
 		text string
-		// want are the ignored lines; a reason is checked to contain the
-		// wanted one.
+		// want lists the lines expected to be ignored. Each reason only
+		// needs to contain the wanted one.
 		want []Ignored
 		// calls are the calls of the QSOs parsed.
 		calls []string

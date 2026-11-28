@@ -108,8 +108,9 @@ type Model struct {
 	// entry is the New QSO screen, shown in the body in place of the index
 	// while open.
 	entry entry
-	// fle shows the QSOs entered as Fast Log Entry text, over the body,
-	// while open, and fleSaving is true while they are saved.
+	// fle is the dialog, drawn over the body while open, that shows the
+	// QSOs entered as Fast Log Entry text. fleSaving is true while those
+	// QSOs are being saved.
 	fle       fleDialog
 	fleSaving bool
 	// stations are the station profiles the New QSO screen picks our side

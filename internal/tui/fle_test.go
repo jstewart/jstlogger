@@ -34,9 +34,9 @@ var fleNow = time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 // line the parser can't read, line 4.
 const fleText = "date 2026-11-27\n20m cw\n1000 K1ABC 599 579\n1001 ???\n40m ft4\n1005 W1AW\n"
 
-// newFLEModel returns a model on a logbook of n QSOs, its editor $VISUAL
-// set to visual, and temporary files made in a directory of the test's
-// own, which it returns.
+// newFLEModel returns a model on a logbook of n QSOs, with $VISUAL set to
+// visual. Temporary files go in a directory of the test's own, which is
+// also returned.
 func newFLEModel(t *testing.T, n int, visual string, opts ...Option) (Model, *logbook.SQLiteStore, string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -96,7 +96,8 @@ func runFLESave(t *testing.T, m Model, cmd tea.Cmd) Model {
 	return m
 }
 
-// fleDialogText returns the plain FLE dialog as drawn over the body.
+// fleDialogText returns the FLE dialog as drawn over the body, without
+// styles.
 func fleDialogText(t *testing.T, m Model) string {
 	t.Helper()
 	require.True(t, m.fle.open)
@@ -158,7 +159,7 @@ func TestFLEBlankEditThenEditorErrorOpensNothing(t *testing.T) {
 	m = enterFLE(t, m, dir, fleText)
 	require.True(t, m.fle.open)
 
-	// e, then the text is blanked.
+	// Press e, then blank the text.
 	m, _ = update(t, m, tea.KeyPressMsg{Code: 'e', Text: "e"})
 	paths := tempFiles(t, dir)
 	require.Len(t, paths, 1)
@@ -166,7 +167,7 @@ func TestFLEBlankEditThenEditorErrorOpensNothing(t *testing.T) {
 	m, _ = update(t, m, fleEditedMsg{path: paths[0]})
 	require.False(t, m.fle.open)
 
-	// A, then the editor fails.
+	// Press A, then have the editor fail.
 	m, _, path := openFLE(t, m, dir)
 	m, _ = update(t, m, fleEditedMsg{path: path, err: errors.New("exit status 1")})
 

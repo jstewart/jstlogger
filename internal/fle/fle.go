@@ -20,7 +20,7 @@ import (
 	"jstlogger/internal/qsoentry"
 )
 
-// Options sets what Parse needs from outside the text.
+// Options holds what Parse needs besides the text.
 type Options struct {
 	// Now is the current time. The date is Now's UTC date until a line
 	// sets another, and a QSO can't start after Now.
@@ -77,15 +77,15 @@ var (
 	potaRef = regexp.MustCompile(`^[A-Z0-9]{1,4}-\d{4,5}(@[A-Z0-9-]+)?$`)
 )
 
-// state is what carries from one line to the next.
+// state holds what carries over from one line to the next.
 type state struct {
 	// date is the date of the next QSO, midnight UTC.
 	date time.Time
-	// band, freq, mode and submode are as the form takes them; freq is in
-	// MHz as typed.
+	// band, freq, mode and submode are the values for the QSO form; freq is
+	// in MHz, as typed.
 	band, freq, mode, submode string
-	// haveTime is set once a QSO has had a full time, and hour and minute
-	// are the time of the last QSO.
+	// haveTime is set once a QSO has been given a full time. hour and
+	// minute are the time of the last QSO.
 	haveTime     bool
 	hour, minute int
 }
@@ -165,11 +165,11 @@ func (s state) line(line string, opts Options) (state, *logbook.QSO, error) {
 	return next, &q, nil
 }
 
-// closers are the brackets a token may start with, which run to their
-// closing bracket, spaces and all.
+// closers maps each bracket that can start a token to its closing
+// bracket. Such a token runs to the closing bracket, spaces included.
 var closers = map[byte]byte{'<': '>', '[': ']'}
 
-// tokenize splits line at spaces, keeping a token in <> or [] whole.
+// tokenize splits line at white space, keeping a token in <> or [] whole.
 func tokenize(line string) ([]string, error) {
 	var toks []string
 	for i := 0; i < len(line); {
@@ -295,10 +295,11 @@ func (s state) qso(toks []string, opts Options) (state, logbook.QSO, error) {
 	return next, q, nil
 }
 
-// clock sets the time of the QSO from tok: HHMM; two digits, a minute of
-// the hour of the QSO before; or one digit, the last digit of that QSO's
-// minute. A time lower than that QSO's moves on to the next hour, or the
-// next ten minutes for one digit, and past midnight to the next day.
+// clock sets the time of the QSO from tok, which is HHMM, two digits for
+// the minute, or one digit for the last digit of the minute. A partial time
+// takes the hour of the QSO before. When it is earlier than the time of
+// that QSO, it moves on to the next hour (or the next ten minutes, for one
+// digit), and past midnight to the next day.
 func (s *state) clock(tok string) error {
 	switch len(tok) {
 	case 4:
