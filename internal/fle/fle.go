@@ -198,7 +198,7 @@ func tokenize(line string) ([]string, error) {
 	return toks, nil
 }
 
-// isSpace reports whether c is an ASCII space or tab.
+// isSpace reports whether c is ASCII white space.
 func isSpace(c byte) bool {
 	return c == ' ' || c == '\t' || c == '\r' || c == '\v' || c == '\f'
 }

@@ -454,6 +454,21 @@ func TestFLESaveError(t *testing.T) {
 	assert.False(t, m.fleSaving)
 }
 
+func TestFLEQuitWaitsForSave(t *testing.T) {
+	m, _, dir := newFLEModel(t, 1, "true")
+	m = enterFLE(t, m, dir, fleText)
+	m, _ = update(t, m, fleSaveKey)
+	require.True(t, m.fleSaving)
+
+	m, cmd := update(t, m, tea.KeyPressMsg{Code: 'q', Text: "q"})
+	assert.NotContains(t, collectMsgs(cmd), tea.QuitMsg{}, "q doesn't drop the QSOs being saved")
+	assert.Contains(t, statusLine(t, m), "FLE QSOs are being saved.")
+
+	_, cmd = update(t, m, keyPress('c', tea.ModCtrl))
+	require.NotNil(t, cmd)
+	assert.IsType(t, tea.QuitMsg{}, cmd(), "ctrl+c still quits")
+}
+
 func TestFLENotWhileSaving(t *testing.T) {
 	m, _, dir := newFLEModel(t, 1, "true")
 	m = enterFLE(t, m, dir, fleText)

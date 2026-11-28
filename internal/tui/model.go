@@ -235,6 +235,11 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		}
 		keys := m.globalKeys()
 		switch {
+		case m.fleSaving && msg.String() == "q" && key.Matches(msg, keys.Quit):
+			// Quitting would drop the QSOs entered as FLE before they are
+			// stored; ctrl+c still quits.
+			m.idx.msg = msgFLESaving
+			return m, nil
 		case key.Matches(msg, keys.Quit):
 			return m, tea.Quit
 		case key.Matches(msg, keys.Help):

@@ -562,7 +562,9 @@ everything. The QSOs are saved with the station chosen by `--station` or
 from the [callbook](#callbook-lookup) as the New QSO screen does, without
 overwriting what you entered; when the callbook is unreachable they are
 tagged `callbook-pending`. QSOs already in the logbook are skipped, and
-the status line says how many were added and skipped.
+the status line says how many were added and skipped. While they are
+being saved, `q` doesn't quit, so the batch isn't lost; `ctrl+c` still
+does.
 
 ### Rig control
 
