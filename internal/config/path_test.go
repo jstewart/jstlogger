@@ -119,3 +119,39 @@ func TestLogbookPathNoHome(t *testing.T) {
 	_, err := LogbookPath(fakeEnv(nil))
 	assert.Error(t, err)
 }
+
+func TestDefaultLoTWCertDir(t *testing.T) {
+	tests := []struct {
+		name string
+		env  map[string]string
+		want string
+	}{
+		{
+			name: "XDG_CONFIG_HOME set",
+			env:  map[string]string{"XDG_CONFIG_HOME": "/xdg", "HOME": "/home/me"},
+			want: "/xdg/jstlogger/lotw",
+		},
+		{
+			name: "XDG_CONFIG_HOME unset falls back to HOME",
+			env:  map[string]string{"HOME": "/home/me"},
+			want: "/home/me/.config/jstlogger/lotw",
+		},
+		{
+			name: "XDG_CONFIG_HOME empty falls back to HOME",
+			env:  map[string]string{"XDG_CONFIG_HOME": "", "HOME": "/home/me"},
+			want: "/home/me/.config/jstlogger/lotw",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := DefaultLoTWCertDir(fakeEnv(tt.env))
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestDefaultLoTWCertDirNoHome(t *testing.T) {
+	_, err := DefaultLoTWCertDir(fakeEnv(nil))
+	assert.Error(t, err)
+}

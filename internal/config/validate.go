@@ -45,6 +45,7 @@ func (c Config) Validate(station string) error {
 	errs = append(errs, c.validateUI()...)
 	errs = append(errs, c.validateIndex()...)
 	errs = append(errs, c.validateCallbook()...)
+	errs = append(errs, c.validateLoTW()...)
 	errs = append(errs, c.validateListeners()...)
 	return errors.Join(errs...)
 }
@@ -202,6 +203,30 @@ func (c Config) validateCallbook() []error {
 	}
 	if c.Callbook.CacheTTL < 0 {
 		errs = append(errs, invalid("callbook.cache_ttl", "must be 0 or more, got %s", c.Callbook.CacheTTL))
+	}
+	return errs
+}
+
+// validateLoTW checks the [lotw] table: a username and a password must be
+// set together, and every certificate must be keyed by a callsign and give
+// a path. Whether the certificate file exists is checked when it is used.
+func (c Config) validateLoTW() []error {
+	var errs []error
+	l := c.LoTW
+	if l.Username != "" && l.Password == "" {
+		errs = append(errs, invalid("lotw.password", "required when lotw.username is set"))
+	}
+	if l.Password != "" && l.Username == "" {
+		errs = append(errs, invalid("lotw.username", "required when lotw.password is set"))
+	}
+	for _, call := range slices.Sorted(maps.Keys(l.Certificates)) {
+		key := "lotw.certificates." + call
+		if !validCallsign(strings.TrimSpace(call)) {
+			errs = append(errs, invalid(key, "%q is not a callsign", call))
+		}
+		if strings.TrimSpace(l.Certificates[call]) == "" {
+			errs = append(errs, invalid(key, "path to the .p12 certificate is required"))
+		}
 	}
 	return errs
 }

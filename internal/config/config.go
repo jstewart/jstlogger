@@ -93,6 +93,8 @@ type Config struct {
 	Index Index `mapstructure:"index" toml:"index"`
 	// Callbook is the [callbook] table.
 	Callbook Callbook `mapstructure:"callbook" toml:"callbook"`
+	// LoTW is the [lotw] table.
+	LoTW LoTW `mapstructure:"lotw" toml:"lotw"`
 	// UI is the [ui] table.
 	UI UI `mapstructure:"ui" toml:"ui"`
 	// Listeners holds the [listeners.<name>] tables, keyed by lowercase name.
@@ -194,6 +196,21 @@ type QRZAccount struct {
 	FullName bool `mapstructure:"full_name" toml:"full_name"`
 }
 
+// LoTW is the [lotw] table, which configures syncing QSOs with ARRL's
+// Logbook of The World. The login downloads confirmations, and the
+// certificates sign uploaded QSOs.
+type LoTW struct {
+	// Username is the LoTW website login name.
+	Username string `mapstructure:"username" toml:"username"`
+	// Password is the LoTW website password. EnvLoTWPassword may override it.
+	Password string `mapstructure:"password" toml:"password"`
+	// Certificates maps each station callsign to the .p12 file that signs
+	// its QSOs. The file must be exported from TQSL with no password. Load
+	// upper-cases the callsigns, as viper lower-cases map keys. Use
+	// CertificatePaths to expand a leading "~/" in the paths.
+	Certificates map[string]string `mapstructure:"certificates" toml:"certificates"`
+}
+
 // Index is the [index] table, which configures the QSO index.
 type Index struct {
 	// Format is the index format string that chooses the index columns; see
@@ -229,6 +246,7 @@ type Station struct {
 	CQZone         int      `mapstructure:"cq_zone" toml:"cq_zone"`
 	ITUZone        int      `mapstructure:"itu_zone" toml:"itu_zone"`
 	State          string   `mapstructure:"state" toml:"state"`
+	County         string   `mapstructure:"county" toml:"county"`
 	City           string   `mapstructure:"city" toml:"city"`
 	RigProfile     string   `mapstructure:"rig_profile" toml:"rig_profile"`
 	POTAReferences []string `mapstructure:"pota_references" toml:"pota_references"`
