@@ -762,18 +762,24 @@ question, jstlogger:
 
 1. **Uploads** each QSO whose LoTW sent status is empty, `N`, `R` or `Q`,
    in batches, showing `Uploading 120/450… esc to stop`. A QSO is skipped
-   when no certificate covers its station callsign, the certificate is
-   for another DXCC entity or has expired, or the QSO date is outside the
-   certificate's QSO dates. Uploaded QSOs are marked sent today.
+   when it has no call, band or mode, when no certificate covers its
+   station callsign, when the certificate is for another DXCC entity or
+   has expired, or when the QSO date is outside the certificate's QSO
+   dates. Uploaded QSOs are marked sent today.
 2. **Downloads** the confirmations, showing `Downloading confirmations…`.
    Each one is matched to a QSO by station callsign, call, band, mode and
    a start time within 15 minutes, and marks it received. Empty grid,
    state, county, zones and DXCC fields are filled in from the
    confirmation; values the QSO already has are kept. A confirmation that
-   matches no QSO is counted, never added as a new QSO.
+   matches no QSO is counted and written to the [debug log](#debug-log),
+   or to stderr with `--sync-lotw-qsos`, and is never added as a new QSO.
+   With `;w`, only confirmations for the station and call of a marked QSO
+   are counted.
 
 The status line then sums it up, such as `312 uploaded, 9 skipped (no
-certificate), 41 confirmed, 2 unmatched`. `esc` stops a sync. A bad
+certificate), 41 confirmed, 2 unmatched`. `esc` stops a sync; uploads
+LoTW has accepted and confirmations already downloaded are still saved.
+QSOs you edit while a sync runs keep your edits. A bad
 login, a network failure or an unreadable certificate stops it too, with
 the reason. With `;w`, a sync that finishes unmarks the QSOs it uploaded
 or found already sent, and leaves the skipped ones marked. A sync that
