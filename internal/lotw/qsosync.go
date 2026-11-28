@@ -3,7 +3,9 @@ package lotw
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"strconv"
@@ -107,6 +109,9 @@ type QSOSync struct {
 	// SyncLog records the time of each sync that finishes without error.
 	// It may be nil.
 	SyncLog QSOSyncLog
+	// Logger receives a line for each report record that matches no QSO.
+	// Nil discards them.
+	Logger *slog.Logger
 }
 
 // QSOSyncResult is the outcome of a QSO sync.
@@ -119,7 +124,9 @@ type QSOSyncResult struct {
 	// Confirmed is how many QSOs became confirmed or got a new received
 	// date from the report.
 	Confirmed int
-	// Unmatched is how many report records matched no QSO.
+	// Unmatched is how many report records matched no QSO. A sync of
+	// marked QSOs only counts the records whose station callsign and call
+	// are those of a marked QSO.
 	Unmatched int
 	// DownloadSkipped is true when confirmations were not downloaded
 	// because no LoTW username or password is set.
@@ -207,9 +214,18 @@ type certUploads struct {
 // each accepted QSO sent. It then downloads the confirmations and applies
 // them to the QSOs that match.
 //
+// Each change is applied to the QSO as it is stored at that moment, so
+// edits made while the sync runs are kept. A QSO deleted meanwhile is left
+// alone.
+//
 // A rejected upload, a failed download or a cancelled ctx stops the sync.
-// Run then returns the result so far with the error, and the QSOs of
-// files already accepted stay marked sent.
+// Run then returns the result so far with the error. The QSOs of files
+// already accepted stay marked sent, even when ctx is cancelled while they
+// are being marked. Confirmations that were downloaded are saved in the
+// same way.
+//
+// When recording the sync time fails, Run returns the full result of the
+// finished sync with the error.
 func (s QSOSync) Run(ctx context.Context, ids []int64) (QSOSyncResult, error) {
 	res := QSOSyncResult{Skipped: map[SkipReason]int{}}
 	qsos, err := s.load(ctx, ids)
@@ -232,17 +248,63 @@ func (s QSOSync) Run(ctx context.Context, ids []int64) (QSOSyncResult, error) {
 		}
 	}
 
-	if s.SyncLog != nil {
-		if err := s.SyncLog.RecordQSOSync(ctx, now); err != nil {
-			return res, fmt.Errorf("record LoTW sync time: %w", err)
-		}
-	}
 	for i, q := range qsos {
 		if !skipped[i] {
 			res.Processed = append(res.Processed, q.ID)
 		}
 	}
+	if s.SyncLog != nil {
+		if err := s.SyncLog.RecordQSOSync(ctx, now); err != nil {
+			return res, fmt.Errorf("record LoTW sync time: %w", err)
+		}
+	}
 	return res, nil
+}
+
+// persistTimeout bounds the saving of changes that must outlive a
+// cancelled sync.
+const persistTimeout = 30 * time.Second
+
+// persistContext returns a context for saving changes that must not be
+// lost when ctx is cancelled. It keeps the values of ctx but not its
+// cancellation, and times out after persistTimeout.
+func persistContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), persistTimeout)
+}
+
+// modify reads the stored QSO with id, applies change to it, and stores
+// it again when change reports a change. It returns false without error
+// when the QSO no longer exists.
+func (s QSOSync) modify(ctx context.Context, id int64, change func(*logbook.QSO) bool) (bool, error) {
+	q, err := s.Store.Get(ctx, id)
+	if errors.Is(err, logbook.ErrNotFound) {
+		// The QSO was deleted while the sync ran, so there is nothing to
+		// change.
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if !change(&q) {
+		return true, nil
+	}
+	if err := s.Store.Update(ctx, q); err != nil {
+		if errors.Is(err, logbook.ErrNotFound) {
+			// The QSO was deleted after it was read, so there is nothing
+			// left to change.
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
+}
+
+// logger returns the Logger, or a logger that discards everything.
+func (s QSOSync) logger() *slog.Logger {
+	if s.Logger != nil {
+		return s.Logger
+	}
+	return slog.New(slog.DiscardHandler)
 }
 
 // now returns the current time.
@@ -300,7 +362,7 @@ func (s QSOSync) plan(qsos []logbook.QSO, now time.Time, skipped []bool, counts 
 		station := s.stationData(q)
 		reason := SkipReason(0)
 		var cert Cert
-		if strings.TrimSpace(q.Band) == "" || LoTWMode(q.Mode, q.Submode) == "" {
+		if strings.TrimSpace(q.Call) == "" || !logbook.IsBand(strings.TrimSpace(q.Band)) || LoTWMode(q.Mode, q.Submode) == "" {
 			reason = SkipMode
 		} else if c, r, ok := SelectCert(s.Certs, station.Call, station.DXCC, q.StartUTC, now); ok {
 			cert = c
@@ -434,16 +496,31 @@ func (s QSOSync) upload(ctx context.Context, qsos []logbook.QSO, groups []*certU
 			if err := s.Uploader.Upload(ctx, g.cert.Callsign, data); err != nil {
 				return err
 			}
-			for _, u := range batch {
-				q := &qsos[u.index]
-				markSent(q, today)
-				if err := s.Store.Update(ctx, *q); err != nil {
-					return fmt.Errorf("mark QSO %d sent to LoTW: %w", q.ID, err)
-				}
-				res.Uploaded++
+			if err := s.markBatchSent(ctx, qsos, batch, today, res); err != nil {
+				return err
 			}
 			s.report(Progress{Phase: PhaseUpload, Done: res.Uploaded, Total: total})
 		}
+	}
+	return nil
+}
+
+// markBatchSent marks the QSOs of an accepted batch sent on today, both in
+// qsos and in the store. LoTW has the batch, so the marks are saved even
+// when ctx is cancelled.
+func (s QSOSync) markBatchSent(ctx context.Context, qsos []logbook.QSO, batch []upload, today time.Time, res *QSOSyncResult) error {
+	saveCtx, cancel := persistContext(ctx)
+	defer cancel()
+	for _, u := range batch {
+		q := &qsos[u.index]
+		markSent(q, today)
+		if _, err := s.modify(saveCtx, q.ID, func(fresh *logbook.QSO) bool {
+			markSent(fresh, today)
+			return true
+		}); err != nil {
+			return fmt.Errorf("mark QSO %d sent to LoTW: %w", q.ID, err)
+		}
+		res.Uploaded++
 	}
 	return nil
 }
@@ -491,48 +568,68 @@ func (s QSOSync) download(ctx context.Context, qsos []logbook.QSO, global bool, 
 		return err
 	}
 
+	// Match on the station callsign each QSO was uploaded with, which may
+	// come from its station profile.
+	matchable := make([]logbook.QSO, len(qsos))
 	byCall := map[string][]int{}
+	pairs := map[[2]string]bool{}
 	for i, q := range qsos {
+		q.StationCallsign = s.stationData(q).Call
+		matchable[i] = q
 		call := strings.ToUpper(strings.TrimSpace(q.Call))
 		byCall[call] = append(byCall[call], i)
+		pairs[[2]string{q.StationCallsign, call}] = true
 	}
-	changed := map[int]bool{}
-	confirmed := map[int]bool{}
+	matches := map[int][]ReportRecord{}
 	for _, rec := range recs {
-		if err := ctx.Err(); err != nil {
-			return fmt.Errorf("sync with LoTW: %w", err)
-		}
-		// Match against copies of the QSOs taken now, so a QSO matched
-		// twice is seen with the changes of the first match.
 		candidates := byCall[rec.Call]
 		subset := make([]logbook.QSO, len(candidates))
 		for j, i := range candidates {
-			subset[j] = qsos[i]
+			subset[j] = matchable[i]
 		}
 		j, ok := Match(rec, subset)
 		if !ok {
-			res.Unmatched++
+			// A marked sync only counts records for the station and call
+			// of a marked QSO. Others confirm QSOs outside the sync.
+			if global || pairs[[2]string{rec.StationCallsign, rec.Call}] {
+				res.Unmatched++
+				s.logger().Info("lotw confirmation matched no QSO",
+					"station_callsign", rec.StationCallsign, "call", rec.Call,
+					"band", rec.Band, "mode", rec.Mode, "start", rec.Start)
+			}
 			continue
 		}
 		i := candidates[j]
-		didChange, didConfirm := applyMatch(&qsos[i], rec)
-		changed[i] = changed[i] || didChange
-		confirmed[i] = confirmed[i] || didConfirm
+		matches[i] = append(matches[i], rec)
 	}
 
-	for _, i := range slices.Sorted(maps.Keys(changed)) {
-		if !changed[i] {
-			continue
-		}
-		if err := ctx.Err(); err != nil {
-			return fmt.Errorf("sync with LoTW: %w", err)
-		}
-		if err := s.Store.Update(ctx, qsos[i]); err != nil {
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("sync with LoTW: %w", err)
+	}
+	// The confirmations are downloaded, so they are saved even when ctx is
+	// cancelled.
+	saveCtx, cancel := persistContext(ctx)
+	defer cancel()
+	for _, i := range slices.Sorted(maps.Keys(matches)) {
+		confirmed := false
+		exists, err := s.modify(saveCtx, qsos[i].ID, func(q *logbook.QSO) bool {
+			changed := false
+			for _, rec := range matches[i] {
+				didChange, didConfirm := applyMatch(q, rec)
+				changed = changed || didChange
+				confirmed = confirmed || didConfirm
+			}
+			return changed
+		})
+		if err != nil {
 			return fmt.Errorf("save LoTW confirmation of QSO %d: %w", qsos[i].ID, err)
 		}
-		if confirmed[i] {
+		if exists && confirmed {
 			res.Confirmed++
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("sync with LoTW: %w", err)
 	}
 	return nil
 }

@@ -1,11 +1,14 @@
 package lotw
 
 import (
+	"bytes"
 	"compress/gzip"
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -41,6 +44,10 @@ type fakeLoTW struct {
 	report string
 	// queries holds the query of each report request.
 	queries []url.Values
+	// onUpload, when set, runs as each upload arrives.
+	onUpload func()
+	// onReport, when set, runs as each report request arrives.
+	onReport func()
 }
 
 // newFakeLoTW starts a fake LoTW server that stops when the test ends.
@@ -70,6 +77,9 @@ func (f *fakeLoTW) serve(w http.ResponseWriter, r *http.Request) {
 		text, err := io.ReadAll(zr)
 		assert.NoError(f.t, err)
 		f.uploads = append(f.uploads, string(text))
+		if f.onUpload != nil {
+			f.onUpload()
+		}
 		if len(f.uploads) == f.rejectUpload {
 			_, _ = io.WriteString(w, rejectedBody)
 			return
@@ -77,6 +87,9 @@ func (f *fakeLoTW) serve(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, acceptedBody)
 	case "/report":
 		f.queries = append(f.queries, r.URL.Query())
+		if f.onReport != nil {
+			f.onReport()
+		}
 		body := f.report
 		if body == "" {
 			body = lotwReport()
@@ -274,8 +287,11 @@ func TestQSOSyncSkipReasons(t *testing.T) {
 	noBand.Band = ""
 	noMode := syncQSO("K1MODE", start)
 	noMode.Mode = ""
+	noCall := syncQSO("", start)
+	badBand := syncQSO("K1BADBAND", start)
+	badBand.Band = "21m"
 	ok := syncQSO("K1OK", start)
-	ids := addQSOs(t, lb, noCert, wrongDXCC, expired, tooOld, noBand, noMode, ok)
+	ids := addQSOs(t, lb, noCert, wrongDXCC, expired, tooOld, noBand, noMode, noCall, badBand, ok)
 
 	expiredSpec := defaultSpec("N1EXP")
 	expiredSpec.notBefore, expiredSpec.notAfter = utc(2023, 1, 1, 0, 0, 0), utc(2025, 1, 1, 0, 0, 0)
@@ -286,11 +302,11 @@ func TestQSOSyncSkipReasons(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, res.Uploaded)
 	assert.Equal(t, map[SkipReason]int{
-		SkipNoCertificate: 1, SkipDXCC: 1, SkipExpired: 1, SkipDateRange: 1, SkipMode: 2,
+		SkipNoCertificate: 1, SkipDXCC: 1, SkipExpired: 1, SkipDateRange: 1, SkipMode: 4,
 	}, res.Skipped)
-	assert.Equal(t, []int64{ids[6]}, res.Processed, "skipped QSOs stay unprocessed")
+	assert.Equal(t, []int64{ids[8]}, res.Processed, "skipped QSOs stay unprocessed")
 	assert.Equal(t, [][]string{{"K1OK"}}, f.uploaded())
-	for _, id := range ids[:6] {
+	for _, id := range ids[:8] {
 		assert.Empty(t, lotwOf(t, lb, id).Sent, "skipped QSO %d not marked sent", id)
 	}
 }
@@ -494,7 +510,7 @@ func TestQSOSyncMarkedDownload(t *testing.T) {
 	assert.Equal(t, "2025-02-01", queries[0].Get("qso_startdate"))
 	assert.False(t, queries[0].Has("qso_qslsince"))
 	assert.Equal(t, 1, res.Confirmed)
-	assert.Equal(t, 1, res.Unmatched, "unmarked QSOs are not candidates")
+	assert.Zero(t, res.Unmatched, "records for unmarked QSOs are ignored")
 	assert.ElementsMatch(t, []int64{ids[1], ids[2]}, res.Processed)
 	assert.Equal(t, "Y", lotwOf(t, lb, ids[1]).Rcvd)
 	assert.Empty(t, lotwOf(t, lb, ids[0]).Rcvd, "unmarked QSO untouched")
@@ -672,7 +688,7 @@ func TestQSOSyncResultSummary(t *testing.T) {
 		{
 			"several skip reasons in a stable order",
 			QSOSyncResult{Skipped: map[SkipReason]int{SkipMode: 1, SkipNoCertificate: 2, SkipExpired: 3}},
-			"0 uploaded, 6 skipped (2 no certificate, 3 certificate expired, 1 no band or mode), 0 confirmed",
+			"0 uploaded, 6 skipped (2 no certificate, 3 certificate expired, 1 missing call, band or mode), 0 confirmed",
 		},
 		{"only confirmations", QSOSyncResult{Confirmed: 3}, "Nothing to upload, 3 confirmed"},
 		{"zero skip counts ignored", QSOSyncResult{Uploaded: 1, Skipped: map[SkipReason]int{SkipDXCC: 0}}, "1 uploaded, 0 confirmed"},
@@ -720,3 +736,249 @@ func TestStoreQSOSyncTime(t *testing.T) {
 
 // Store records the QSO sync time for QSOSync.
 var _ QSOSyncLog = (*Store)(nil)
+
+// hookStore runs onUpdate before passing each Update to the Store.
+type hookStore struct {
+	logbook.Store
+	onUpdate func()
+}
+
+func (h hookStore) Update(ctx context.Context, q logbook.QSO) error {
+	if h.onUpdate != nil {
+		h.onUpdate()
+	}
+	return h.Store.Update(ctx, q)
+}
+
+// failingSyncLog fails every RecordQSOSync with err.
+type failingSyncLog struct {
+	err error
+}
+
+func (f failingSyncLog) RecordQSOSync(context.Context, time.Time) error {
+	return f.err
+}
+
+func TestQSOSyncMatchesProfileCallsign(t *testing.T) {
+	lb := newSyncLogbook(t)
+	f := newFakeLoTW(t)
+	q := withLoTW(syncQSO("K1ABC", utc(2025, 3, 1, 12, 0, 0)), "Y", "")
+	q.StationCallsign = ""
+	q.Fields = map[string]string{logbook.StationField: "home"}
+	ids := addQSOs(t, lb, q)
+	f.report = lotwReport(
+		reportRec("STATION_CALLSIGN", "W1AW", "CALL", "K1ABC", "BAND", "20M", "MODE", "FT8",
+			"QSO_DATE", "20250301", "TIME_ON", "1200", "QSLRDATE", "20261120"),
+	)
+	s := f.qsoSync(lb)
+	s.Stations = []StationProfile{{Name: "home", Callsign: "W1AW"}}
+
+	res, err := s.Run(t.Context(), nil)
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, res.Confirmed)
+	assert.Zero(t, res.Unmatched)
+	assert.Equal(t, "Y", lotwOf(t, lb, ids[0]).Rcvd)
+}
+
+func TestQSOSyncCancelKeepsAcceptedMarks(t *testing.T) {
+	smallBatches(t, 1)
+	lb := newSyncLogbook(t)
+	f := newFakeLoTW(t)
+	ids := addQSOs(t, lb, syncQSO("K1A", utc(2025, 3, 1, 12, 0, 0)), syncQSO("K1B", utc(2025, 3, 1, 13, 0, 0)))
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	// LoTW has accepted the first file by the time its QSOs are marked.
+	s := f.qsoSync(hookStore{Store: lb, onUpdate: cancel}, testCert(t, defaultSpec("W1AW")))
+
+	res, err := s.Run(ctx, nil)
+
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Equal(t, 1, res.Uploaded)
+	assert.Equal(t, [][]string{{"K1A"}}, f.uploaded())
+	assert.Equal(t, "Y", lotwOf(t, lb, ids[0]).Sent, "accepted QSO stays marked sent")
+	assert.Empty(t, lotwOf(t, lb, ids[1]).Sent)
+}
+
+func TestQSOSyncCancelKeepsConfirmations(t *testing.T) {
+	lb := newSyncLogbook(t)
+	f := newFakeLoTW(t)
+	start := utc(2025, 3, 1, 12, 0, 0)
+	ids := addQSOs(t, lb,
+		withLoTW(syncQSO("K1A", start), "Y", ""),
+		withLoTW(syncQSO("K1B", start.Add(time.Hour)), "Y", ""),
+	)
+	f.report = lotwReport(
+		reportRec("STATION_CALLSIGN", "W1AW", "CALL", "K1A", "BAND", "20M", "MODE", "FT8",
+			"QSO_DATE", "20250301", "TIME_ON", "1200", "QSLRDATE", "20261120"),
+		reportRec("STATION_CALLSIGN", "W1AW", "CALL", "K1B", "BAND", "20M", "MODE", "FT8",
+			"QSO_DATE", "20250301", "TIME_ON", "1300", "QSLRDATE", "20261120"),
+	)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	s := f.qsoSync(hookStore{Store: lb, onUpdate: cancel})
+
+	_, err := s.Run(ctx, nil)
+
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Equal(t, "Y", lotwOf(t, lb, ids[0]).Rcvd)
+	assert.Equal(t, "Y", lotwOf(t, lb, ids[1]).Rcvd, "saving continues after the cancel")
+}
+
+// editQSO changes the name and comment of the stored QSO with id.
+func editQSO(t *testing.T, lb logbook.Store, id int64) {
+	t.Helper()
+	q, err := lb.Get(t.Context(), id)
+	require.NoError(t, err)
+	q.Name = "Edited"
+	q.Comment = "edited during sync"
+	require.NoError(t, lb.Update(t.Context(), q))
+}
+
+func TestQSOSyncKeepsEditsMadeDuringUpload(t *testing.T) {
+	lb := newSyncLogbook(t)
+	f := newFakeLoTW(t)
+	ids := addQSOs(t, lb, syncQSO("K1A", utc(2025, 3, 1, 12, 0, 0)))
+	f.onUpload = func() { editQSO(t, lb, ids[0]) }
+	s := f.qsoSync(lb, testCert(t, defaultSpec("W1AW")))
+	s.Username, s.Password = "", ""
+
+	_, err := s.Run(t.Context(), nil)
+
+	require.NoError(t, err)
+	got, err := lb.Get(t.Context(), ids[0])
+	require.NoError(t, err)
+	assert.Equal(t, "Edited", got.Name)
+	assert.Equal(t, "edited during sync", got.Comment)
+	assert.Equal(t, "Y", lotwOf(t, lb, ids[0]).Sent)
+}
+
+func TestQSOSyncKeepsEditsMadeDuringDownload(t *testing.T) {
+	lb := newSyncLogbook(t)
+	f := newFakeLoTW(t)
+	ids := addQSOs(t, lb, withLoTW(syncQSO("K1A", utc(2025, 3, 1, 12, 0, 0)), "Y", ""))
+	f.report = lotwReport(
+		reportRec("STATION_CALLSIGN", "W1AW", "CALL", "K1A", "BAND", "20M", "MODE", "FT8",
+			"QSO_DATE", "20250301", "TIME_ON", "1200", "QSLRDATE", "20261120", "STATE", "MA"),
+	)
+	f.onReport = func() { editQSO(t, lb, ids[0]) }
+
+	res, err := f.qsoSync(lb).Run(t.Context(), nil)
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, res.Confirmed)
+	got, err := lb.Get(t.Context(), ids[0])
+	require.NoError(t, err)
+	assert.Equal(t, "Edited", got.Name)
+	assert.Equal(t, "edited during sync", got.Comment)
+	assert.Equal(t, "MA", got.State)
+	assert.Equal(t, "Y", lotwOf(t, lb, ids[0]).Rcvd)
+}
+
+func TestQSOSyncSkipsQSOsDeletedDuringSync(t *testing.T) {
+	lb := newSyncLogbook(t)
+	f := newFakeLoTW(t)
+	start := utc(2025, 3, 1, 12, 0, 0)
+	ids := addQSOs(t, lb,
+		syncQSO("K1A", start),
+		withLoTW(syncQSO("K1B", start.Add(time.Hour)), "Y", ""),
+	)
+	f.report = lotwReport(
+		reportRec("STATION_CALLSIGN", "W1AW", "CALL", "K1B", "BAND", "20M", "MODE", "FT8",
+			"QSO_DATE", "20250301", "TIME_ON", "1300", "QSLRDATE", "20261120"),
+	)
+	f.onUpload = func() { require.NoError(t, lb.Delete(t.Context(), ids[0])) }
+	f.onReport = func() { require.NoError(t, lb.Delete(t.Context(), ids[1])) }
+
+	res, err := f.qsoSync(lb, testCert(t, defaultSpec("W1AW"))).Run(t.Context(), nil)
+
+	require.NoError(t, err)
+	assert.Zero(t, res.Confirmed)
+}
+
+func TestQSOSyncMarkedIgnoresUnrelatedRecords(t *testing.T) {
+	lb := newSyncLogbook(t)
+	f := newFakeLoTW(t)
+	start := utc(2025, 3, 1, 12, 0, 0)
+	ids := addQSOs(t, lb,
+		withLoTW(syncQSO("K1A", start), "Y", ""),
+		withLoTW(syncQSO("K1OTHER", start), "Y", ""),
+	)
+	f.report = lotwReport(
+		// Matches the marked QSO.
+		reportRec("STATION_CALLSIGN", "W1AW", "CALL", "K1A", "BAND", "20M", "MODE", "FT8",
+			"QSO_DATE", "20250301", "TIME_ON", "1200", "QSLRDATE", "20261120"),
+		// Same pair as the marked QSO, but a different band.
+		reportRec("STATION_CALLSIGN", "W1AW", "CALL", "K1A", "BAND", "40M", "MODE", "FT8",
+			"QSO_DATE", "20250301", "TIME_ON", "1200", "QSLRDATE", "20261120"),
+		// An unmarked QSO.
+		reportRec("STATION_CALLSIGN", "W1AW", "CALL", "K1OTHER", "BAND", "20M", "MODE", "FT8",
+			"QSO_DATE", "20250301", "TIME_ON", "1200", "QSLRDATE", "20261120"),
+		// The call of the marked QSO, but from another station.
+		reportRec("STATION_CALLSIGN", "W1AW/4", "CALL", "K1A", "BAND", "20M", "MODE", "FT8",
+			"QSO_DATE", "20250301", "TIME_ON", "1200", "QSLRDATE", "20261120"),
+	)
+
+	res, err := f.qsoSync(lb).Run(t.Context(), []int64{ids[0]})
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, res.Confirmed)
+	assert.Equal(t, 1, res.Unmatched, "only records for a marked station and call count")
+}
+
+func TestQSOSyncRecordTimeFailureKeepsResult(t *testing.T) {
+	lb := newSyncLogbook(t)
+	f := newFakeLoTW(t)
+	ids := addQSOs(t, lb, syncQSO("K1A", utc(2025, 3, 1, 12, 0, 0)))
+	s := f.qsoSync(lb, testCert(t, defaultSpec("W1AW")))
+	failure := errors.New("disk full")
+	s.SyncLog = failingSyncLog{err: failure}
+
+	res, err := s.Run(t.Context(), nil)
+
+	require.ErrorIs(t, err, failure)
+	assert.Equal(t, 1, res.Uploaded)
+	assert.Equal(t, ids, res.Processed, "the finished sync is still reported")
+}
+
+func TestQSOSyncLogsUnmatchedRecords(t *testing.T) {
+	lb := newSyncLogbook(t)
+	f := newFakeLoTW(t)
+	addQSOs(t, lb, withLoTW(syncQSO("K1A", utc(2025, 3, 1, 12, 0, 0)), "Y", ""))
+	f.report = lotwReport(
+		reportRec("STATION_CALLSIGN", "W1AW", "CALL", "N0PE", "BAND", "20M", "MODE", "FT8",
+			"QSO_DATE", "20250301", "TIME_ON", "1200", "QSLRDATE", "20261120"),
+	)
+	var buf bytes.Buffer
+	s := f.qsoSync(lb)
+	s.Logger = slog.New(slog.NewTextHandler(&buf, nil))
+
+	res, err := s.Run(t.Context(), nil)
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, res.Unmatched)
+	out := buf.String()
+	assert.Contains(t, out, "level=INFO")
+	assert.Contains(t, out, `msg="lotw confirmation matched no QSO"`)
+	assert.Contains(t, out, "station_callsign=W1AW")
+	assert.Contains(t, out, "call=N0PE")
+	assert.Contains(t, out, "band=20M")
+	assert.Contains(t, out, "mode=FT8")
+	assert.Contains(t, out, "start=2025-03-01T12:00:00.000Z")
+	assert.NotContains(t, out, "secret")
+}
+
+func TestQSOSyncNilLogger(t *testing.T) {
+	lb := newSyncLogbook(t)
+	f := newFakeLoTW(t)
+	f.report = lotwReport(
+		reportRec("STATION_CALLSIGN", "W1AW", "CALL", "N0PE", "BAND", "20M", "MODE", "FT8",
+			"QSO_DATE", "20250301", "TIME_ON", "1200", "QSLRDATE", "20261120"),
+	)
+	addQSOs(t, lb, withLoTW(syncQSO("K1A", utc(2025, 3, 1, 12, 0, 0)), "Y", ""))
+
+	res, err := f.qsoSync(lb).Run(t.Context(), nil)
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, res.Unmatched)
+}

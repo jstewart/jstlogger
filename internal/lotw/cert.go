@@ -269,7 +269,8 @@ const (
 	// SkipDateRange means the QSO date is outside the QSO dates of every
 	// remaining certificate.
 	SkipDateRange
-	// SkipMode means the QSO has no band or no mode, which LoTW requires.
+	// SkipMode means the QSO has no call, no known band or no mode. LoTW
+	// requires all three.
 	SkipMode
 )
 
@@ -285,7 +286,7 @@ func (r SkipReason) String() string {
 	case SkipDateRange:
 		return "outside certificate QSO dates"
 	case SkipMode:
-		return "no band or mode"
+		return "missing call, band or mode"
 	default:
 		return fmt.Sprintf("SkipReason(%d)", int(r))
 	}

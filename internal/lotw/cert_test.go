@@ -192,7 +192,7 @@ func TestSkipReasonString(t *testing.T) {
 	assert.Equal(t, "certificate DXCC mismatch", SkipDXCC.String())
 	assert.Equal(t, "certificate expired", SkipExpired.String())
 	assert.Equal(t, "outside certificate QSO dates", SkipDateRange.String())
-	assert.Equal(t, "no band or mode", SkipMode.String())
+	assert.Equal(t, "missing call, band or mode", SkipMode.String())
 }
 
 func TestSelectCert(t *testing.T) {

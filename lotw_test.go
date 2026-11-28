@@ -357,9 +357,9 @@ func TestRunSyncLoTWQSOsExclusive(t *testing.T) {
 }
 
 // newTestQSOSyncer returns the TUI LoTW syncer for cfg on a fresh logbook,
-// with the certificates in a fresh directory that prepare may fill, and
-// the log it writes to.
-func newTestQSOSyncer(t *testing.T, cfg config.Config, prepare func(certDir string)) (tui.LoTWSyncer, *bytes.Buffer) {
+// with the certificates in a fresh directory that prepare may fill. It
+// also returns the log the syncer writes to and the logbook.
+func newTestQSOSyncer(t *testing.T, cfg config.Config, prepare func(certDir string)) (tui.LoTWSyncer, *bytes.Buffer, *logbook.SQLiteStore) {
 	t.Helper()
 	vars := lotwVars(t)
 	certDir := filepath.Join(vars["XDG_CONFIG_HOME"], "jstlogger", "lotw")
@@ -370,12 +370,12 @@ func newTestQSOSyncer(t *testing.T, cfg config.Config, prepare func(certDir stri
 	store := openTestLogbook(t)
 	var log bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&log, nil))
-	return newLoTWQSOSyncer(cfg, env(vars), store, logger), &log
+	return newLoTWQSOSyncer(cfg, env(vars), store, logger), &log, store
 }
 
 func TestLoTWQSOSyncerCertificateError(t *testing.T) {
 	cfg := config.Config{LoTW: config.LoTW{Username: "n0call", Password: "secret"}}
-	s, log := newTestQSOSyncer(t, cfg, func(dir string) {
+	s, log, _ := newTestQSOSyncer(t, cfg, func(dir string) {
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "bad.p12"), []byte("not a certificate"), 0o600))
 	})
 
@@ -394,7 +394,7 @@ func TestLoTWQSOSyncerCertificateError(t *testing.T) {
 func TestLoTWQSOSyncer(t *testing.T) {
 	serveLoTWQSOs(t, &lotwQSOServer{report: k1abcReport})
 	cfg := config.Config{LoTW: config.LoTW{Username: "n0call", Password: "secret"}}
-	s, log := newTestQSOSyncer(t, cfg, nil)
+	s, log, _ := newTestQSOSyncer(t, cfg, nil)
 	assert.Empty(t, log.String())
 
 	n, err := s.Pending(t.Context(), nil)
@@ -410,6 +410,47 @@ func TestLoTWQSOSyncer(t *testing.T) {
 	_, synced, err = s.LastSync(t.Context())
 	require.NoError(t, err)
 	assert.True(t, synced, "the sync time is recorded")
+}
+
+func TestLoTWQSOSyncerLogsUnmatched(t *testing.T) {
+	serveLoTWQSOs(t, &lotwQSOServer{report: k1abcReport})
+	cfg := config.Config{LoTW: config.LoTW{Username: "n0call", Password: "secret"}}
+	s, log, store := newTestQSOSyncer(t, cfg, nil)
+	_, err := store.Add(t.Context(), logbook.QSO{
+		Call: "W9XYZ", StationCallsign: "N0CALL", StartUTC: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC),
+		Band: "20m", Mode: "FT8",
+		Confirmations: []logbook.Confirmation{{Service: logbook.ServiceLoTW, Sent: "Y"}},
+	})
+	require.NoError(t, err)
+
+	res, err := s.Run(t.Context(), nil, func(lotw.Progress) {})
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, res.Unmatched)
+	assert.Contains(t, log.String(), "lotw confirmation matched no QSO")
+	assert.Contains(t, log.String(), "call=K1ABC")
+	assert.NotContains(t, log.String(), "secret")
+}
+
+// unmatchedReport is k1abcReport with a second record that matches no QSO.
+const unmatchedReport = k1abcReport +
+	"<STATION_CALLSIGN:6>N0CALL\n<CALL:4>N0PE\n<BAND:3>20M\n<MODE:3>FT8\n" +
+	"<QSO_DATE:8>20261101\n<TIME_ON:6>120000\n<QSLRDATE:8>20261105\n<QSL_RCVD:1>Y\n<eor>\n\n"
+
+func TestRunSyncLoTWQSOsLogsUnmatched(t *testing.T) {
+	serveLoTWQSOs(t, &lotwQSOServer{report: unmatchedReport})
+	p := writeConfig(t, lotwConfig)
+	vars := lotwVars(t)
+	addLoTWTestQSO(t, vars)
+
+	r := invoke(t, vars, nil, "-c", p, "--sync-lotw-qsos")
+
+	require.Equal(t, 0, r.code, r.stderr)
+	assert.Equal(t, "LoTW: 0 uploaded, 1 skipped (no certificate), 1 confirmed, 1 unmatched\n", r.stdout)
+	assert.Contains(t, r.stderr, "level=INFO")
+	assert.Contains(t, r.stderr, "lotw confirmation matched no QSO")
+	assert.Contains(t, r.stderr, "call=N0PE")
+	assert.NotContains(t, r.stderr, "secret")
 }
 
 func TestLoTWStations(t *testing.T) {

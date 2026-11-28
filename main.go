@@ -273,7 +273,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	case opts.syncLoTW:
 		return report(stderr, runLoTWSync(ctx, session, stdout))
 	case opts.syncLoTWQSOs:
-		return report(stderr, runLoTWQSOSync(ctx, session, getenv, stdout))
+		return report(stderr, runLoTWQSOSync(ctx, session, getenv, stdout, stderr))
 	case opts.syncEQSL:
 		return report(stderr, runEQSLSync(ctx, session, stdout))
 	case opts.syncDXCC:

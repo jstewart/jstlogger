@@ -109,10 +109,10 @@ var (
 // table.
 var errLoTWNotConfigured = errors.New("LoTW is not configured: set [lotw] in the config")
 
-// newLoTWQSOSync returns the QSO sync that cfg sets up for store. It also
-// returns any error loading the certificates, in which case the sync has
-// none.
-func newLoTWQSOSync(cfg config.Config, getenv func(string) string, store *logbook.SQLiteStore) (lotw.QSOSync, error) {
+// newLoTWQSOSync returns the QSO sync that cfg sets up for store, logging
+// to logger. It also returns any error loading the certificates, in which
+// case the sync has none.
+func newLoTWQSOSync(cfg config.Config, getenv func(string) string, store *logbook.SQLiteStore, logger *slog.Logger) (lotw.QSOSync, error) {
 	agent := "jstlogger/" + version
 	s := lotw.QSOSync{
 		Store:    store,
@@ -123,6 +123,7 @@ func newLoTWQSOSync(cfg config.Config, getenv func(string) string, store *logboo
 		Reports:  lotw.ReportClient{URL: lotwReportURL, UserAgent: agent},
 		Ident:    "jstlogger " + version,
 		SyncLog:  lotw.NewStore(store.DB()),
+		Logger:   logger,
 	}
 	certs, err := loadLoTWCerts(cfg.LoTW, getenv)
 	s.Certs = certs
@@ -180,7 +181,7 @@ type lotwQSOSyncer struct {
 // A certificate that fails to load does not stop the TUI: the error is
 // logged to logger, and each sync reports it.
 func newLoTWQSOSyncer(cfg config.Config, getenv func(string) string, store *logbook.SQLiteStore, logger *slog.Logger) tui.LoTWSyncer {
-	s, err := newLoTWQSOSync(cfg, getenv, store)
+	s, err := newLoTWQSOSync(cfg, getenv, store, logger)
 	if err != nil {
 		logger.Warn("lotw certificates", "err", err)
 	}
@@ -213,8 +214,9 @@ func (s lotwQSOSyncer) Run(ctx context.Context, ids []int64, progress func(lotw.
 
 // runLoTWQSOSync opens the session's logbook, uploads its pending QSOs to
 // LoTW and downloads their confirmations, prints a summary to stdout, and
-// closes the logbook. This is the --sync-lotw-qsos mode.
-func runLoTWQSOSync(ctx context.Context, session config.Session, getenv func(string) string, stdout io.Writer) error {
+// closes the logbook. The sync logs to stderr. This is the
+// --sync-lotw-qsos mode.
+func runLoTWQSOSync(ctx context.Context, session config.Session, getenv func(string) string, stdout, stderr io.Writer) error {
 	if !session.Config.LoTW.Configured() {
 		return errLoTWNotConfigured
 	}
@@ -222,7 +224,8 @@ func runLoTWQSOSync(ctx context.Context, session config.Session, getenv func(str
 	if err != nil {
 		return err
 	}
-	s, err := newLoTWQSOSync(session.Config, getenv, store)
+	logger := slog.New(slog.NewTextHandler(stderr, nil))
+	s, err := newLoTWQSOSync(session.Config, getenv, store, logger)
 	if err == nil {
 		var res lotw.QSOSyncResult
 		if res, err = s.Run(ctx, nil); err != nil {
