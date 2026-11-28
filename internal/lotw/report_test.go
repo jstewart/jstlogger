@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -196,4 +197,32 @@ func TestReportFetchTooLarge(t *testing.T) {
 	srv := reportServer(t, http.StatusOK, reportBody, nil)
 	_, err := ReportClient{URL: srv.URL, Client: srv.Client(), MaxBytes: 100}.Fetch(t.Context(), ReportQuery{Username: "W1AW", Password: "pw"})
 	require.ErrorIs(t, err, ErrReportTooLarge)
+}
+
+// redirectServers starts a server that counts its requests, and another
+// that redirects every request to it with the same path and query. It
+// returns the URL of the redirecting server and the request counter.
+func redirectServers(t *testing.T) (string, *atomic.Int32) {
+	t.Helper()
+	var hits atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		_, _ = io.WriteString(w, reportBody)
+	}))
+	t.Cleanup(target.Close)
+	redirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+r.URL.RequestURI(), http.StatusFound)
+	}))
+	t.Cleanup(redirect.Close)
+	return redirect.URL, &hits
+}
+
+func TestReportFetchRefusesRedirects(t *testing.T) {
+	addr, hits := redirectServers(t)
+
+	_, err := ReportClient{URL: addr}.Fetch(t.Context(), ReportQuery{Username: "W1AW", Password: "secretpw"})
+
+	require.ErrorIs(t, err, ErrRedirect)
+	assert.NotContains(t, err.Error(), "secretpw")
+	assert.Zero(t, hits.Load(), "the redirect is not followed")
 }

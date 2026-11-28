@@ -120,3 +120,12 @@ func TestUploadFileName(t *testing.T) {
 	assert.Equal(t, "w1aw-20260102-030405-jstlogger.tq8", uploadFileName("W1AW", at))
 	assert.Equal(t, "vp2e-w1aw-p-20260102-030405-jstlogger.tq8", uploadFileName("VP2E/W1AW/P", at))
 }
+
+func TestUploadRefusesRedirects(t *testing.T) {
+	addr, hits := redirectServers(t)
+
+	err := Uploader{URL: addr}.Upload(t.Context(), "W1AW", []byte{1, 2, 3})
+
+	require.ErrorIs(t, err, ErrRedirect)
+	assert.Zero(t, hits.Load(), "the redirect is not followed")
+}

@@ -37,14 +37,19 @@ var (
 	ErrRateLimit = errors.New("page request limit reached; try again later")
 	// ErrReportTooLarge reports a report longer than the client limit.
 	ErrReportTooLarge = errors.New("report is larger than the size limit")
+	// ErrRedirect reports a redirect that the default client refused to
+	// follow.
+	ErrRedirect = errors.New("redirect refused")
 )
 
 // ReportClient downloads LoTW reports of confirmed QSOs.
 type ReportClient struct {
 	// URL is the report address; empty means DefaultReportURL.
 	URL string
-	// Client makes the request; nil means a client with a five-minute
-	// timeout.
+	// Client makes the request. Nil means a client with a five-minute
+	// timeout that refuses redirects, because the request URL holds the
+	// password. A client given here is used as it is, so it should refuse
+	// redirects too.
 	Client *http.Client
 	// UserAgent is sent with the request; empty means "jstlogger".
 	UserAgent string
@@ -147,7 +152,7 @@ func (c ReportClient) fetch(ctx context.Context, q ReportQuery) ([]ReportRecord,
 	req.Header.Set("User-Agent", userAgent(c.UserAgent))
 	client := c.Client
 	if client == nil {
-		client = &http.Client{Timeout: defaultReportTimeout}
+		client = &http.Client{Timeout: defaultReportTimeout, CheckRedirect: refuseRedirect}
 	}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -177,6 +182,13 @@ func (c ReportClient) fetch(ctx context.Context, q ReportQuery) ([]ReportRecord,
 		return nil, errors.New("unexpected LoTW report")
 	}
 	return parseReport(body)
+}
+
+// refuseRedirect is the CheckRedirect function of the default clients. It
+// refuses every redirect, since LoTW does not redirect these requests and
+// following one could send the password elsewhere.
+func refuseRedirect(*http.Request, []*http.Request) error {
+	return ErrRedirect
 }
 
 // redactURL replaces the URL in a *url.Error inside err with base, because

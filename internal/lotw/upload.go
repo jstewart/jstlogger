@@ -39,8 +39,9 @@ var (
 type Uploader struct {
 	// URL is the upload address; empty means DefaultUploadURL.
 	URL string
-	// Client makes the request; nil means a client with a two-minute
-	// timeout.
+	// Client makes the request. Nil means a client with a two-minute
+	// timeout that refuses redirects. A client given here is used as it
+	// is.
 	Client *http.Client
 	// UserAgent is sent with the request, such as "jstlogger/1.2.3";
 	// empty means "jstlogger".
@@ -94,7 +95,7 @@ func (u Uploader) upload(ctx context.Context, callsign string, tq8 []byte) error
 
 	client := u.Client
 	if client == nil {
-		client = &http.Client{Timeout: defaultUploadTimeout}
+		client = &http.Client{Timeout: defaultUploadTimeout, CheckRedirect: refuseRedirect}
 	}
 	resp, err := client.Do(req)
 	if err != nil {
