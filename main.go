@@ -91,6 +91,9 @@ var runTUI = func(ctx context.Context, session config.Session, store logbook.Sto
 		dxccSyncer = newDXCCSyncer(countries)
 		tuiOpts = append(tuiOpts, tui.WithLoTW(users), tui.WithEQSL(members), tui.WithDXCC(table))
 		info.DXCC = table
+		if session.Config.LoTW.Configured() {
+			tuiOpts = append(tuiOpts, tui.WithLoTWSync(newLoTWQSOSyncer(session.Config, os.Getenv, db, logger)))
+		}
 	}
 	if dark, fixed := fixedBackground(session.Config.UI); fixed {
 		tuiOpts = append(tuiOpts, tui.WithBackground(dark))
@@ -224,6 +227,7 @@ type options struct {
 	exportADIF         string
 	tags               []string
 	syncLoTW           bool
+	syncLoTWQSOs       bool
 	syncEQSL           bool
 	syncDXCC           bool
 }
@@ -268,6 +272,8 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		return report(stderr, runADIF(ctx, session, opts, stdout, stderr))
 	case opts.syncLoTW:
 		return report(stderr, runLoTWSync(ctx, session, stdout))
+	case opts.syncLoTWQSOs:
+		return report(stderr, runLoTWQSOSync(ctx, session, getenv, stdout))
 	case opts.syncEQSL:
 		return report(stderr, runEQSLSync(ctx, session, stdout))
 	case opts.syncDXCC:
@@ -323,6 +329,7 @@ func newFlagSet(opts *options, stderr io.Writer) *pflag.FlagSet {
 		"on export, exports only QSOs carrying all of these tags")
 	fs.BoolVar(&opts.syncLoTW, "sync-lotw", false, "download the LoTW user activity feed into the logbook now, then exit "+
 		"(the TUI refreshes it in the background when it is over a week old)")
+	fs.BoolVar(&opts.syncLoTWQSOs, "sync-lotw-qsos", false, "upload pending QSOs to LoTW and download confirmations now, then exit")
 	fs.BoolVar(&opts.syncEQSL, "sync-eqsl", false, "download the eQSL Authenticity Guaranteed member list into the logbook now, then exit "+
 		"(the TUI refreshes it in the background when it is over a week old)")
 	fs.BoolVar(&opts.syncDXCC, "sync-dxcc", false, "download AD1C's Big CTY DXCC country file into the logbook now, then exit "+
@@ -349,7 +356,7 @@ func parseFlags(args []string, stderr io.Writer) (opts options, code int, ok boo
 	opts.overrides.OperatorSet = fs.Changed("operator")
 
 	var modes []string
-	for _, name := range []string{"check-config", "print-config", "print-default-config", "version", "import-adif", "export-adif", "sync-lotw", "sync-eqsl", "sync-dxcc"} {
+	for _, name := range []string{"check-config", "print-config", "print-default-config", "version", "import-adif", "export-adif", "sync-lotw", "sync-lotw-qsos", "sync-eqsl", "sync-dxcc"} {
 		if fs.Changed(name) {
 			modes = append(modes, "--"+name)
 		}
@@ -372,7 +379,7 @@ func parseFlags(args []string, stderr io.Writer) (opts options, code int, ok boo
 }
 
 // loadSession finds and loads the config, warns when the file exposes
-// callbook passwords, applies environment overrides, validates the result,
+// passwords, applies environment overrides, validates the result,
 // applies the session overrides and fills in the default logbook path,
 // reporting warnings and errors to stderr. It returns the config path and
 // the resolved session; ok is false on any error.
