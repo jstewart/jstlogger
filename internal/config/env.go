@@ -32,14 +32,11 @@ func (c *Config) ApplyEnv(getenv func(string) string) {
 }
 
 // PermissionWarning returns a warning when the config file at path is
-// readable by group or others and c, as loaded from that file before
-// ApplyEnv, holds a callbook or LoTW password. It returns "" otherwise, and always
-// on Windows, where Unix file modes do not apply.
-func PermissionWarning(path string, c Config) (string, error) {
+// readable by group or others, since it may hold callbook or LoTW
+// passwords. It returns "" otherwise, and always on Windows, where Unix file
+// modes do not apply.
+func PermissionWarning(path string) (string, error) {
 	if runtime.GOOS == "windows" {
-		return "", nil
-	}
-	if c.Callbook.QRZ.Password == "" && c.Callbook.HamQTH.Password == "" && c.LoTW.Password == "" {
 		return "", nil
 	}
 	info, err := os.Stat(path)
@@ -49,5 +46,5 @@ func PermissionWarning(path string, c Config) (string, error) {
 	if info.Mode().Perm()&0o077 == 0 {
 		return "", nil
 	}
-	return fmt.Sprintf("readable by group or others (mode %04o) and holds passwords; run chmod 600 on it", info.Mode().Perm()), nil
+	return fmt.Sprintf("readable by group or others (mode %04o); it may hold passwords, so run chmod 600 %s", info.Mode().Perm(), path), nil
 }

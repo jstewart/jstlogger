@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 	"os"
@@ -53,7 +54,7 @@ func env(vars map[string]string) func(string) string {
 func writeConfig(t *testing.T, content string) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "config.toml")
-	require.NoError(t, os.WriteFile(p, []byte(content), 0o644))
+	require.NoError(t, os.WriteFile(p, []byte(content), 0o600))
 	return p
 }
 
@@ -724,30 +725,35 @@ func TestRunCallbookEnvPasswordSatisfiesValidation(t *testing.T) {
 	assert.Empty(t, r.stderr, "env passwords never trigger the permission warning")
 }
 
-func TestRunCallbookPermissionWarning(t *testing.T) {
+func TestRunConfigPermissionWarning(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("file modes are not meaningful on Windows")
 	}
-	content := callbookConfig + "password = \"file-hamqth\"\n"
-	content = strings.Replace(content, "username = \"W1AW\"\n", "username = \"W1AW\"\npassword = \"file-qrz\"\n", 1)
+	withPasswords := callbookConfig + "password = \"file-hamqth\"\n"
+	withPasswords = strings.Replace(withPasswords, "username = \"W1AW\"\n", "username = \"W1AW\"\npassword = \"file-qrz\"\n", 1)
 
 	tests := []struct {
 		name     string
+		content  string
 		mode     os.FileMode
 		wantWarn bool
 	}{
-		{name: "0644 warns", mode: 0o644, wantWarn: true},
-		{name: "0600 is quiet", mode: 0o600},
+		{name: "0644 with passwords warns", content: withPasswords, mode: 0o644, wantWarn: true},
+		{name: "0644 without passwords warns", content: validConfig, mode: 0o644, wantWarn: true},
+		{name: "0640 warns", content: validConfig, mode: 0o640, wantWarn: true},
+		{name: "0600 with passwords is quiet", content: withPasswords, mode: 0o600},
+		{name: "0600 without passwords is quiet", content: validConfig, mode: 0o600},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			p := writeConfig(t, content)
+			p := writeConfig(t, tt.content)
 			require.NoError(t, os.Chmod(p, tt.mode))
 			r := invoke(t, nil, nil, "-c", p, "--check-config")
 			assert.Equal(t, 0, r.code, r.stderr)
 			if tt.wantWarn {
 				assert.Contains(t, r.stderr, "jstlogger: warning: "+p+": ")
-				assert.Contains(t, r.stderr, "chmod 600")
+				assert.Contains(t, r.stderr, fmt.Sprintf("(mode %04o)", tt.mode))
+				assert.Contains(t, r.stderr, "chmod 600 "+p)
 			} else {
 				assert.Empty(t, r.stderr)
 			}
