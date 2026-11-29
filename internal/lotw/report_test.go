@@ -63,6 +63,8 @@ Query:
 <TIME_ON:4>0000
 <QSL_RCVD:1>N
 <eor>
+
+<APP_LoTW_EOF>
 `
 
 // reportServer serves body for every request and records the last query.

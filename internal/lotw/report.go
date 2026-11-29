@@ -200,8 +200,15 @@ func redactURL(err error, base string) error {
 	return err
 }
 
+// reportEOF is the length-less tag LoTW writes after the last record. It is
+// not valid ADIF, so parseReport drops it and anything after it.
+const reportEOF = "<APP_LOTW_EOF>"
+
 // parseReport reads the confirmed QSOs from a report body.
 func parseReport(body []byte) ([]ReportRecord, error) {
+	if i := bytes.Index(bytes.ToUpper(body), []byte(reportEOF)); i >= 0 {
+		body = body[:i]
+	}
 	file, err := adif.Parse(bytes.NewReader(body))
 	if err != nil {
 		return nil, err
