@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"jstlogger/internal/logbook"
 )
 
 // MaxContactsPerFile is the most QSOs the QSO sync puts in one TQ8 file.
@@ -183,10 +185,16 @@ func contactFields(c Contact) ([]field, error) {
 			fields = append(fields, field{name, value})
 		}
 	}
-	add("FREQ", mhz(c.FreqHz))
-	add("FREQ_RX", mhz(c.FreqRxHz))
+	// Like TQSL, a frequency outside the band it goes with is left out, so
+	// LoTW does not reject the QSO, and the whole file with it.
+	if onBand(c.FreqHz, c.Band) {
+		add("FREQ", mhz(c.FreqHz))
+	}
+	if c.BandRx == "" || onBand(c.FreqRxHz, c.BandRx) {
+		add("FREQ_RX", mhz(c.FreqRxHz))
+	}
 	add("PROP_MODE", strings.ToUpper(c.PropMode))
-	add("SAT_NAME", c.SatName)
+	add("SAT_NAME", strings.ToUpper(c.SatName))
 	add("BAND_RX", strings.ToUpper(c.BandRx))
 	start := c.Start.UTC()
 	fields = append(fields,
@@ -194,6 +202,12 @@ func contactFields(c Contact) ([]field, error) {
 		field{"QSO_TIME", start.Format("15:04:05Z")},
 	)
 	return fields, nil
+}
+
+// onBand reports whether the frequency hz lies on band, ignoring case.
+func onBand(hz int64, band string) bool {
+	got, ok := logbook.BandForFreq(hz)
+	return ok && strings.EqualFold(got, strings.TrimSpace(band))
 }
 
 // mhz formats a frequency in Hz as MHz with no trailing zeros, or ""

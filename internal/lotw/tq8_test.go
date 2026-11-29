@@ -167,6 +167,28 @@ func TestBuildTQ8CanadaAndSatellite(t *testing.T) {
 	assert.Equal(t, "PQ5FN35970CM2MK1ABC435.1145.95SSBSAT2025-03-0223:00:00ZAO-7", sigs[1].signData)
 }
 
+func TestBuildTQ8DropsFrequencyOutsideBand(t *testing.T) {
+	c := testCert(t, defaultSpec("W1AW"))
+	station := StationData{Call: "W1AW", DXCC: 291}
+	contacts := []Contact{{
+		// 7.074 MHz is on 40m, not the QSO band, and 435.1 MHz is not on the
+		// receive band, so TQSL would leave both out.
+		Station: station, Call: "K1ABC", Band: "20m", Mode: "FT8", FreqHz: 7074000,
+		FreqRxHz: 435100000, PropMode: "SAT", SatName: "ao-7", BandRx: "2m",
+		Start: utc(2025, 3, 2, 1, 2, 3),
+	}}
+	data, err := BuildTQ8(c, "jstlogger", contacts)
+	require.NoError(t, err)
+	text := gunzip(t, data)
+
+	assert.NotContains(t, text, "<FREQ:")
+	assert.NotContains(t, text, "<FREQ_RX:")
+	assert.Contains(t, text, "<SAT_NAME:4>AO-7\n", "the satellite name is upper-cased, as TQSL does")
+	sigs := signatures(t, text, c)
+	require.Len(t, sigs, 1)
+	assert.Equal(t, "20M2MK1ABCFT8SAT2025-03-0201:02:03ZAO-7", sigs[0].signData)
+}
+
 func TestBuildTQ8GroupsStations(t *testing.T) {
 	c := testCert(t, defaultSpec("W1AW"))
 	home := StationData{Call: "W1AW", DXCC: 291, Grid: "FN31"}
