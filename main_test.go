@@ -722,7 +722,7 @@ func TestRunCallbookEnvPasswordSatisfiesValidation(t *testing.T) {
 		config.EnvHamQTHPassword: "env-hamqth",
 	}), nil, "-c", p, "--check-config")
 	assert.Equal(t, 0, r.code, r.stderr)
-	assert.Empty(t, r.stderr, "env passwords never trigger the permission warning")
+	assert.Empty(t, r.stderr, "a private config with env passwords prints nothing")
 }
 
 func TestRunConfigPermissionWarning(t *testing.T) {
