@@ -55,6 +55,25 @@ go run .
 
 The app opens full-screen in the terminal's alternate screen.
 
+### Config file
+
+jstlogger reads its settings from `$XDG_CONFIG_HOME/jstlogger/config.toml`
+(`~/.config/jstlogger/config.toml` by default), or from the file named
+with `-c`. On the first run it writes a commented default there.
+
+The config file can hold service passwords, so only you should be able
+to read it. jstlogger creates it with mode `0600`, in a directory with
+mode `0700`. It doesn't change a file or directory that already exists,
+so tighten an older one yourself:
+
+```sh
+chmod 700 ~/.config/jstlogger
+chmod 600 ~/.config/jstlogger/config.toml
+```
+
+At startup, jstlogger warns, but still starts, when group or others can
+read the config file. The check is skipped on Windows.
+
 ### Colors
 
 jstlogger takes most of its colors from your terminal's theme. On
@@ -625,6 +644,10 @@ QSOs and errors of [UDP listeners](#logging-from-wsjt-x) to
 (`~/.local/state/jstlogger/debug.log` by default). Watch it with
 `tail -f` in another terminal.
 
+The log can include callsigns, hosts and service responses, so jstlogger
+creates it with mode `0600`, in a directory with mode `0700`. An existing
+log keeps its mode; run `chmod 600` on it to make it private.
+
 ### Logbook
 
 QSOs are stored in a SQLite database at `$XDG_DATA_HOME/jstlogger/logbook.db`
@@ -716,9 +739,8 @@ answer, is tagged `callbook-pending`. Back online, mark them with `T ~y callbook
 and press `;c`: each QSO the callbook finds loses the tag, and the rest
 keep it for next time.
 
-The passwords live in the config file, so keep it private with
-`chmod 600`; jstlogger warns at startup when the file holds a password and
-can be read by group or others. To keep the passwords out of the file, set
+The passwords live in the config file, so keep it private (see
+[Config file](#config-file)). To keep the passwords out of the file, set
 `JSTLOGGER_QRZ_PASSWORD` and `JSTLOGGER_HAMQTH_PASSWORD` instead; they
 override the file. `--print-config` masks the passwords.
 
