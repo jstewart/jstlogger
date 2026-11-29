@@ -3,6 +3,7 @@ package logbook
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"io/fs"
 	"path/filepath"
 	"testing"
@@ -57,7 +58,7 @@ func testMigrations() fstest.MapFS {
 func TestMigrateEmptyToLatest(t *testing.T) {
 	db := openRawDB(t)
 
-	require.NoError(t, migrate(t.Context(), db, testMigrations()))
+	require.NoError(t, migrate(t.Context(), db, testMigrations(), nil))
 
 	assert.Equal(t, 2, userVersion(t, db))
 	assert.True(t, schemaObjectExists(t, db, "table", "a"))
@@ -68,8 +69,8 @@ func TestMigrateIsIdempotent(t *testing.T) {
 	db := openRawDB(t)
 	ctx := t.Context()
 
-	require.NoError(t, migrate(ctx, db, testMigrations()))
-	require.NoError(t, migrate(ctx, db, testMigrations()))
+	require.NoError(t, migrate(ctx, db, testMigrations(), nil))
+	require.NoError(t, migrate(ctx, db, testMigrations(), nil))
 
 	assert.Equal(t, 2, userVersion(t, db))
 	var n int
@@ -83,10 +84,10 @@ func TestMigrateAppliesOnlyPending(t *testing.T) {
 	fsys := testMigrations()
 	first := fstest.MapFS{"0001_create_a.sql": fsys["0001_create_a.sql"]}
 
-	require.NoError(t, migrate(ctx, db, first))
+	require.NoError(t, migrate(ctx, db, first, nil))
 	assert.Equal(t, 1, userVersion(t, db))
 
-	require.NoError(t, migrate(ctx, db, fsys))
+	require.NoError(t, migrate(ctx, db, fsys, nil))
 	assert.Equal(t, 2, userVersion(t, db))
 	assert.True(t, schemaObjectExists(t, db, "table", "b"))
 }
@@ -98,7 +99,7 @@ func TestMigrateFailureRollsBack(t *testing.T) {
 		"0002_bad.sql": {Data: []byte("CREATE TABLE b (y TEXT); INSERT INTO missing VALUES (1);")},
 	}
 
-	err := migrate(t.Context(), db, fsys)
+	err := migrate(t.Context(), db, fsys, nil)
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "0002_bad.sql")
@@ -113,7 +114,7 @@ func TestMigrateSchemaTooNew(t *testing.T) {
 	_, err := db.ExecContext(ctx, "PRAGMA user_version = 5")
 	require.NoError(t, err)
 
-	err = migrate(ctx, db, testMigrations())
+	err = migrate(ctx, db, testMigrations(), nil)
 
 	require.ErrorIs(t, err, ErrSchemaTooNew)
 	assert.Equal(t, 5, userVersion(t, db))
@@ -126,7 +127,7 @@ func TestMigrateNegativeVersion(t *testing.T) {
 	_, err := db.ExecContext(ctx, "PRAGMA user_version = -1")
 	require.NoError(t, err)
 
-	err = migrate(ctx, db, testMigrations())
+	err = migrate(ctx, db, testMigrations(), nil)
 
 	require.Error(t, err)
 	assert.False(t, schemaObjectExists(t, db, "table", "a"))
@@ -151,7 +152,7 @@ func TestMigrateRejectsBadSets(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db := openRawDB(t)
 
-			err := migrate(t.Context(), db, tt.fsys)
+			err := migrate(t.Context(), db, tt.fsys, nil)
 
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tt.want)
@@ -164,7 +165,7 @@ func TestMigrateRejectsBadSets(t *testing.T) {
 func TestMigrateRealMigrations(t *testing.T) {
 	db := openRawDB(t)
 
-	require.NoError(t, migrate(context.Background(), db, migrations.FS))
+	require.NoError(t, migrate(context.Background(), db, migrations.FS, nil))
 
 	assert.Equal(t, 7, userVersion(t, db))
 	for _, table := range []string{
@@ -190,12 +191,12 @@ func TestMigrateAddsOperatorColumn(t *testing.T) {
 	ctx := t.Context()
 	body, err := fs.ReadFile(migrations.FS, "0001_init.sql")
 	require.NoError(t, err)
-	require.NoError(t, migrate(ctx, db, fstest.MapFS{"0001_init.sql": {Data: body}}))
+	require.NoError(t, migrate(ctx, db, fstest.MapFS{"0001_init.sql": {Data: body}}, nil))
 	_, err = db.ExecContext(ctx,
 		"INSERT INTO qso (uuid, start_utc, call, created_at, updated_at) VALUES ('u', 't', 'W1AW', 't', 't')")
 	require.NoError(t, err)
 
-	require.NoError(t, migrate(ctx, db, migrations.FS))
+	require.NoError(t, migrate(ctx, db, migrations.FS, nil))
 
 	var operator string
 	require.NoError(t, db.QueryRowContext(ctx, "SELECT operator FROM qso").Scan(&operator))
@@ -211,10 +212,10 @@ func TestMigrateAddsLoTWTables(t *testing.T) {
 		require.NoError(t, err)
 		first[name] = &fstest.MapFile{Data: body}
 	}
-	require.NoError(t, migrate(ctx, db, first))
+	require.NoError(t, migrate(ctx, db, first, nil))
 	require.Equal(t, 2, userVersion(t, db))
 
-	require.NoError(t, migrate(ctx, db, migrations.FS))
+	require.NoError(t, migrate(ctx, db, migrations.FS, nil))
 
 	assert.Equal(t, 7, userVersion(t, db))
 	_, err := db.ExecContext(ctx,
@@ -244,10 +245,10 @@ func TestMigrateAddsEQSLTables(t *testing.T) {
 		require.NoError(t, err)
 		first[name] = &fstest.MapFile{Data: body}
 	}
-	require.NoError(t, migrate(ctx, db, first))
+	require.NoError(t, migrate(ctx, db, first, nil))
 	require.Equal(t, 3, userVersion(t, db))
 
-	require.NoError(t, migrate(ctx, db, migrations.FS))
+	require.NoError(t, migrate(ctx, db, migrations.FS, nil))
 
 	assert.Equal(t, 7, userVersion(t, db))
 	_, err := db.ExecContext(ctx, "INSERT INTO eqsl_ag (call) VALUES ('W1AW')")
@@ -264,4 +265,79 @@ func TestMigrateAddsEQSLTables(t *testing.T) {
 	assert.Empty(t, lastModified)
 	_, err = db.ExecContext(ctx, "INSERT INTO eqsl_sync (id, synced_at) VALUES (2, '2026-11-01T12:00:00Z')")
 	require.Error(t, err, "eqsl_sync holds a single row")
+}
+
+// backupRecorder is a migrate backup hook that records each call and
+// returns err.
+type backupRecorder struct {
+	calls []int
+	err   error
+}
+
+// hook is the backup hook to pass to migrate.
+func (r *backupRecorder) hook(_ context.Context, from int) error {
+	r.calls = append(r.calls, from)
+	return r.err
+}
+
+func TestMigrateBacksUpBeforePending(t *testing.T) {
+	db := openRawDB(t)
+	ctx := t.Context()
+	fsys := testMigrations()
+	require.NoError(t, migrate(ctx, db, fstest.MapFS{"0001_create_a.sql": fsys["0001_create_a.sql"]}, nil))
+	var tableBAtBackup bool
+	hook := func(_ context.Context, from int) error {
+		assert.Equal(t, 1, from)
+		tableBAtBackup = schemaObjectExists(t, db, "table", "b")
+		return nil
+	}
+
+	require.NoError(t, migrate(ctx, db, fsys, hook))
+
+	assert.False(t, tableBAtBackup, "backup must run before any migration is applied")
+	assert.Equal(t, 2, userVersion(t, db))
+}
+
+func TestMigrateBackupHookCalls(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup string
+		want  []int
+	}{
+		{"fresh database", "", nil},
+		{"unversioned database with tables", "CREATE TABLE other (z INTEGER)", []int{0}},
+		{"nothing pending", "CREATE TABLE a (x INTEGER); CREATE TABLE b (y TEXT); PRAGMA user_version = 2", nil},
+		{"one pending", "CREATE TABLE a (x INTEGER); PRAGMA user_version = 1", []int{1}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db := openRawDB(t)
+			if tt.setup != "" {
+				_, err := db.ExecContext(t.Context(), tt.setup)
+				require.NoError(t, err)
+			}
+			var r backupRecorder
+
+			require.NoError(t, migrate(t.Context(), db, testMigrations(), r.hook))
+
+			assert.Equal(t, tt.want, r.calls)
+			assert.Equal(t, 2, userVersion(t, db))
+		})
+	}
+}
+
+func TestMigrateBackupFailureAppliesNothing(t *testing.T) {
+	db := openRawDB(t)
+	ctx := t.Context()
+	fsys := testMigrations()
+	require.NoError(t, migrate(ctx, db, fstest.MapFS{"0001_create_a.sql": fsys["0001_create_a.sql"]}, nil))
+	errDisk := errors.New("disk full")
+	r := backupRecorder{err: errDisk}
+
+	err := migrate(ctx, db, fsys, r.hook)
+
+	require.ErrorIs(t, err, errDisk)
+	assert.Contains(t, err.Error(), "logbook: migrate: back up before migrating from version 1")
+	assert.Equal(t, 1, userVersion(t, db))
+	assert.False(t, schemaObjectExists(t, db, "table", "b"))
 }
