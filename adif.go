@@ -21,7 +21,7 @@ var exportNow = time.Now
 // runADIF opens the session's logbook, runs the --import-adif or
 // --export-adif mode selected in opts on it, and closes it.
 func runADIF(ctx context.Context, session config.Session, opts options, stdout, stderr io.Writer) error {
-	store, err := openLogbook(ctx, session)
+	store, err := openLogbook(ctx, session, stderr)
 	if err != nil {
 		return err
 	}

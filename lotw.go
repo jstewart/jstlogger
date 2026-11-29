@@ -40,8 +40,8 @@ func newLoTWSyncer(store *lotw.Store) *lotw.Syncer {
 // runLoTWSync opens the session's logbook, downloads the LoTW activity feed
 // into it whether or not the stored copy is fresh, prints a summary to
 // stdout, and closes the logbook. This is the --sync-lotw mode.
-func runLoTWSync(ctx context.Context, session config.Session, stdout io.Writer) error {
-	store, err := openLogbook(ctx, session)
+func runLoTWSync(ctx context.Context, session config.Session, stdout, stderr io.Writer) error {
+	store, err := openLogbook(ctx, session, stderr)
 	if err != nil {
 		return err
 	}
@@ -220,7 +220,7 @@ func runLoTWQSOSync(ctx context.Context, session config.Session, getenv func(str
 	if !session.Config.LoTW.Configured() {
 		return errLoTWNotConfigured
 	}
-	store, err := openLogbook(ctx, session)
+	store, err := openLogbook(ctx, session, stderr)
 	if err != nil {
 		return err
 	}

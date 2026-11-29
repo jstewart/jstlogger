@@ -271,13 +271,13 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	case opts.importADIF != "" || opts.exportADIF != "":
 		return report(stderr, runADIF(ctx, session, opts, stdout, stderr))
 	case opts.syncLoTW:
-		return report(stderr, runLoTWSync(ctx, session, stdout))
+		return report(stderr, runLoTWSync(ctx, session, stdout, stderr))
 	case opts.syncLoTWQSOs:
 		return report(stderr, runLoTWQSOSync(ctx, session, getenv, stdout, stderr))
 	case opts.syncEQSL:
-		return report(stderr, runEQSLSync(ctx, session, stdout))
+		return report(stderr, runEQSLSync(ctx, session, stdout, stderr))
 	case opts.syncDXCC:
-		return report(stderr, runDXCCSync(ctx, session, stdout))
+		return report(stderr, runDXCCSync(ctx, session, stdout, stderr))
 	}
 
 	logger, closeLog := slog.New(slog.DiscardHandler), func() error { return nil }
@@ -287,7 +287,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 			return report(stderr, err)
 		}
 	}
-	store, err := openLogbook(ctx, session)
+	store, err := openLogbook(ctx, session, stderr)
 	if err == nil {
 		err = runTUI(ctx, session, store, logger)
 		if cerr := store.Close(); cerr != nil {
