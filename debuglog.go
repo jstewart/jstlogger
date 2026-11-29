@@ -18,10 +18,12 @@ func openDebugLog(getenv func(string) string) (logger *slog.Logger, closeLog fun
 	if err != nil {
 		return nil, nil, fmt.Errorf("opening debug log: %w", err)
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	// The log records program activity that may include callsigns, hosts
+	// and service responses, so keep it and its directory private.
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, nil, fmt.Errorf("opening debug log: %w", err)
 	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o644)
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
 	if err != nil {
 		return nil, nil, fmt.Errorf("opening debug log: %w", err)
 	}

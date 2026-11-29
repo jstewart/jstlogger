@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -17,7 +18,7 @@ import (
 func writeConfig(t *testing.T, content string) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "config.toml")
-	require.NoError(t, os.WriteFile(p, []byte(content), 0o644))
+	require.NoError(t, os.WriteFile(p, []byte(content), 0o600))
 	return p
 }
 
@@ -45,12 +46,16 @@ func TestLoadFirstRunCreatesTemplate(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, DefaultTemplate, got)
 
-	dirInfo, err := os.Stat(dir)
-	require.NoError(t, err)
-	assert.Equal(t, fs.FileMode(0o755), dirInfo.Mode().Perm())
-	fileInfo, err := os.Stat(p)
-	require.NoError(t, err)
-	assert.Equal(t, fs.FileMode(0o644), fileInfo.Mode().Perm())
+	// The file may hold service passwords, so it and its directory are
+	// private to the owner.
+	if runtime.GOOS != "windows" {
+		dirInfo, err := os.Stat(dir)
+		require.NoError(t, err)
+		assert.Equal(t, fs.FileMode(0o700), dirInfo.Mode().Perm())
+		fileInfo, err := os.Stat(p)
+		require.NoError(t, err)
+		assert.Equal(t, fs.FileMode(0o600), fileInfo.Mode().Perm())
+	}
 
 	assert.Equal(t, DefaultStationName, c.DefaultStation)
 	assert.Equal(t, map[string]Station{"home": {Name: "Home QTH"}}, c.Stations)

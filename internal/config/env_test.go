@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -76,22 +77,16 @@ func TestPermissionWarning(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("file modes are not meaningful on Windows")
 	}
-	withQRZ := Config{Callbook: Callbook{QRZ: QRZAccount{Password: "secret"}}}
-	withHamQTH := Config{Callbook: Callbook{HamQTH: CallbookAccount{Password: "secret"}}}
-	withLoTW := Config{LoTW: LoTW{Password: "secret"}}
 	tests := []struct {
 		name     string
 		mode     fs.FileMode
-		config   Config
 		wantWarn bool
 	}{
-		{name: "0644 with qrz password", mode: 0o644, config: withQRZ, wantWarn: true},
-		{name: "0640 with hamqth password", mode: 0o640, config: withHamQTH, wantWarn: true},
-		{name: "0604 with qrz password", mode: 0o604, config: withQRZ, wantWarn: true},
-		{name: "0644 with lotw password", mode: 0o644, config: withLoTW, wantWarn: true},
-		{name: "0600 with lotw password", mode: 0o600, config: withLoTW},
-		{name: "0600 with password", mode: 0o600, config: withQRZ},
-		{name: "0644 without passwords", mode: 0o644, config: Config{}},
+		{name: "0644 warns", mode: 0o644, wantWarn: true},
+		{name: "0640 warns", mode: 0o640, wantWarn: true},
+		{name: "0604 warns", mode: 0o604, wantWarn: true},
+		{name: "0600 is quiet", mode: 0o600},
+		{name: "0400 is quiet", mode: 0o400},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -99,12 +94,13 @@ func TestPermissionWarning(t *testing.T) {
 			require.NoError(t, os.WriteFile(p, nil, 0o600))
 			require.NoError(t, os.Chmod(p, tt.mode))
 
-			msg, err := PermissionWarning(p, tt.config)
+			msg, err := PermissionWarning(p)
 			require.NoError(t, err)
 			if tt.wantWarn {
 				assert.Contains(t, msg, "readable by group or others")
-				assert.Contains(t, msg, "holds passwords")
-				assert.Contains(t, msg, "chmod 600")
+				assert.Contains(t, msg, fmt.Sprintf("(mode %04o)", tt.mode))
+				assert.Contains(t, msg, "may hold passwords")
+				assert.Contains(t, msg, "chmod 600 "+p)
 			} else {
 				assert.Empty(t, msg)
 			}
@@ -113,8 +109,7 @@ func TestPermissionWarning(t *testing.T) {
 }
 
 func TestPermissionWarningStatError(t *testing.T) {
-	withQRZ := Config{Callbook: Callbook{QRZ: QRZAccount{Password: "secret"}}}
-	_, err := PermissionWarning(filepath.Join(t.TempDir(), "missing.toml"), withQRZ)
+	_, err := PermissionWarning(filepath.Join(t.TempDir(), "missing.toml"))
 	if runtime.GOOS == "windows" {
 		assert.NoError(t, err)
 		return

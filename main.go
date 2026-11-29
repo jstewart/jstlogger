@@ -378,8 +378,8 @@ func parseFlags(args []string, stderr io.Writer) (opts options, code int, ok boo
 	return opts, exitOK, true
 }
 
-// loadSession finds and loads the config, warns when the file exposes
-// passwords, applies environment overrides, validates the result,
+// loadSession finds and loads the config, warns when the file is readable
+// by group or others, applies environment overrides, validates the result,
 // applies the session overrides and fills in the default logbook path,
 // reporting warnings and errors to stderr. It returns the config path and
 // the resolved session; ok is false on any error.
@@ -406,11 +406,11 @@ func loadSession(opts options, getenv func(string) string, stderr io.Writer) (st
 		printStderr(stderr, "jstlogger: created %s with the default config\n", path)
 	}
 
-	// Check the file's own passwords before the environment adds any.
-	warn, err := config.PermissionWarning(path, cfg)
+	// The file may hold passwords, so warn when others can read it. A failed
+	// check is only a warning too: the file has already loaded.
+	warn, err := config.PermissionWarning(path)
 	if err != nil {
-		report(stderr, fmt.Errorf("loading config: %w", err))
-		return path, config.Session{}, false
+		printStderr(stderr, "jstlogger: warning: %s: %v\n", path, err)
 	}
 	if warn != "" {
 		printStderr(stderr, "jstlogger: warning: %s: %s\n", path, warn)
