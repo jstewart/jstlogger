@@ -3,9 +3,11 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -23,9 +25,23 @@ func TestOpenDebugLog(t *testing.T) {
 	logger.Info("hello")
 	require.NoError(t, closeLog())
 
-	data, err := os.ReadFile(filepath.Join(state, "jstlogger", "debug.log"))
+	dir := filepath.Join(state, "jstlogger")
+	path := filepath.Join(dir, "debug.log")
+	data, err := os.ReadFile(path)
 	require.NoError(t, err)
 	assert.Contains(t, string(data), "msg=hello")
+
+	t.Run("owner-only modes", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("file modes are not meaningful on Windows")
+		}
+		dirInfo, err := os.Stat(dir)
+		require.NoError(t, err)
+		assert.Equal(t, fs.FileMode(0o700), dirInfo.Mode().Perm())
+		fileInfo, err := os.Stat(path)
+		require.NoError(t, err)
+		assert.Equal(t, fs.FileMode(0o600), fileInfo.Mode().Perm())
+	})
 }
 
 func TestOpenDebugLogAppends(t *testing.T) {
