@@ -174,19 +174,6 @@ func TestLoadCerts(t *testing.T) {
 	})
 }
 
-func TestDefaultCertDir(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", "/xdg")
-	dir, err := DefaultCertDir()
-	require.NoError(t, err)
-	assert.Equal(t, filepath.Join("/xdg", "jstlogger", "lotw"), dir)
-
-	t.Setenv("XDG_CONFIG_HOME", "")
-	t.Setenv("HOME", "/home/op")
-	dir, err = DefaultCertDir()
-	require.NoError(t, err)
-	assert.Equal(t, filepath.Join("/home/op", ".config", "jstlogger", "lotw"), dir)
-}
-
 func TestSkipReasonString(t *testing.T) {
 	assert.Equal(t, "no certificate", SkipNoCertificate.String())
 	assert.Equal(t, "certificate DXCC mismatch", SkipDXCC.String())

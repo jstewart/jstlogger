@@ -168,20 +168,6 @@ func extensionDate(cert *x509.Certificate, id asn1.ObjectIdentifier) (time.Time,
 	return t, nil
 }
 
-// DefaultCertDir returns the directory searched for .p12 files:
-// $XDG_CONFIG_HOME/jstlogger/lotw, or $HOME/.config/jstlogger/lotw when
-// XDG_CONFIG_HOME is not set.
-func DefaultCertDir() (string, error) {
-	if dir := os.Getenv("XDG_CONFIG_HOME"); dir != "" {
-		return filepath.Join(dir, "jstlogger", "lotw"), nil
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("lotw: certificate directory: %w", err)
-	}
-	return filepath.Join(home, ".config", "jstlogger", "lotw"), nil
-}
-
 // LoadCerts loads the certificates named in explicit, a map from callsign
 // to .p12 path, and every .p12 file in defaultDir. A leading ~ in an
 // explicit path is the home directory. An explicit certificate must be for

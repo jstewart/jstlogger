@@ -95,8 +95,9 @@ type tomlRig struct {
 // tables, an empty logbook.path, and unset listener interfaces, tags,
 // highlight and colors, and an empty lotw.certificates table are omitted.
 // Non-empty callbook and LoTW passwords are written as "********", so a
-// config holding passwords does not round trip. Nor does a highlighting listener with every color empty: its
-// colors are omitted, and load back as the defaults.
+// config holding passwords does not round trip. Nor does a highlighting
+// listener with every color empty: its colors are omitted, and load back
+// as the defaults.
 func WriteTOML(w io.Writer, c Config) error {
 	tc := tomlConfig{
 		DefaultStation: c.DefaultStation,
