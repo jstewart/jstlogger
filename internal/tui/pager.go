@@ -185,6 +185,8 @@ type pagerKeyMap struct {
 	BulkTag    key.Binding
 	BulkUntag  key.Binding
 	BulkSync   key.Binding
+	// BulkSyncLoTW is ;w, the sync of the marked QSOs with LoTW.
+	BulkSyncLoTW key.Binding
 }
 
 // defaultPagerKeys returns the pager's keybindings, with the lookup keys
@@ -193,14 +195,15 @@ type pagerKeyMap struct {
 // agree.
 func defaultPagerKeys(lookup bool, ik indexKeyMap) pagerKeyMap {
 	k := pagerKeyMap{
-		Delete:     ik.Delete,
-		Mark:       ik.Mark,
-		MarkPrefix: ik.MarkPrefix,
-		BulkDelete: ik.BulkDelete,
-		BulkSave:   ik.BulkSave,
-		BulkTag:    ik.BulkTag,
-		BulkUntag:  ik.BulkUntag,
-		BulkSync:   ik.BulkSync,
+		Delete:       ik.Delete,
+		Mark:         ik.Mark,
+		MarkPrefix:   ik.MarkPrefix,
+		BulkDelete:   ik.BulkDelete,
+		BulkSave:     ik.BulkSave,
+		BulkTag:      ik.BulkTag,
+		BulkUntag:    ik.BulkUntag,
+		BulkSync:     ik.BulkSync,
+		BulkSyncLoTW: ik.BulkSyncLoTW,
 		Next: key.NewBinding(
 			key.WithKeys("j", "down"),
 			key.WithHelp("j/↓", "next QSO"),
@@ -302,7 +305,7 @@ func (k pagerKeyMap) sections() []helpSection {
 		{"scrolling", []key.Binding{k.PageDown, k.PageUp, k.Top, k.Bottom}},
 		{"layout", []key.Binding{k.Grow, k.Shrink, k.ResetSize}},
 		{"lookup", []key.Binding{k.LookupPrefix, k.LookupQRZ, k.LookupHamQTH, k.LookupEQSL}},
-		{"marks", []key.Binding{k.Mark, k.MarkPrefix, k.BulkDelete, k.BulkSave, k.BulkTag, k.BulkUntag, k.BulkSync}},
+		{"marks", []key.Binding{k.Mark, k.MarkPrefix, k.BulkDelete, k.BulkSave, k.BulkTag, k.BulkUntag, k.BulkSync, k.BulkSyncLoTW}},
 	}
 }
 

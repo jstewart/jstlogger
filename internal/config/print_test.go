@@ -58,6 +58,21 @@ func TestWriteTOMLRoundTrip(t *testing.T) {
 			}
 			return c
 		}},
+		{name: "lotw without a password", config: func(t *testing.T) Config {
+			c := fullConfig(t)
+			c.LoTW = LoTW{Username: "W1AW", Certificates: map[string]string{
+				"W1AW":   "~/.config/jstlogger/lotw/W1AW.p12",
+				"W1AW/4": "/path/to/W1AW-4.p12",
+			}}
+			return c
+		}},
+		{name: "station county", config: func(t *testing.T) Config {
+			c := fullConfig(t)
+			st := c.Stations["portable"]
+			st.County = "Deschutes"
+			c.Stations["portable"] = st
+			return c
+		}},
 		{name: "listeners", config: func(t *testing.T) Config {
 			c := fullConfig(t)
 			c.Listeners = map[string]Listener{
@@ -193,6 +208,54 @@ func TestWriteTOMLCallbook(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestWriteTOMLLoTW(t *testing.T) {
+	tests := []struct {
+		name    string
+		lotw    LoTW
+		want    []string
+		notWant []string
+	}{
+		{
+			name: "password is masked and certificates are a table",
+			lotw: LoTW{
+				Username:     "W1AW",
+				Password:     "lotw-secret",
+				Certificates: map[string]string{"W1AW": "/certs/W1AW.p12", "W1AW/4": "/certs/W1AW-4.p12"},
+			},
+			want: []string{
+				"[lotw]", "username = 'W1AW'", "password = '********'",
+				"[lotw.certificates]", "W1AW = '/certs/W1AW.p12'", "'W1AW/4' = '/certs/W1AW-4.p12'",
+			},
+			notWant: []string{"lotw-secret"},
+		},
+		{
+			name:    "no certificates omits the table",
+			lotw:    LoTW{},
+			want:    []string{"[lotw]"},
+			notWant: []string{"[lotw.certificates]"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := fullConfig(t)
+			c.Callbook = Callbook{CacheTTL: DefaultCallbookCacheTTL}
+			c.LoTW = tt.lotw
+			out := writeTOML(t, c)
+			for _, w := range tt.want {
+				assert.Contains(t, out, w)
+			}
+			for _, w := range tt.notWant {
+				assert.NotContains(t, out, w)
+			}
+		})
+	}
+}
+
+func TestWriteTOMLStationCounty(t *testing.T) {
+	out := writeTOML(t, fullConfig(t))
+	assert.Contains(t, out, "county = 'Alameda'")
 }
 
 func TestWriteTOMLListeners(t *testing.T) {

@@ -357,6 +357,105 @@ func TestValidateCallbook(t *testing.T) {
 	}
 }
 
+func TestValidateLoTW(t *testing.T) {
+	tests := []struct {
+		name     string
+		lotw     LoTW
+		wantKeys []string
+	}{
+		{name: "unset", lotw: LoTW{}},
+		{name: "login only", lotw: LoTW{Username: "W1AW", Password: "secret"}},
+		{
+			name: "login and certificates",
+			lotw: LoTW{Username: "W1AW", Password: "secret", Certificates: map[string]string{
+				"W1AW": "/certs/W1AW.p12", "W1AW/4": "/certs/W1AW-4.p12", "vp2e/w1aw": "/certs/VP2E.p12",
+			}},
+		},
+		{
+			name: "certificates without a login",
+			lotw: LoTW{Certificates: map[string]string{"W1AW": "/certs/W1AW.p12"}},
+		},
+		{
+			name:     "username without a password",
+			lotw:     LoTW{Username: "W1AW"},
+			wantKeys: []string{"lotw.password"},
+		},
+		{
+			name:     "password without a username",
+			lotw:     LoTW{Password: "secret"},
+			wantKeys: []string{"lotw.username"},
+		},
+		{
+			name: "bad callsigns and empty paths, sorted by callsign",
+			lotw: LoTW{Certificates: map[string]string{
+				"W1AW":  "",
+				"HOME":  "/certs/home.p12",
+				"12345": "/certs/12345.p12",
+				"W1-AW": "/certs/w1aw.p12",
+				"K7ABC": " ",
+			}},
+			wantKeys: []string{
+				"lotw.certificates.12345",
+				"lotw.certificates.HOME",
+				"lotw.certificates.K7ABC",
+				"lotw.certificates.W1-AW",
+				"lotw.certificates.W1AW",
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := fullConfig(t)
+			c.LoTW = tt.lotw
+			err := c.Validate("")
+			if tt.wantKeys == nil {
+				assert.NoError(t, err)
+				return
+			}
+			require.Error(t, err)
+			assert.Equal(t, tt.wantKeys, validationKeys(t, err))
+		})
+	}
+}
+
+func TestValidateLoTWMessages(t *testing.T) {
+	tests := []struct {
+		name string
+		lotw LoTW
+		want string
+	}{
+		{
+			name: "missing password",
+			lotw: LoTW{Username: "W1AW"},
+			want: "lotw.password: required when lotw.username is set",
+		},
+		{
+			name: "missing username",
+			lotw: LoTW{Password: "secret"},
+			want: "lotw.username: required when lotw.password is set",
+		},
+		{
+			name: "not a callsign",
+			lotw: LoTW{Certificates: map[string]string{"HOME": "/certs/home.p12"}},
+			want: `lotw.certificates.HOME: "HOME" is not a callsign`,
+		},
+		{
+			name: "empty path",
+			lotw: LoTW{Certificates: map[string]string{"W1AW": ""}},
+			want: "lotw.certificates.W1AW: path to the .p12 certificate is required",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := fullConfig(t)
+			c.LoTW = tt.lotw
+			err := c.Validate("")
+			require.Error(t, err)
+			assert.EqualError(t, err, tt.want)
+		})
+	}
+}
+
 func TestValidateCallbookUnknownServiceMessage(t *testing.T) {
 	c := fullConfig(t)
 	c.Callbook.Services = []string{"foo"}

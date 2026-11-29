@@ -466,6 +466,52 @@ password = "other"
 	}
 }
 
+func TestLoadLoTW(t *testing.T) {
+	tests := []struct {
+		name    string
+		content string
+		want    LoTW
+	}{
+		{
+			name:    "zero when the table is absent",
+			content: "",
+			want:    LoTW{},
+		},
+		{
+			name: "all keys, with callsigns upper-cased",
+			content: `[lotw]
+username = "W1AW"
+password = "secret"
+
+[lotw.certificates]
+w1aw     = "~/.config/jstlogger/lotw/W1AW.p12"
+"W1AW/4" = "/path/to/W1AW-4.p12"
+`,
+			want: LoTW{
+				Username: "W1AW",
+				Password: "secret",
+				Certificates: map[string]string{
+					"W1AW":   "~/.config/jstlogger/lotw/W1AW.p12",
+					"W1AW/4": "/path/to/W1AW-4.p12",
+				},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c, res := load(t, tt.content)
+			assert.Empty(t, res.Warnings)
+			assert.Equal(t, tt.want, c.LoTW)
+		})
+	}
+}
+
+func TestLoadStationCounty(t *testing.T) {
+	c, res := load(t, "[stations.home]\ncallsign = \"W1AW\"\ncounty = \"Deschutes\"\n")
+	assert.Empty(t, res.Warnings)
+	assert.Equal(t, "Deschutes", c.Stations["home"].County)
+}
+
 func TestLoadListeners(t *testing.T) {
 	tests := []struct {
 		name    string

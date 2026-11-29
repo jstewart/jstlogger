@@ -177,7 +177,8 @@ func parsePagerIndexLines(raw any) (int, error) {
 // DefaultListenerAddress, and whose colors default to
 // DefaultHighlightColors when they highlight), lowercases values that
 // refer to station or profile names, and normalizes
-// logbook.distance_unit, callbook.services and ui.background.
+// logbook.distance_unit, callbook.services and ui.background. It also
+// upper-cases the lotw.certificates callsigns, which viper lower-cases.
 func applyEntryDefaults(v *viper.Viper, c *Config) {
 	c.DefaultStation = strings.ToLower(c.DefaultStation)
 	c.Rig.Profile = strings.ToLower(c.Rig.Profile)
@@ -185,6 +186,14 @@ func applyEntryDefaults(v *viper.Viper, c *Config) {
 	c.UI.Background = strings.ToLower(strings.TrimSpace(c.UI.Background))
 	for i, s := range c.Callbook.Services {
 		c.Callbook.Services[i] = strings.ToLower(strings.TrimSpace(s))
+	}
+
+	if len(c.LoTW.Certificates) > 0 {
+		certs := make(map[string]string, len(c.LoTW.Certificates))
+		for call, path := range c.LoTW.Certificates {
+			certs[normalizeCallsign(call)] = path
+		}
+		c.LoTW.Certificates = certs
 	}
 
 	for name := range v.GetStringMap("stations") {

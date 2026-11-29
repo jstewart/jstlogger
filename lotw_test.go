@@ -1,19 +1,24 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"jstlogger/internal/config"
 	"jstlogger/internal/logbook"
 	"jstlogger/internal/lotw"
 	"jstlogger/internal/tui"
@@ -191,4 +196,273 @@ func TestSyncLoTWCanceledErrorIsCanceled(t *testing.T) {
 	cancel()
 	_, err := s.Sync(ctx)
 	assert.ErrorIs(t, err, context.Canceled)
+}
+
+// lotwConfig is validConfig with a LoTW login. The password comes from
+// config.EnvLoTWPassword, so the config file holds none.
+const lotwConfig = validConfig + `
+[lotw]
+username = "n0call"
+`
+
+// lotwQSOServer is a fake LoTW for the QSO sync. It serves report to every
+// report request and records the queries.
+type lotwQSOServer struct {
+	report string
+
+	mu      sync.Mutex
+	queries []url.Values
+	agents  []string
+}
+
+func (f *lotwQSOServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.queries = append(f.queries, r.URL.Query())
+	f.agents = append(f.agents, r.UserAgent())
+	_, _ = fmt.Fprint(w, f.report)
+}
+
+// serveLoTWQSOs starts f on an httptest server and points the QSO sync
+// at it for the duration of the test.
+func serveLoTWQSOs(t *testing.T, f *lotwQSOServer) {
+	t.Helper()
+	srv := httptest.NewServer(f)
+	t.Cleanup(srv.Close)
+	origUpload, origReport := lotwUploadURL, lotwReportURL
+	lotwUploadURL, lotwReportURL = srv.URL+"/upload", srv.URL+"/report"
+	t.Cleanup(func() { lotwUploadURL, lotwReportURL = origUpload, origReport })
+}
+
+// lotwVars returns the environment of a LoTW sync test: fresh config and
+// data directories, and the LoTW password.
+func lotwVars(t *testing.T) map[string]string {
+	t.Helper()
+	return map[string]string{
+		"XDG_CONFIG_HOME":      t.TempDir(),
+		"XDG_DATA_HOME":        t.TempDir(),
+		config.EnvLoTWPassword: "secret",
+	}
+}
+
+// openRunLogbook opens the logbook a run with vars uses, and closes it
+// when the test ends.
+func openRunLogbook(t *testing.T, vars map[string]string) *logbook.SQLiteStore {
+	t.Helper()
+	store, err := logbook.Open(t.Context(), filepath.Join(vars["XDG_DATA_HOME"], "jstlogger", "logbook.db"), logbook.Options{})
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, store.Close()) })
+	return store
+}
+
+// addLoTWTestQSO adds a 20m FT8 QSO with K1ABC to the logbook a run with
+// vars uses.
+func addLoTWTestQSO(t *testing.T, vars map[string]string) {
+	t.Helper()
+	dir := filepath.Join(vars["XDG_DATA_HOME"], "jstlogger")
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	store, err := logbook.Open(t.Context(), filepath.Join(dir, "logbook.db"), logbook.Options{})
+	require.NoError(t, err)
+	_, err = store.Add(t.Context(), logbook.QSO{
+		Call:            "K1ABC",
+		StationCallsign: "N0CALL",
+		StartUTC:        time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC),
+		Band:            "20m",
+		Mode:            "FT8",
+	})
+	require.NoError(t, err)
+	require.NoError(t, store.Close())
+}
+
+// k1abcReport is a LoTW report confirming the QSO addLoTWTestQSO adds.
+const k1abcReport = "ARRL Logbook of the World Status Report\nGenerated at 2026-11-28 14:00:00\n\n" +
+	"<PROGRAMID:4>LoTW\n<eoh>\n\n" +
+	"<STATION_CALLSIGN:6>N0CALL\n<CALL:5>K1ABC\n<BAND:3>20M\n<MODE:3>FT8\n" +
+	"<QSO_DATE:8>20261101\n<TIME_ON:6>120000\n<QSLRDATE:8>20261105\n<QSL_RCVD:1>Y\n<eor>\n\n"
+
+func TestRunSyncLoTWQSOs(t *testing.T) {
+	f := &lotwQSOServer{report: k1abcReport}
+	serveLoTWQSOs(t, f)
+	p := writeConfig(t, lotwConfig)
+	vars := lotwVars(t)
+	addLoTWTestQSO(t, vars)
+
+	r := invoke(t, vars, nil, "-c", p, "--sync-lotw-qsos")
+	require.Equal(t, 0, r.code, r.stderr)
+	assert.False(t, r.tuiCalled)
+	assert.Equal(t, "LoTW: 0 uploaded, 1 skipped (no certificate), 1 confirmed\n", r.stdout)
+	assert.NotContains(t, r.stderr, "secret")
+
+	require.Len(t, f.queries, 1)
+	assert.Equal(t, "n0call", f.queries[0].Get("login"))
+	assert.Equal(t, "secret", f.queries[0].Get("password"))
+	assert.Equal(t, []string{"jstlogger/" + version}, f.agents)
+
+	store := openRunLogbook(t, vars)
+	_, synced, err := lotw.NewStore(store.DB()).LastQSOSync(t.Context())
+	require.NoError(t, err)
+	assert.True(t, synced, "the sync time is recorded")
+}
+
+func TestRunSyncLoTWQSOsNotConfigured(t *testing.T) {
+	p := writeConfig(t, validConfig)
+
+	r := invoke(t, nil, nil, "-c", p, "--sync-lotw-qsos")
+	assert.Equal(t, 1, r.code)
+	assert.Empty(t, r.stdout)
+	assert.Contains(t, r.stderr, "LoTW is not configured: set [lotw] in the config")
+	assert.False(t, r.tuiCalled)
+}
+
+func TestRunSyncLoTWQSOsError(t *testing.T) {
+	serveLoTWQSOs(t, &lotwQSOServer{report: "Username/password incorrect"})
+	p := writeConfig(t, lotwConfig)
+	vars := lotwVars(t)
+	addLoTWTestQSO(t, vars)
+
+	r := invoke(t, vars, nil, "-c", p, "--sync-lotw-qsos")
+	assert.Equal(t, 1, r.code)
+	assert.Empty(t, r.stdout)
+	assert.Contains(t, r.stderr, "syncing QSOs with LoTW")
+	assert.Contains(t, r.stderr, "username or password incorrect")
+	assert.NotContains(t, r.stderr, "secret")
+}
+
+func TestRunSyncLoTWQSOsBadCertificate(t *testing.T) {
+	serveLoTWQSOs(t, &lotwQSOServer{report: k1abcReport})
+	p := writeConfig(t, lotwConfig)
+	vars := lotwVars(t)
+	certDir := filepath.Join(vars["XDG_CONFIG_HOME"], "jstlogger", "lotw")
+	require.NoError(t, os.MkdirAll(certDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(certDir, "bad.p12"), []byte("not a certificate"), 0o600))
+
+	r := invoke(t, vars, nil, "-c", p, "--sync-lotw-qsos")
+	assert.Equal(t, 1, r.code)
+	assert.Empty(t, r.stdout)
+	assert.Contains(t, r.stderr, "load LoTW certificates")
+	assert.Contains(t, r.stderr, "bad.p12")
+}
+
+func TestRunHelpDescribesSyncLoTWQSOs(t *testing.T) {
+	r := invoke(t, nil, nil, "--help")
+	assert.Equal(t, 0, r.code)
+	assert.Contains(t, r.stderr, "--sync-lotw-qsos")
+	assert.Contains(t, r.stderr, "upload pending QSOs to LoTW and download confirmations now, then exit")
+}
+
+func TestRunSyncLoTWQSOsExclusive(t *testing.T) {
+	r := invoke(t, nil, nil, "--sync-lotw", "--sync-lotw-qsos")
+	assert.Equal(t, exitUsage, r.code)
+	assert.Contains(t, r.stderr, "mutually exclusive")
+}
+
+// newTestQSOSyncer returns the TUI LoTW syncer for cfg on a fresh logbook,
+// with the certificates in a fresh directory that prepare may fill. It
+// also returns the log the syncer writes to and the logbook.
+func newTestQSOSyncer(t *testing.T, cfg config.Config, prepare func(certDir string)) (tui.LoTWSyncer, *bytes.Buffer, *logbook.SQLiteStore) {
+	t.Helper()
+	vars := lotwVars(t)
+	certDir := filepath.Join(vars["XDG_CONFIG_HOME"], "jstlogger", "lotw")
+	require.NoError(t, os.MkdirAll(certDir, 0o700))
+	if prepare != nil {
+		prepare(certDir)
+	}
+	store := openTestLogbook(t)
+	var log bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&log, nil))
+	return newLoTWQSOSyncer(cfg, env(vars), store, logger), &log, store
+}
+
+func TestLoTWQSOSyncerCertificateError(t *testing.T) {
+	cfg := config.Config{LoTW: config.LoTW{Username: "n0call", Password: "secret"}}
+	s, log, _ := newTestQSOSyncer(t, cfg, func(dir string) {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "bad.p12"), []byte("not a certificate"), 0o600))
+	})
+
+	assert.Contains(t, log.String(), "level=WARN")
+	assert.Contains(t, log.String(), "bad.p12")
+	assert.NotContains(t, log.String(), "secret")
+
+	_, err := s.Pending(t.Context(), nil)
+	require.Error(t, err, "the sync reports the certificate error")
+	assert.Contains(t, err.Error(), "bad.p12")
+	_, err = s.Run(t.Context(), nil, nil)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "bad.p12")
+}
+
+func TestLoTWQSOSyncer(t *testing.T) {
+	serveLoTWQSOs(t, &lotwQSOServer{report: k1abcReport})
+	cfg := config.Config{LoTW: config.LoTW{Username: "n0call", Password: "secret"}}
+	s, log, _ := newTestQSOSyncer(t, cfg, nil)
+	assert.Empty(t, log.String())
+
+	n, err := s.Pending(t.Context(), nil)
+	require.NoError(t, err)
+	assert.Zero(t, n)
+	_, synced, err := s.LastSync(t.Context())
+	require.NoError(t, err)
+	assert.False(t, synced)
+
+	res, err := s.Run(t.Context(), nil, func(lotw.Progress) {})
+	require.NoError(t, err)
+	assert.Equal(t, "Nothing to upload, 0 confirmed", res.Summary())
+	_, synced, err = s.LastSync(t.Context())
+	require.NoError(t, err)
+	assert.True(t, synced, "the sync time is recorded")
+}
+
+func TestLoTWQSOSyncerLogsUnmatched(t *testing.T) {
+	serveLoTWQSOs(t, &lotwQSOServer{report: k1abcReport})
+	cfg := config.Config{LoTW: config.LoTW{Username: "n0call", Password: "secret"}}
+	s, log, store := newTestQSOSyncer(t, cfg, nil)
+	_, err := store.Add(t.Context(), logbook.QSO{
+		Call: "W9XYZ", StationCallsign: "N0CALL", StartUTC: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC),
+		Band: "20m", Mode: "FT8",
+		Confirmations: []logbook.Confirmation{{Service: logbook.ServiceLoTW, Sent: "Y"}},
+	})
+	require.NoError(t, err)
+
+	res, err := s.Run(t.Context(), nil, func(lotw.Progress) {})
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, res.Unmatched)
+	assert.Contains(t, log.String(), "lotw confirmation matched no QSO")
+	assert.Contains(t, log.String(), "call=K1ABC")
+	assert.NotContains(t, log.String(), "secret")
+}
+
+// unmatchedReport is k1abcReport with a second record that matches no QSO.
+const unmatchedReport = k1abcReport +
+	"<STATION_CALLSIGN:6>N0CALL\n<CALL:4>N0PE\n<BAND:3>20M\n<MODE:3>FT8\n" +
+	"<QSO_DATE:8>20261101\n<TIME_ON:6>120000\n<QSLRDATE:8>20261105\n<QSL_RCVD:1>Y\n<eor>\n\n"
+
+func TestRunSyncLoTWQSOsLogsUnmatched(t *testing.T) {
+	serveLoTWQSOs(t, &lotwQSOServer{report: unmatchedReport})
+	p := writeConfig(t, lotwConfig)
+	vars := lotwVars(t)
+	addLoTWTestQSO(t, vars)
+
+	r := invoke(t, vars, nil, "-c", p, "--sync-lotw-qsos")
+
+	require.Equal(t, 0, r.code, r.stderr)
+	assert.Equal(t, "LoTW: 0 uploaded, 1 skipped (no certificate), 1 confirmed, 1 unmatched\n", r.stdout)
+	assert.Contains(t, r.stderr, "level=INFO")
+	assert.Contains(t, r.stderr, "lotw confirmation matched no QSO")
+	assert.Contains(t, r.stderr, "call=N0PE")
+	assert.NotContains(t, r.stderr, "secret")
+}
+
+func TestLoTWStations(t *testing.T) {
+	stations := map[string]config.Station{
+		"rover": {Name: "rover", Callsign: "W1AW/4", Gridsquare: "EM85"},
+		"home": {
+			Name: "home", Callsign: "W1AW", Gridsquare: "FN31pr", DXCC: 291, CQZone: 5, ITUZone: 8,
+			IOTAReference: "NA-001", State: "CT", County: "Hartford",
+		},
+	}
+	assert.Equal(t, []lotw.StationProfile{
+		{Name: "home", Callsign: "W1AW", DXCC: 291, Grid: "FN31pr", CQZ: 5, ITUZ: 8, IOTA: "NA-001", State: "CT", County: "Hartford"},
+		{Name: "rover", Callsign: "W1AW/4", Grid: "EM85"},
+	}, lotwStations(stations))
 }

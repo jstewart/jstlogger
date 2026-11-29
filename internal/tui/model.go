@@ -86,6 +86,13 @@ type Model struct {
 	sync    *callbookSync
 	syncGen int
 
+	// lotwSyncer syncs QSOs with LoTW on W and ;w; nil disables both.
+	lotwSyncer LoTWSyncer
+	// lotwSync is the running sync with LoTW, or nil when none runs, and
+	// lotwSyncGen numbers the runs.
+	lotwSync    *lotwSyncRun
+	lotwSyncGen int
+
 	// eqsl looks up the pager QSO's eQSL AG membership; nil shows none.
 	eqsl EQSLLookup
 	// eqslErr is the error from the last eQSL sync or pager lookup, shown
@@ -162,6 +169,10 @@ func New(opts ...Option) Model {
 		// Copied into the pager's keys below, so neither help lists it.
 		m.indexKeys.BulkSync.SetEnabled(false)
 	}
+	if m.lotwSyncer == nil {
+		m.indexKeys.SyncLoTW.SetEnabled(false)
+		m.indexKeys.BulkSyncLoTW.SetEnabled(false)
+	}
 	m.pagerKeys = defaultPagerKeys(m.openURL != nil, m.indexKeys)
 	if m.logbook != nil {
 		m.markedFuncs = m.bulkFuncs()
@@ -230,9 +241,15 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		if m.pager.lookupPrefix {
 			return m.updateLookup(msg)
 		}
-		// esc stops a running sync before it closes the pager.
-		if m.sync != nil && key.Matches(msg, syncStop) {
-			return m.stopSync(), nil
+		// esc stops the running syncs before it closes the pager.
+		if (m.sync != nil || m.lotwSync != nil) && key.Matches(msg, syncStop) {
+			if m.sync != nil {
+				m = m.stopSync()
+			}
+			if m.lotwSync != nil {
+				m = m.stopLoTWSync()
+			}
+			return m, nil
 		}
 		keys := m.globalKeys()
 		switch {
@@ -241,7 +258,14 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 			// stored; ctrl+c still quits.
 			m.idx.msg = msgFLESaving
 			return m, nil
+		case m.lotwSync != nil && msg.String() == "q" && key.Matches(msg, keys.Quit):
+			// Quitting would stop an upload midway; ctrl+c still quits.
+			m.idx.msg = msgLoTWSyncQuit
+			return m, nil
 		case key.Matches(msg, keys.Quit):
+			if m.lotwSync != nil {
+				m.lotwSync.cancel()
+			}
 			return m, tea.Quit
 		case key.Matches(msg, keys.Help):
 			return m.openHelp(), nil
@@ -301,6 +325,15 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 
 	case callbookSyncStepMsg:
 		return m.applySyncStep(msg)
+
+	case lotwSyncAskMsg:
+		return m.applyLoTWSyncAsk(msg)
+
+	case lotwSyncProgressMsg:
+		return m.applyLoTWProgress(msg)
+
+	case lotwSyncDoneMsg:
+		return m.applyLoTWSyncDone(msg)
 
 	case entryTagsMsg:
 		m.entry.applyTags(msg)
@@ -614,6 +647,8 @@ func (m Model) updateIndex(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 		return m, m.searchAgain(true)
 	case key.Matches(msg, k.Delete):
 		return m.askDeleteCurrent(), nil
+	case key.Matches(msg, k.SyncLoTW):
+		return m.askLoTWSync(nil)
 	case key.Matches(msg, k.MarkPrefix) && x.loaded:
 		x.armPrefix()
 	}

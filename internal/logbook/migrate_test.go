@@ -166,9 +166,9 @@ func TestMigrateRealMigrations(t *testing.T) {
 
 	require.NoError(t, migrate(context.Background(), db, migrations.FS))
 
-	assert.Equal(t, 6, userVersion(t, db))
+	assert.Equal(t, 7, userVersion(t, db))
 	for _, table := range []string{
-		"qso", "qso_adif_field", "qso_confirmation", "tag", "qso_tag", "lotw_user", "lotw_sync",
+		"qso", "qso_adif_field", "qso_confirmation", "tag", "qso_tag", "lotw_user", "lotw_sync", "lotw_qso_sync",
 		"eqsl_ag", "eqsl_sync", "dxcc_cty",
 	} {
 		assert.True(t, schemaObjectExists(t, db, "table", table), "table %s", table)
@@ -216,7 +216,7 @@ func TestMigrateAddsLoTWTables(t *testing.T) {
 
 	require.NoError(t, migrate(ctx, db, migrations.FS))
 
-	assert.Equal(t, 6, userVersion(t, db))
+	assert.Equal(t, 7, userVersion(t, db))
 	_, err := db.ExecContext(ctx,
 		"INSERT INTO lotw_user (call, last_upload) VALUES ('W1AW', '2026-11-01T12:00:00Z')")
 	require.NoError(t, err)
@@ -249,7 +249,7 @@ func TestMigrateAddsEQSLTables(t *testing.T) {
 
 	require.NoError(t, migrate(ctx, db, migrations.FS))
 
-	assert.Equal(t, 6, userVersion(t, db))
+	assert.Equal(t, 7, userVersion(t, db))
 	_, err := db.ExecContext(ctx, "INSERT INTO eqsl_ag (call) VALUES ('W1AW')")
 	require.NoError(t, err)
 	_, err = db.ExecContext(ctx, "INSERT INTO eqsl_ag (call) VALUES ('W1AW')")

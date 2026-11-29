@@ -47,6 +47,7 @@ cq_zone     = 3
 itu_zone    = 6
 gridsquare  = "CM87WJ"
 state       = "CA"         # Primary subdivision; only for some countries
+county      = "Alameda"    # Secondary subdivision; LoTW needs it for US stations
 city        = "Your City"
 rig_profile = "ic7300"     # Falls back to rig.profile when unset
 
@@ -113,6 +114,14 @@ background = "auto"   # "auto" | "dark" | "light"; auto asks the terminal and as
 # username = "w1aw"
 # password = "..."                # Or set JSTLOGGER_HAMQTH_PASSWORD
 
+# [lotw]                          # Sync QSOs with ARRL's Logbook of The World
+# username = "W1AW"
+# password = "..."                # Or set JSTLOGGER_LOTW_PASSWORD
+#
+# [lotw.certificates]             # Callsign -> .p12 exported from TQSL with no password; chmod 600 it
+# W1AW     = "~/.config/jstlogger/lotw/W1AW.p12"   # Default directory: $XDG_CONFIG_HOME/jstlogger/lotw
+# "W1AW/4" = "/path/to/W1AW-4.p12"
+
 # [listeners.wsjtx]                # Log the QSOs WSJT-X sends over UDP
 # protocol  = "wsjtx"              # "wsjtx"
 # address   = "224.0.0.1:2237"     # WSJT-X's UDP Server; loopback or multicast IP:port, default "127.0.0.1:2237"
@@ -162,6 +171,7 @@ func TestFullExampleLoads(t *testing.T) {
 				ITUZone:    6,
 				Gridsquare: "CM87WJ",
 				State:      "CA",
+				County:     "Alameda",
 				City:       "Your City",
 				RigProfile: "ic7300",
 			},

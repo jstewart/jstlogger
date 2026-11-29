@@ -19,6 +19,7 @@ type tomlConfig struct {
 	Logbook        tomlLogbook             `toml:"logbook"`
 	Index          Index                   `toml:"index"`
 	Callbook       tomlCallbook            `toml:"callbook"`
+	LoTW           tomlLoTW                `toml:"lotw"`
 	UI             UI                      `toml:"ui"`
 	Listeners      map[string]tomlListener `toml:"listeners,omitempty"`
 }
@@ -47,6 +48,14 @@ type tomlCallbook struct {
 	HamQTH   CallbookAccount `toml:"hamqth"`
 }
 
+// tomlLoTW mirrors LoTW for encoding. It carries a masked password and
+// omits an empty certificates table, as tomlStation omits pota_references.
+type tomlLoTW struct {
+	Username     string            `toml:"username"`
+	Password     string            `toml:"password"`
+	Certificates map[string]string `toml:"certificates,omitempty"`
+}
+
 // tomlLogbook mirrors Logbook for encoding, omitting an empty path so the
 // printed config keeps using the default location.
 type tomlLogbook struct {
@@ -65,6 +74,7 @@ type tomlStation struct {
 	CQZone         int      `toml:"cq_zone"`
 	ITUZone        int      `toml:"itu_zone"`
 	State          string   `toml:"state"`
+	County         string   `toml:"county"`
 	City           string   `toml:"city"`
 	RigProfile     string   `toml:"rig_profile"`
 	POTAReferences []string `toml:"pota_references,omitempty"`
@@ -83,10 +93,11 @@ type tomlRig struct {
 // WriteTOML writes c to w as TOML that Load accepts, with rig.poll_interval
 // and callbook.cache_ttl as duration strings (e.g. "1s"). Absent [spawn]
 // tables, an empty logbook.path, and unset listener interfaces, tags,
-// highlight and colors are omitted. Non-empty callbook passwords are
-// written as "********", so a config holding passwords does not round
-// trip. Nor does a highlighting listener with every color empty: its
-// colors are omitted, and load back as the defaults.
+// highlight and colors, and an empty lotw.certificates table are omitted.
+// Non-empty callbook and LoTW passwords are written as "********", so a
+// config holding passwords does not round trip. Nor does a highlighting
+// listener with every color empty: its colors are omitted, and load back
+// as the defaults.
 func WriteTOML(w io.Writer, c Config) error {
 	tc := tomlConfig{
 		DefaultStation: c.DefaultStation,
@@ -108,6 +119,8 @@ func WriteTOML(w io.Writer, c Config) error {
 	}
 	tc.Callbook.QRZ.Password = mask(tc.Callbook.QRZ.Password)
 	tc.Callbook.HamQTH.Password = mask(tc.Callbook.HamQTH.Password)
+	tc.LoTW = tomlLoTW(c.LoTW)
+	tc.LoTW.Password = mask(tc.LoTW.Password)
 	for name, s := range c.Stations {
 		tc.Stations[name] = tomlStation(s)
 	}
