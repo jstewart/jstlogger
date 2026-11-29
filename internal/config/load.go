@@ -35,7 +35,7 @@ var unusedKeyReplacer = strings.NewReplacer("[", ".", "]", "")
 // code. It does not validate the result; call Config.Validate for that.
 //
 // If the file does not exist and explicit is false (no -c flag), Load creates
-// its directory (0755), writes DefaultTemplate (0644) and loads that. If
+// its directory (0700), writes DefaultTemplate (0600) and loads that. If
 // explicit is true, a missing file is an error wrapping fs.ErrNotExist. An
 // existing file is never modified.
 //
@@ -121,11 +121,13 @@ func ensureFile(path string, explicit bool) (bool, error) {
 		return false, fmt.Errorf("config file not found: %w", err)
 	}
 
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	// The file may hold service passwords, so keep it and its directory
+	// private.
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return false, fmt.Errorf("creating config directory: %w", err)
 	}
 	// O_EXCL: never overwrite a file that appeared since the Stat above.
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if errors.Is(err, fs.ErrExist) {
 		return false, nil
 	}
