@@ -656,6 +656,26 @@ run and its schema is upgraded automatically at startup. Set
 `[logbook] path` in the config to keep it somewhere else, and
 `distance_unit = "km"` to work in kilometers instead of miles.
 
+**Backups before upgrades:** before a new jstlogger upgrades an existing
+logbook's schema, it writes a consistent copy of the database next to it,
+named after the schema version it upgraded from and the time in UTC, for
+example `logbook.db.bak-v7-20261129T210000Z`. It prints the backup's path
+when it starts. A brand-new logbook, or one that is already up to date,
+gets no backup. If the backup can't be written, jstlogger leaves the
+logbook untouched and exits with an error. Backups get mode `0600`, and
+jstlogger keeps the five most recent and deletes older ones.
+
+To restore a backup:
+
+1. Quit jstlogger.
+2. Move `logbook.db` aside, along with `logbook.db-wal` and
+   `logbook.db-shm` if they exist.
+3. Copy the backup to `logbook.db`, for example
+   `cp logbook.db.bak-v7-20261129T210000Z logbook.db`.
+4. Run the jstlogger release you used before the upgrade. A newer
+   release upgrades the restored copy again at startup, taking a fresh
+   backup first.
+
 The logbook also keeps a copy of AD1C's
 [Big CTY](https://www.country-files.com/big-cty/) country file, which
 maps callsigns to DXCC entities, continents and CQ and ITU zones. The
