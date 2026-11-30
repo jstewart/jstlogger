@@ -16,8 +16,14 @@ const maxReplyBytes = 1 << 20
 // getXML sends a GET request for endpoint with the query params and decodes
 // the XML reply into out. A failure to reach service, a status other than
 // 200 OK, or an unparseable reply is a *NetworkError. No error it returns
-// holds the request URL, which may carry a password.
+// holds the request URL, which may carry a password or session key.
+//
+// getXML never follows a redirect, whatever client it is given: following
+// one could resend the credentials in the query to another host, possibly
+// over plain HTTP. A redirect is a *NetworkError wrapping ErrRedirect.
 func getXML(ctx context.Context, client *http.Client, endpoint, service string, params url.Values, out any) (err error) {
+	c := *client // shares the Transport, so connections are still pooled
+	c.CheckRedirect = refuseRedirect
 	u, err := url.Parse(endpoint)
 	if err != nil {
 		return fmt.Errorf("callbook: %s: parse URL: %w", service, err)
@@ -27,7 +33,7 @@ func getXML(ctx context.Context, client *http.Client, endpoint, service string, 
 	if err != nil {
 		return fmt.Errorf("callbook: %s: build request: %w", service, redact(err))
 	}
-	resp, err := client.Do(req)
+	resp, err := c.Do(req)
 	if err != nil {
 		return &NetworkError{Service: service, Err: redact(err)}
 	}
@@ -43,6 +49,12 @@ func getXML(ctx context.Context, client *http.Client, endpoint, service string, 
 		return &NetworkError{Service: service, Err: fmt.Errorf("parse reply: %w", err)}
 	}
 	return nil
+}
+
+// refuseRedirect is the CheckRedirect function of every callbook request.
+// It refuses every redirect, since the request URL holds credentials.
+func refuseRedirect(*http.Request, []*http.Request) error {
+	return ErrRedirect
 }
 
 // redact strips the request URL from a *url.Error, keeping its operation
