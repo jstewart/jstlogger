@@ -2,14 +2,18 @@ package logbook
 
 import (
 	"database/sql"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"jstlogger/migrations"
 )
 
 // testStationGrid is the station locator used by newTestStore.
@@ -471,4 +475,99 @@ func TestSQLiteStoreDBIsMigratedPool(t *testing.T) {
 	var timeout int
 	require.NoError(t, db.QueryRowContext(ctx, "PRAGMA busy_timeout").Scan(&timeout))
 	assert.Equal(t, 5000, timeout, "DB shares the store's configured pool")
+}
+
+// createOldLogbook creates a logbook at path migrated only as far as
+// version 2, holding one QSO, and closes it.
+func createOldLogbook(t *testing.T, path string) {
+	t.Helper()
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)")
+	require.NoError(t, err)
+	old := fstest.MapFS{}
+	for _, name := range []string{"0001_init.sql", "0002_operator.sql"} {
+		body, err := fs.ReadFile(migrations.FS, name)
+		require.NoError(t, err)
+		old[name] = &fstest.MapFile{Data: body}
+	}
+	require.NoError(t, migrate(t.Context(), db, old, nil))
+	_, err = db.ExecContext(t.Context(), `INSERT INTO qso (uuid, start_utc, call, operator, created_at, updated_at)
+		VALUES ('u1', '2026-10-28T14:42:17Z', 'W1AW', 'K1OP', '2026-10-28T14:42:17Z', '2026-10-28T14:42:17Z')`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+}
+
+func TestOpenBacksUpBeforeMigrating(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "logbook.db")
+	createOldLogbook(t, path)
+	var got []Backup
+
+	s, err := Open(t.Context(), path, Options{
+		OnBackup: func(b Backup) { got = append(got, b) },
+		now:      func() time.Time { return backupTestTime },
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, s.Close()) })
+
+	want := filepath.Join(dir, "logbook.db.bak-v2-20261129T210000Z")
+	require.Equal(t, []Backup{{Path: want}}, got)
+	info, err := os.Stat(want)
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+
+	backup := openDBAt(t, want)
+	assert.Equal(t, 2, userVersion(t, backup), "backup holds the pre-migration schema")
+	var call, operator string
+	require.NoError(t, backup.QueryRowContext(t.Context(), "SELECT call, operator FROM qso").Scan(&call, &operator))
+	assert.Equal(t, "W1AW", call)
+	assert.Equal(t, "K1OP", operator)
+
+	assert.Equal(t, len(mustLoadMigrations(t)), userVersion(t, s.DB()))
+}
+
+func TestOpenSkipsBackupWhenNotNeeded(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "logbook.db")
+	var got []Backup
+	opts := Options{OnBackup: func(b Backup) { got = append(got, b) }}
+
+	s, err := Open(t.Context(), path, opts) // fresh database
+	require.NoError(t, err)
+	require.NoError(t, s.Close())
+	s, err = Open(t.Context(), path, opts) // already at the latest version
+	require.NoError(t, err)
+	require.NoError(t, s.Close())
+
+	assert.Empty(t, got)
+	matches, err := filepath.Glob(path + ".bak-*")
+	require.NoError(t, err)
+	assert.Empty(t, matches)
+}
+
+func TestOpenFailsWhenBackupFails(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "logbook.db")
+	createOldLogbook(t, path)
+	target := backupPath(path, 2, backupTestTime)
+	require.NoError(t, os.WriteFile(target, []byte("in the way"), 0o600))
+	called := false
+
+	_, err := Open(t.Context(), path, Options{
+		OnBackup: func(Backup) { called = true },
+		now:      func() time.Time { return backupTestTime },
+	})
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "back up before migrating from version 2")
+	assert.False(t, called)
+	db := openDBAt(t, path)
+	assert.Equal(t, 2, userVersion(t, db), "nothing is migrated when the backup fails")
+}
+
+// mustLoadMigrations returns the program's migrations.
+func mustLoadMigrations(t *testing.T) []migration {
+	t.Helper()
+	ms, err := loadMigrations(migrations.FS)
+	require.NoError(t, err)
+	return ms
 }

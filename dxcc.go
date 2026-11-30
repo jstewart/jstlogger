@@ -47,8 +47,8 @@ func loadDXCCTable(ctx context.Context, store *dxcc.Store, logger *slog.Logger) 
 // runDXCCSync opens the session's logbook, downloads the Big CTY country
 // file into it whether or not the stored copy is fresh, prints a summary to
 // stdout, and closes the logbook. This is the --sync-dxcc mode.
-func runDXCCSync(ctx context.Context, session config.Session, stdout io.Writer) error {
-	store, err := openLogbook(ctx, session)
+func runDXCCSync(ctx context.Context, session config.Session, stdout, stderr io.Writer) error {
+	store, err := openLogbook(ctx, session, stderr)
 	if err != nil {
 		return err
 	}

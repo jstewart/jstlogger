@@ -23,6 +23,13 @@ type Options struct {
 	// StationGrid is the configured station Maidenhead locator. It is used
 	// to compute a QSO's distance when the QSO has no MyGridsquare.
 	StationGrid string
+	// OnBackup, if not nil, is called after Open backs up the logbook
+	// before migrating it to a newer schema. A new, empty logbook and one
+	// already at the latest schema are not backed up.
+	OnBackup func(b Backup)
+	// now returns the current time, used to name backups; nil means
+	// time.Now. Tests set it.
+	now func() time.Time
 }
 
 // SQLiteStore is a Store backed by a SQLite database file.
@@ -43,7 +50,9 @@ var _ Store = (*SQLiteStore)(nil)
 const dsnPragmas = "_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_txlock=immediate"
 
 // Open opens, creating if needed, the SQLite logbook at path and migrates it
-// to the latest schema.
+// to the latest schema. Before migrating an existing logbook it backs it up
+// next to path (see Backup and Options.OnBackup); if the backup fails, Open
+// fails and the logbook is left unchanged.
 func Open(ctx context.Context, path string, opts Options) (*SQLiteStore, error) {
 	dsn, err := sqliteDSN(path)
 	if err != nil {
@@ -56,7 +65,21 @@ func Open(ctx context.Context, path string, opts Options) (*SQLiteStore, error) 
 	if err := db.PingContext(ctx); err != nil {
 		return nil, errors.Join(fmt.Errorf("logbook: open %s: %w", path, err), db.Close())
 	}
-	if err := migrate(ctx, db, migrations.FS); err != nil {
+	now := opts.now
+	if now == nil {
+		now = time.Now
+	}
+	backup := func(ctx context.Context, from int) error {
+		b, err := backupDB(ctx, db, path, from, now())
+		if err != nil {
+			return err
+		}
+		if opts.OnBackup != nil {
+			opts.OnBackup(b)
+		}
+		return nil
+	}
+	if err := migrate(ctx, db, migrations.FS, backup); err != nil {
 		return nil, errors.Join(fmt.Errorf("logbook: open %s: %w", path, err), db.Close())
 	}
 	return &SQLiteStore{db: db, opts: opts, now: time.Now}, nil

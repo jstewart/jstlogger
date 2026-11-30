@@ -28,7 +28,12 @@ type migration struct {
 // migrate applies every migration in fsys newer than the database's
 // user_version, each in its own transaction, and records its number in
 // user_version.
-func migrate(ctx context.Context, db *sql.DB, fsys fs.FS) error {
+//
+// If backup is not nil and there are migrations to apply to a database that
+// is not new and empty, migrate first calls backup with the database's
+// current version, outside any transaction. If backup fails, nothing is
+// applied.
+func migrate(ctx context.Context, db *sql.DB, fsys fs.FS, backup func(ctx context.Context, from int) error) error {
 	ms, err := loadMigrations(fsys)
 	if err != nil {
 		return fmt.Errorf("logbook: migrate: %w", err)
@@ -44,6 +49,18 @@ func migrate(ctx context.Context, db *sql.DB, fsys fs.FS) error {
 	if current > len(ms) {
 		return fmt.Errorf("logbook: migrate: database at version %d, latest known is %d: %w",
 			current, len(ms), ErrSchemaTooNew)
+	}
+
+	if backup != nil && current < len(ms) {
+		fresh, err := isFreshDB(ctx, db)
+		if err != nil {
+			return fmt.Errorf("logbook: migrate: %w", err)
+		}
+		if !fresh {
+			if err := backup(ctx, current); err != nil {
+				return fmt.Errorf("logbook: migrate: back up before migrating from version %d: %w", current, err)
+			}
+		}
 	}
 
 	for _, m := range ms[current:] {
