@@ -432,6 +432,91 @@ func TestLoTWQSOSyncerLogsUnmatched(t *testing.T) {
 	assert.NotContains(t, log.String(), "secret")
 }
 
+// lotwSentinelPassword is a LoTW password with characters that URL
+// encoding changes, so a test can look for each form it could leak in.
+const lotwSentinelPassword = "s3cr&t;p@ss word"
+
+// assertNoLoTWPassword asserts that s holds lotwSentinelPassword in none
+// of the forms a request URL could carry it in, and no password parameter.
+func assertNoLoTWPassword(t *testing.T, s string) {
+	t.Helper()
+	pw := lotwSentinelPassword
+	for _, leak := range []string{pw, url.QueryEscape(pw), url.PathEscape(pw), "s3cr", "password="} {
+		assert.NotContains(t, s, leak)
+	}
+}
+
+// closedLoTWServer points the QSO sync at a LoTW that refuses
+// connections for the duration of the test.
+func closedLoTWServer(t *testing.T) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	addr := srv.URL
+	srv.Close()
+	origUpload, origReport := lotwUploadURL, lotwReportURL
+	lotwUploadURL, lotwReportURL = addr+"/upload", addr+"/report"
+	t.Cleanup(func() { lotwUploadURL, lotwReportURL = origUpload, origReport })
+}
+
+// newDebugQSOSyncer returns the TUI LoTW syncer for cfg on a fresh
+// logbook holding one QSO, so that a sync downloads confirmations. The
+// syncer logs at debug level to the returned buffer.
+func newDebugQSOSyncer(t *testing.T, cfg config.Config) (tui.LoTWSyncer, *bytes.Buffer) {
+	t.Helper()
+	vars := lotwVars(t)
+	store := openTestLogbook(t)
+	_, err := store.Add(t.Context(), logbook.QSO{
+		Call: "K1ABC", StationCallsign: "N0CALL", StartUTC: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC),
+		Band: "20m", Mode: "FT8",
+	})
+	require.NoError(t, err)
+	var log bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	return newLoTWQSOSyncer(cfg, env(vars), store, logger), &log
+}
+
+func TestLoTWQSOSyncerNetworkErrorHidesPassword(t *testing.T) {
+	closedLoTWServer(t)
+	cfg := config.Config{LoTW: config.LoTW{Username: "n0call", Password: lotwSentinelPassword}}
+	s, log := newDebugQSOSyncer(t, cfg)
+
+	_, err := s.Run(t.Context(), nil, func(lotw.Progress) {})
+
+	require.Error(t, err)
+	var ue *url.Error
+	require.ErrorAs(t, err, &ue, "the download was attempted")
+	assertNoLoTWPassword(t, err.Error())
+	assertNoLoTWPassword(t, log.String())
+}
+
+func TestLoTWQSOSyncerWrongPasswordHidesPassword(t *testing.T) {
+	serveLoTWQSOs(t, &lotwQSOServer{report: "<html>Username/password incorrect</html>"})
+	cfg := config.Config{LoTW: config.LoTW{Username: "n0call", Password: lotwSentinelPassword}}
+	s, log := newDebugQSOSyncer(t, cfg)
+
+	_, err := s.Run(t.Context(), nil, func(lotw.Progress) {})
+
+	require.ErrorIs(t, err, lotw.ErrAuth)
+	assertNoLoTWPassword(t, err.Error())
+	assertNoLoTWPassword(t, log.String())
+}
+
+func TestRunSyncLoTWQSOsNetworkErrorHidesPassword(t *testing.T) {
+	closedLoTWServer(t)
+	p := writeConfig(t, lotwConfig)
+	vars := lotwVars(t)
+	vars[config.EnvLoTWPassword] = lotwSentinelPassword
+	addLoTWTestQSO(t, vars)
+
+	r := invoke(t, vars, nil, "-c", p, "--sync-lotw-qsos")
+
+	assert.Equal(t, 1, r.code)
+	assert.Contains(t, r.stderr, "syncing QSOs with LoTW")
+	assert.Contains(t, r.stderr, "/report", "the download was attempted")
+	assertNoLoTWPassword(t, r.stdout)
+	assertNoLoTWPassword(t, r.stderr)
+}
+
 // unmatchedReport is k1abcReport with a second record that matches no QSO.
 const unmatchedReport = k1abcReport +
 	"<STATION_CALLSIGN:6>N0CALL\n<CALL:4>N0PE\n<BAND:3>20M\n<MODE:3>FT8\n" +
