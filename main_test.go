@@ -771,6 +771,28 @@ func TestRunPrintConfigMasksCallbookPasswords(t *testing.T) {
 	assert.Equal(t, 2, strings.Count(r.stdout, "password = '********'"))
 }
 
+func TestRunPrintConfigMasksLoTWPassword(t *testing.T) {
+	const filePW, envPW = "file-l0tw&pw", "env-l0tw&pw"
+	p := writeConfig(t, lotwConfig+"password = \""+filePW+"\"\n")
+	vars := lotwVars(t)
+	vars[config.EnvLoTWPassword] = envPW
+
+	r := invoke(t, vars, nil, "-c", p, "--print-config")
+	require.Equal(t, 0, r.code, r.stderr)
+	assert.Contains(t, r.stdout, "password = '********'")
+	for _, out := range []string{r.stdout, r.stderr} {
+		assert.NotContains(t, out, filePW)
+		assert.NotContains(t, out, envPW)
+	}
+
+	r = invoke(t, vars, nil, "-c", p, "--check-config")
+	require.Equal(t, 0, r.code, r.stderr)
+	for _, out := range []string{r.stdout, r.stderr} {
+		assert.NotContains(t, out, filePW)
+		assert.NotContains(t, out, envPW)
+	}
+}
+
 func TestFixedBackground(t *testing.T) {
 	tests := []struct {
 		background string
