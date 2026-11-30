@@ -188,11 +188,24 @@ func TestReportFetchNetworkErrorHidesPassword(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	addr := srv.URL
 	srv.Close()
-	_, err := ReportClient{URL: addr}.Fetch(t.Context(), ReportQuery{Username: "W1AW", Password: "secretpw"})
+	_, err := ReportClient{URL: addr}.Fetch(t.Context(), ReportQuery{Username: "W1AW", Password: sentinelPassword})
 	require.Error(t, err)
 	var ue *url.Error
 	require.ErrorAs(t, err, &ue)
-	assert.NotContains(t, err.Error(), "secretpw")
+	assertNoPassword(t, err.Error())
+}
+
+// sentinelPassword is a password with characters that URL encoding
+// changes, so a test can look for each form it could leak in.
+const sentinelPassword = "s3cr&t;p@ss word"
+
+// assertNoPassword asserts that s holds sentinelPassword in none of the
+// forms a request URL could carry it in, and no password parameter.
+func assertNoPassword(t *testing.T, s string) {
+	t.Helper()
+	for _, leak := range []string{sentinelPassword, url.QueryEscape(sentinelPassword), url.PathEscape(sentinelPassword), "s3cr", "password="} {
+		assert.NotContains(t, s, leak)
+	}
 }
 
 func TestReportFetchTooLarge(t *testing.T) {
@@ -222,9 +235,9 @@ func redirectServers(t *testing.T) (string, *atomic.Int32) {
 func TestReportFetchRefusesRedirects(t *testing.T) {
 	addr, hits := redirectServers(t)
 
-	_, err := ReportClient{URL: addr}.Fetch(t.Context(), ReportQuery{Username: "W1AW", Password: "secretpw"})
+	_, err := ReportClient{URL: addr}.Fetch(t.Context(), ReportQuery{Username: "W1AW", Password: sentinelPassword})
 
 	require.ErrorIs(t, err, ErrRedirect)
-	assert.NotContains(t, err.Error(), "secretpw")
+	assertNoPassword(t, err.Error())
 	assert.Zero(t, hits.Load(), "the redirect is not followed")
 }
