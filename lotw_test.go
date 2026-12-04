@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -230,8 +231,15 @@ func serveLoTWQSOs(t *testing.T, f *lotwQSOServer) {
 	t.Helper()
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
+	useLoTWURLs(t, srv.URL)
+}
+
+// useLoTWURLs points the QSO sync's upload and report requests at base
+// for the duration of the test.
+func useLoTWURLs(t *testing.T, base string) {
+	t.Helper()
 	origUpload, origReport := lotwUploadURL, lotwReportURL
-	lotwUploadURL, lotwReportURL = srv.URL+"/upload", srv.URL+"/report"
+	lotwUploadURL, lotwReportURL = base+"/upload", base+"/report"
 	t.Cleanup(func() { lotwUploadURL, lotwReportURL = origUpload, origReport })
 }
 
@@ -440,16 +448,30 @@ func assertNoLoTWPassword(t *testing.T, s string) {
 	secrettest.AssertNotLeaked(t, s, secrettest.Password, "s3cr", "password=")
 }
 
-// closedLoTWServer points the QSO sync at a LoTW that refuses
-// connections for the duration of the test.
-func closedLoTWServer(t *testing.T) {
+// droppingLoTWServer points the QSO sync at a LoTW that drops the
+// connection of every request, so that each fails in transport, for the
+// duration of the test. It returns a counter of the report requests.
+func droppingLoTWServer(t *testing.T) *atomic.Int32 {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	addr := srv.URL
-	srv.Close()
-	origUpload, origReport := lotwUploadURL, lotwReportURL
-	lotwUploadURL, lotwReportURL = addr+"/upload", addr+"/report"
-	t.Cleanup(func() { lotwUploadURL, lotwReportURL = origUpload, origReport })
+	var reports atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/report" {
+			reports.Add(1)
+		}
+		hj, ok := w.(http.Hijacker)
+		if !ok {
+			http.Error(w, "cannot hijack", http.StatusInternalServerError)
+			return
+		}
+		conn, _, err := hj.Hijack()
+		if err != nil {
+			return
+		}
+		_ = conn.Close()
+	}))
+	t.Cleanup(srv.Close)
+	useLoTWURLs(t, srv.URL)
+	return &reports
 }
 
 // newDebugQSOSyncer returns the TUI LoTW syncer for cfg on a fresh
@@ -470,7 +492,7 @@ func newDebugQSOSyncer(t *testing.T, cfg config.Config) (tui.LoTWSyncer, *bytes.
 }
 
 func TestLoTWQSOSyncerNetworkErrorHidesPassword(t *testing.T) {
-	closedLoTWServer(t)
+	reports := droppingLoTWServer(t)
 	cfg := config.Config{LoTW: config.LoTW{Username: "n0call", Password: secrettest.Password}}
 	s, log := newDebugQSOSyncer(t, cfg)
 
@@ -478,7 +500,8 @@ func TestLoTWQSOSyncerNetworkErrorHidesPassword(t *testing.T) {
 
 	require.Error(t, err)
 	var ue *url.Error
-	require.ErrorAs(t, err, &ue, "the download was attempted")
+	require.ErrorAs(t, err, &ue)
+	assert.Positive(t, reports.Load(), "the download was attempted")
 	assertNoLoTWPassword(t, err.Error())
 	assertNoLoTWPassword(t, log.String())
 }
@@ -496,7 +519,7 @@ func TestLoTWQSOSyncerWrongPasswordHidesPassword(t *testing.T) {
 }
 
 func TestRunSyncLoTWQSOsNetworkErrorHidesPassword(t *testing.T) {
-	closedLoTWServer(t)
+	reports := droppingLoTWServer(t)
 	p := writeConfig(t, lotwConfig)
 	vars := lotwVars(t)
 	vars[config.EnvLoTWPassword] = secrettest.Password
@@ -506,7 +529,7 @@ func TestRunSyncLoTWQSOsNetworkErrorHidesPassword(t *testing.T) {
 
 	assert.Equal(t, 1, r.code)
 	assert.Contains(t, r.stderr, "syncing QSOs with LoTW")
-	assert.Contains(t, r.stderr, "/report", "the download was attempted")
+	assert.Positive(t, reports.Load(), "the download was attempted")
 	assertNoLoTWPassword(t, r.stdout)
 	assertNoLoTWPassword(t, r.stderr)
 }
