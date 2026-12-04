@@ -21,6 +21,7 @@ import (
 	"jstlogger/internal/config"
 	"jstlogger/internal/logbook"
 	"jstlogger/internal/lotw"
+	"jstlogger/internal/secrettest"
 	"jstlogger/internal/tui"
 )
 
@@ -432,18 +433,11 @@ func TestLoTWQSOSyncerLogsUnmatched(t *testing.T) {
 	assert.NotContains(t, log.String(), "secret")
 }
 
-// lotwSentinelPassword is a LoTW password with characters that URL
-// encoding changes, so a test can look for each form it could leak in.
-const lotwSentinelPassword = "s3cr&t;p@ss word"
-
-// assertNoLoTWPassword asserts that s holds lotwSentinelPassword in none
+// assertNoLoTWPassword asserts that s holds secrettest.Password in none
 // of the forms a request URL could carry it in, and no password parameter.
 func assertNoLoTWPassword(t *testing.T, s string) {
 	t.Helper()
-	pw := lotwSentinelPassword
-	for _, leak := range []string{pw, url.QueryEscape(pw), url.PathEscape(pw), "s3cr", "password="} {
-		assert.NotContains(t, s, leak)
-	}
+	secrettest.AssertNotLeaked(t, s, secrettest.Password, "s3cr", "password=")
 }
 
 // closedLoTWServer points the QSO sync at a LoTW that refuses
@@ -477,7 +471,7 @@ func newDebugQSOSyncer(t *testing.T, cfg config.Config) (tui.LoTWSyncer, *bytes.
 
 func TestLoTWQSOSyncerNetworkErrorHidesPassword(t *testing.T) {
 	closedLoTWServer(t)
-	cfg := config.Config{LoTW: config.LoTW{Username: "n0call", Password: lotwSentinelPassword}}
+	cfg := config.Config{LoTW: config.LoTW{Username: "n0call", Password: secrettest.Password}}
 	s, log := newDebugQSOSyncer(t, cfg)
 
 	_, err := s.Run(t.Context(), nil, func(lotw.Progress) {})
@@ -491,7 +485,7 @@ func TestLoTWQSOSyncerNetworkErrorHidesPassword(t *testing.T) {
 
 func TestLoTWQSOSyncerWrongPasswordHidesPassword(t *testing.T) {
 	serveLoTWQSOs(t, &lotwQSOServer{report: "<html>Username/password incorrect</html>"})
-	cfg := config.Config{LoTW: config.LoTW{Username: "n0call", Password: lotwSentinelPassword}}
+	cfg := config.Config{LoTW: config.LoTW{Username: "n0call", Password: secrettest.Password}}
 	s, log := newDebugQSOSyncer(t, cfg)
 
 	_, err := s.Run(t.Context(), nil, func(lotw.Progress) {})
@@ -505,7 +499,7 @@ func TestRunSyncLoTWQSOsNetworkErrorHidesPassword(t *testing.T) {
 	closedLoTWServer(t)
 	p := writeConfig(t, lotwConfig)
 	vars := lotwVars(t)
-	vars[config.EnvLoTWPassword] = lotwSentinelPassword
+	vars[config.EnvLoTWPassword] = secrettest.Password
 	addLoTWTestQSO(t, vars)
 
 	r := invoke(t, vars, nil, "-c", p, "--sync-lotw-qsos")

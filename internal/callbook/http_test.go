@@ -4,12 +4,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"jstlogger/internal/secrettest"
 )
 
 // redirectServers starts a server that redirects every request to a second
@@ -55,14 +56,6 @@ func sessionThenDrop(t *testing.T, loginParam, reply string) *httptest.Server {
 	return srv
 }
 
-// assertNoSecrets fails t if msg holds any of secrets.
-func assertNoSecrets(t *testing.T, msg string, secrets ...string) {
-	t.Helper()
-	for _, s := range secrets {
-		assert.NotContains(t, msg, s)
-	}
-}
-
 func TestLookupRefusesRedirect(t *testing.T) {
 	lookups := []struct {
 		name   string
@@ -73,7 +66,7 @@ func TestLookupRefusesRedirect(t *testing.T) {
 			name:  ServiceQRZ,
 			param: "password=",
 			lookup: func(t *testing.T, srv *httptest.Server, client *http.Client) error {
-				q := &QRZ{Username: "N0CALL", Password: testPassword, Client: client, URL: srv.URL}
+				q := &QRZ{Username: "N0CALL", Password: secrettest.Password, Client: client, URL: srv.URL}
 				_, err := q.Lookup(t.Context(), "W1AW")
 				return err
 			},
@@ -82,7 +75,7 @@ func TestLookupRefusesRedirect(t *testing.T) {
 			name:  ServiceHamQTH,
 			param: "p=",
 			lookup: func(t *testing.T, srv *httptest.Server, client *http.Client) error {
-				h := &HamQTH{Username: "n0call", Password: testPassword, Client: client, URL: srv.URL}
+				h := &HamQTH{Username: "n0call", Password: secrettest.Password, Client: client, URL: srv.URL}
 				_, err := h.Lookup(t.Context(), "OK1RR")
 				return err
 			},
@@ -105,7 +98,7 @@ func TestLookupRefusesRedirect(t *testing.T) {
 				require.ErrorAs(t, err, &ne)
 				assert.Equal(t, lk.name, ne.Service)
 				assert.Zero(t, hits.Load(), "redirect target received a request")
-				assertNoSecrets(t, err.Error(), testPassword, url.QueryEscape(testPassword), "s3cr", lk.param)
+				secrettest.AssertNotLeaked(t, err.Error(), secrettest.Password, "s3cr", lk.param)
 			})
 		}
 	}
@@ -119,11 +112,11 @@ func TestQRZLookupSessionKeyNotInTransportError(t *testing.T) {
 </QRZDatabase>`
 	srv := sessionThenDrop(t, "username", reply)
 
-	q := &QRZ{Username: "N0CALL", Password: testPassword, Client: srv.Client(), URL: srv.URL}
+	q := &QRZ{Username: "N0CALL", Password: secrettest.Password, Client: srv.Client(), URL: srv.URL}
 	_, err := q.Lookup(t.Context(), "W1AW")
 	var ne *NetworkError
 	require.ErrorAs(t, err, &ne)
-	assertNoSecrets(t, err.Error(), key, "SECRETKEY", "s=", testPassword, "password=")
+	secrettest.AssertNotLeaked(t, err.Error(), key, "SECRETKEY", "s=", secrettest.Password, "password=")
 }
 
 func TestHamQTHLookupSessionIDNotInTransportError(t *testing.T) {
@@ -134,11 +127,11 @@ func TestHamQTHLookupSessionIDNotInTransportError(t *testing.T) {
 </HamQTH>`
 	srv := sessionThenDrop(t, "u", reply)
 
-	h := &HamQTH{Username: "n0call", Password: testPassword, Client: srv.Client(), URL: srv.URL}
+	h := &HamQTH{Username: "n0call", Password: secrettest.Password, Client: srv.Client(), URL: srv.URL}
 	_, err := h.Lookup(t.Context(), "OK1RR")
 	var ne *NetworkError
 	require.ErrorAs(t, err, &ne)
-	assertNoSecrets(t, err.Error(), id, "SECRETSESSION", "id=", testPassword, "p=")
+	secrettest.AssertNotLeaked(t, err.Error(), id, "SECRETSESSION", "id=", secrettest.Password, "p=")
 }
 
 func TestNoRedirects(t *testing.T) {

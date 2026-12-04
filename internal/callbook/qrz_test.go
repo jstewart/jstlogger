@@ -11,11 +11,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-)
 
-// testPassword is a password with characters that must be escaped in a
-// query string.
-const testPassword = "s3cr&t;p@ss word"
+	"jstlogger/internal/secrettest"
+)
 
 // qrzServer is a fake QRZ.com XML API. Logins get the login fixture;
 // searches get the search fixtures in order, the last one repeating. It
@@ -95,7 +93,7 @@ func newQRZ(t *testing.T, f *qrzServer) *QRZ {
 	t.Helper()
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
-	return &QRZ{Username: "N0CALL", Password: testPassword, Client: srv.Client(), URL: srv.URL}
+	return &QRZ{Username: "N0CALL", Password: secrettest.Password, Client: srv.Client(), URL: srv.URL}
 }
 
 func TestQRZLookup(t *testing.T) {
@@ -120,7 +118,7 @@ func TestQRZLookup(t *testing.T) {
 	assert.Equal(t, []string{"W1AW"}, searched)
 	f.set(func(f *qrzServer) {
 		assert.Equal(t, "N0CALL", f.username)
-		assert.Equal(t, testPassword, f.password, "password must survive query escaping")
+		assert.Equal(t, secrettest.Password, f.password, "password must survive query escaping")
 		assert.Equal(t, "jstlogger", f.agent)
 		assert.Equal(t, []string{"2331uf894c4bd29f3923f3bacf02c532d7bd9"}, f.keys)
 	})
@@ -238,7 +236,7 @@ func TestQRZLookupErrors(t *testing.T) {
 			q := newQRZ(t, f)
 			_, err := q.Lookup(t.Context(), "W1XYZ")
 			require.ErrorIs(t, err, tt.want)
-			assert.NotContains(t, err.Error(), testPassword)
+			assert.NotContains(t, err.Error(), secrettest.Password)
 		})
 	}
 }
@@ -282,11 +280,11 @@ func TestQRZLookupPasswordNotInTransportError(t *testing.T) {
 	url := srv.URL
 	srv.Close() // nothing listens now, so the request fails in transport
 
-	q := &QRZ{Username: "N0CALL", Password: testPassword, URL: url}
+	q := &QRZ{Username: "N0CALL", Password: secrettest.Password, URL: url}
 	_, err := q.Lookup(t.Context(), "W1AW")
 	var ne *NetworkError
 	require.ErrorAs(t, err, &ne)
-	for _, s := range []string{testPassword, "s3cr", "password="} {
+	for _, s := range []string{secrettest.Password, "s3cr", "password="} {
 		assert.NotContains(t, err.Error(), s)
 	}
 }

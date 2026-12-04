@@ -11,6 +11,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"jstlogger/internal/secrettest"
 )
 
 // hamqthServer is a fake HamQTH XML API. Logins get the login fixture;
@@ -92,7 +94,7 @@ func newHamQTH(t *testing.T, f *hamqthServer) *HamQTH {
 	t.Helper()
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
-	return &HamQTH{Username: "n0call", Password: testPassword, Client: srv.Client(), URL: srv.URL}
+	return &HamQTH{Username: "n0call", Password: secrettest.Password, Client: srv.Client(), URL: srv.URL}
 }
 
 func TestHamQTHLookup(t *testing.T) {
@@ -115,7 +117,7 @@ func TestHamQTHLookup(t *testing.T) {
 	assert.Equal(t, []string{"OK1RR"}, searched)
 	f.set(func(f *hamqthServer) {
 		assert.Equal(t, "n0call", f.username)
-		assert.Equal(t, testPassword, f.password, "password must survive query escaping")
+		assert.Equal(t, secrettest.Password, f.password, "password must survive query escaping")
 		assert.Equal(t, []string{"jstlogger"}, f.prg)
 		assert.Equal(t, []string{"09b0ae90050be03c452ad235a1f2915ad684393c"}, f.ids)
 	})
@@ -208,7 +210,7 @@ func TestHamQTHLookupErrors(t *testing.T) {
 			h := newHamQTH(t, f)
 			_, err := h.Lookup(t.Context(), "W1XYZ")
 			require.ErrorIs(t, err, tt.want)
-			assert.NotContains(t, err.Error(), testPassword)
+			assert.NotContains(t, err.Error(), secrettest.Password)
 		})
 	}
 }
@@ -252,11 +254,11 @@ func TestHamQTHLookupPasswordNotInTransportError(t *testing.T) {
 	url := srv.URL
 	srv.Close() // nothing listens now, so the request fails in transport
 
-	h := &HamQTH{Username: "n0call", Password: testPassword, URL: url}
+	h := &HamQTH{Username: "n0call", Password: secrettest.Password, URL: url}
 	_, err := h.Lookup(t.Context(), "OK1RR")
 	var ne *NetworkError
 	require.ErrorAs(t, err, &ne)
-	for _, s := range []string{testPassword, "s3cr", "p="} {
+	for _, s := range []string{secrettest.Password, "s3cr", "p="} {
 		assert.NotContains(t, err.Error(), s)
 	}
 }

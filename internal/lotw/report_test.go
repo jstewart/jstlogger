@@ -11,6 +11,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"jstlogger/internal/secrettest"
 )
 
 const reportBody = `ARRL Logbook of the World Status Report
@@ -188,24 +190,18 @@ func TestReportFetchNetworkErrorHidesPassword(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	addr := srv.URL
 	srv.Close()
-	_, err := ReportClient{URL: addr}.Fetch(t.Context(), ReportQuery{Username: "W1AW", Password: sentinelPassword})
+	_, err := ReportClient{URL: addr}.Fetch(t.Context(), ReportQuery{Username: "W1AW", Password: secrettest.Password})
 	require.Error(t, err)
 	var ue *url.Error
 	require.ErrorAs(t, err, &ue)
 	assertNoPassword(t, err.Error())
 }
 
-// sentinelPassword is a password with characters that URL encoding
-// changes, so a test can look for each form it could leak in.
-const sentinelPassword = "s3cr&t;p@ss word"
-
-// assertNoPassword asserts that s holds sentinelPassword in none of the
-// forms a request URL could carry it in, and no password parameter.
+// assertNoPassword asserts that s holds secrettest.Password in none of
+// the forms a request URL could carry it in, and no password parameter.
 func assertNoPassword(t *testing.T, s string) {
 	t.Helper()
-	for _, leak := range []string{sentinelPassword, url.QueryEscape(sentinelPassword), url.PathEscape(sentinelPassword), "s3cr", "password="} {
-		assert.NotContains(t, s, leak)
-	}
+	secrettest.AssertNotLeaked(t, s, secrettest.Password, "s3cr", "password=")
 }
 
 func TestReportFetchTooLarge(t *testing.T) {
@@ -247,7 +243,7 @@ func TestReportFetchRefusesRedirects(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			addr, hits := redirectServers(t)
 
-			_, err := ReportClient{URL: addr, Client: tt.client}.Fetch(t.Context(), ReportQuery{Username: "W1AW", Password: sentinelPassword})
+			_, err := ReportClient{URL: addr, Client: tt.client}.Fetch(t.Context(), ReportQuery{Username: "W1AW", Password: secrettest.Password})
 
 			require.ErrorIs(t, err, ErrRedirect)
 			assertNoPassword(t, err.Error())
