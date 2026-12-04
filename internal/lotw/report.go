@@ -37,8 +37,7 @@ var (
 	ErrRateLimit = errors.New("page request limit reached; try again later")
 	// ErrReportTooLarge reports a report longer than the client limit.
 	ErrReportTooLarge = errors.New("report is larger than the size limit")
-	// ErrRedirect reports a redirect that the default client refused to
-	// follow.
+	// ErrRedirect reports a redirect that a request refused to follow.
 	ErrRedirect = errors.New("redirect refused")
 )
 
@@ -47,9 +46,8 @@ type ReportClient struct {
 	// URL is the report address; empty means DefaultReportURL.
 	URL string
 	// Client makes the request. Nil means a client with a five-minute
-	// timeout that refuses redirects, because the request URL holds the
-	// password. A client given here is used as it is, so it should refuse
-	// redirects too.
+	// timeout. The request never follows a redirect, whatever the client's
+	// CheckRedirect, because the request URL holds the password.
 	Client *http.Client
 	// UserAgent is sent with the request; empty means "jstlogger".
 	UserAgent string
@@ -150,11 +148,7 @@ func (c ReportClient) fetch(ctx context.Context, q ReportQuery) ([]ReportRecord,
 		return nil, redactURL(err, base)
 	}
 	req.Header.Set("User-Agent", userAgent(c.UserAgent))
-	client := c.Client
-	if client == nil {
-		client = &http.Client{Timeout: defaultReportTimeout, CheckRedirect: refuseRedirect}
-	}
-	resp, err := client.Do(req)
+	resp, err := noRedirects(c.Client, defaultReportTimeout).Do(req)
 	if err != nil {
 		return nil, redactURL(err, base)
 	}
@@ -184,7 +178,20 @@ func (c ReportClient) fetch(ctx context.Context, q ReportQuery) ([]ReportRecord,
 	return parseReport(body)
 }
 
-// refuseRedirect is the CheckRedirect function of the default clients. It
+// noRedirects returns a copy of c that refuses every redirect, or, when c
+// is nil, a new client with timeout that does. The copy shares c's
+// Transport, so connections are still pooled, and c itself is left
+// untouched.
+func noRedirects(c *http.Client, timeout time.Duration) *http.Client {
+	if c == nil {
+		return &http.Client{Timeout: timeout, CheckRedirect: refuseRedirect}
+	}
+	cp := *c
+	cp.CheckRedirect = refuseRedirect
+	return &cp
+}
+
+// refuseRedirect is the CheckRedirect function of every LoTW request. It
 // refuses every redirect, since LoTW does not redirect these requests and
 // following one could send the password elsewhere.
 func refuseRedirect(*http.Request, []*http.Request) error {

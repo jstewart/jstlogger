@@ -232,12 +232,26 @@ func redirectServers(t *testing.T) (string, *atomic.Int32) {
 	return redirect.URL, &hits
 }
 
+// redirectClients are the clients a redirect test runs with: the
+// default, and a caller's client that would follow redirects.
+var redirectClients = []struct {
+	name   string
+	client *http.Client
+}{
+	{"default client", nil},
+	{"caller client", &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return nil }}},
+}
+
 func TestReportFetchRefusesRedirects(t *testing.T) {
-	addr, hits := redirectServers(t)
+	for _, tt := range redirectClients {
+		t.Run(tt.name, func(t *testing.T) {
+			addr, hits := redirectServers(t)
 
-	_, err := ReportClient{URL: addr}.Fetch(t.Context(), ReportQuery{Username: "W1AW", Password: sentinelPassword})
+			_, err := ReportClient{URL: addr, Client: tt.client}.Fetch(t.Context(), ReportQuery{Username: "W1AW", Password: sentinelPassword})
 
-	require.ErrorIs(t, err, ErrRedirect)
-	assertNoPassword(t, err.Error())
-	assert.Zero(t, hits.Load(), "the redirect is not followed")
+			require.ErrorIs(t, err, ErrRedirect)
+			assertNoPassword(t, err.Error())
+			assert.Zero(t, hits.Load(), "the redirect is not followed")
+		})
+	}
 }
