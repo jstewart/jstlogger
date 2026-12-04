@@ -140,3 +140,20 @@ func TestHamQTHLookupSessionIDNotInTransportError(t *testing.T) {
 	require.ErrorAs(t, err, &ne)
 	assertNoSecrets(t, err.Error(), id, "SECRETSESSION", "id=", testPassword, "p=")
 }
+
+func TestNoRedirects(t *testing.T) {
+	t.Run("nil client", func(t *testing.T) {
+		c := noRedirects(nil)
+		require.NotNil(t, c)
+		assert.ErrorIs(t, c.CheckRedirect(nil, nil), ErrRedirect)
+		assert.Nil(t, http.DefaultClient.CheckRedirect, "http.DefaultClient is untouched")
+	})
+	t.Run("caller client", func(t *testing.T) {
+		follow := func(*http.Request, []*http.Request) error { return nil }
+		given := &http.Client{CheckRedirect: follow}
+		c := noRedirects(given)
+		assert.NotSame(t, given, c)
+		assert.ErrorIs(t, c.CheckRedirect(nil, nil), ErrRedirect)
+		assert.NoError(t, given.CheckRedirect(nil, nil), "the caller's client is untouched")
+	})
+}

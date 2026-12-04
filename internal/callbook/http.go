@@ -18,12 +18,10 @@ const maxReplyBytes = 1 << 20
 // 200 OK, or an unparseable reply is a *NetworkError. No error it returns
 // holds the request URL, which may carry a password or session key.
 //
-// getXML never follows a redirect, whatever client it is given: following
-// one could resend the credentials in the query to another host, possibly
-// over plain HTTP. A redirect is a *NetworkError wrapping ErrRedirect.
+// client should come from noRedirects, so that a redirect, which could
+// resend the credentials in the query to another host, is a *NetworkError
+// wrapping ErrRedirect rather than followed.
 func getXML(ctx context.Context, client *http.Client, endpoint, service string, params url.Values, out any) (err error) {
-	c := *client // shares the Transport, so connections are still pooled
-	c.CheckRedirect = refuseRedirect
 	u, err := url.Parse(endpoint)
 	if err != nil {
 		return fmt.Errorf("callbook: %s: parse URL: %w", service, err)
@@ -33,7 +31,7 @@ func getXML(ctx context.Context, client *http.Client, endpoint, service string, 
 	if err != nil {
 		return fmt.Errorf("callbook: %s: build request: %w", service, redact(err))
 	}
-	resp, err := c.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return &NetworkError{Service: service, Err: redact(err)}
 	}
@@ -51,8 +49,20 @@ func getXML(ctx context.Context, client *http.Client, endpoint, service string, 
 	return nil
 }
 
+// noRedirects returns a copy of c, or of http.DefaultClient when c is nil,
+// that refuses every redirect, since a callbook request URL holds
+// credentials. The copy shares c's Transport, so connections are still
+// pooled, and c itself is left untouched.
+func noRedirects(c *http.Client) *http.Client {
+	if c == nil {
+		c = http.DefaultClient
+	}
+	cp := *c
+	cp.CheckRedirect = refuseRedirect
+	return &cp
+}
+
 // refuseRedirect is the CheckRedirect function of every callbook request.
-// It refuses every redirect, since the request URL holds credentials.
 func refuseRedirect(*http.Request, []*http.Request) error {
 	return ErrRedirect
 }

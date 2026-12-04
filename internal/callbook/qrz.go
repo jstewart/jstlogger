@@ -37,7 +37,8 @@ type QRZ struct {
 	// FullName adds the last name to the first name in Result.Name.
 	FullName bool
 	// Client makes the requests; nil means http.DefaultClient. Give it a
-	// Timeout: a login holds a lock that other lookups wait on.
+	// Timeout: a login holds a lock that other lookups wait on. Requests
+	// never follow a redirect, whatever the client's CheckRedirect.
 	Client *http.Client
 	// URL is the API endpoint; empty means DefaultQRZURL.
 	URL string
@@ -78,12 +79,10 @@ func (s qrzSession) limited() bool {
 	return strings.EqualFold(strings.TrimSpace(s.SubExp), qrzNonSubscriber)
 }
 
-// client returns the HTTP client to use.
+// client returns the HTTP client to use: Client, or http.DefaultClient
+// when it is nil, made to refuse redirects.
 func (q *QRZ) client() *http.Client {
-	if q.Client == nil {
-		return http.DefaultClient
-	}
-	return q.Client
+	return noRedirects(q.Client)
 }
 
 // url returns the API endpoint to use.
