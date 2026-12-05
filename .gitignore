@@ -3,4 +3,4 @@
 *.adi
 *.adif
 # Synthetic ADIF fixtures for tests; real logs stay ignored.
-!/testdata/*.adi
+!/testdata/**/*.adi

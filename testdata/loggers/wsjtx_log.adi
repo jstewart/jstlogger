@@ -1,0 +1,3 @@
+WSJT-X ADIF Export<eoh>
+<call:5>K1ABC <gridsquare:4>FN42 <mode:3>FT8 <rst_sent:3>-12 <rst_rcvd:3>-09 <qso_date:8>20261101 <time_on:6>013015 <qso_date_off:8>20261101 <time_off:6>013112 <band:3>40m <freq:8>7.075612 <station_callsign:6>N0CALL <my_gridsquare:6>EN72du <tx_pwr:3>10w <comment:25>FT8  Sent: -12  Rcvd: -09 <eor>
+<call:6>VE3XYZ <gridsquare:4>FN03 <mode:4>MFSK <submode:3>FT4 <rst_sent:3>+02 <rst_rcvd:3>-05 <qso_date:8>20261101 <time_on:6>235930 <qso_date_off:8>20261102 <time_off:6>000012 <band:3>20m <freq:9>14.081500 <station_callsign:6>N0CALL <my_gridsquare:6>EN72du <tx_pwr:2>50 <operator:6>N0CALL <eor>

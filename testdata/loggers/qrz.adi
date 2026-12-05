@@ -1,0 +1,72 @@
+QRZLogbook download for n0call
+Date: Mon Nov 30 14:22:01 2026
+Bookid: 123456
+Records: 2
+
+<ADIF_VER:5>3.1.4
+<PROGRAMID:10>QRZLogbook
+<PROGRAMVERSION:3>2.0
+<eoh>
+
+<app_qrzlog_logid:9>987654321
+<app_qrzlog_qsldate:8>20260712
+<app_qrzlog_status:1>C
+<band:3>20m
+<band_rx:3>20m
+<call:6>JA1XYZ
+<cont:2>AS
+<country:5>Japan
+<cqz:2>25
+<dxcc:3>339
+<eqsl_qsl_rcvd:1>N
+<eqsl_qsl_sent:1>N
+<freq:6>14.235
+<freq_rx:6>14.235
+<gridsquare:6>PM95vq
+<ituz:2>45
+<lat:11>N035 41.000
+<lon:11>E139 41.000
+<lotw_qsl_rcvd:1>Y
+<lotw_qslrdate:8>20260712
+<lotw_qsl_sent:1>Y
+<lotw_qslsdate:8>20260710
+<mode:3>SSB
+<my_city:7>Holland
+<my_country:24>United States of America
+<my_cq_zone:1>4
+<my_gridsquare:6>EN72du
+<my_name:13>Test Operator
+<name:11>Taro Yamada
+<qrzcom_qso_upload_date:8>20260710
+<qrzcom_qso_upload_status:1>Y
+<qsl_rcvd:1>N
+<qsl_sent:1>N
+<qso_date:8>20260709
+<qso_date_off:8>20260709
+<rst_rcvd:2>59
+<rst_sent:2>57
+<station_callsign:6>N0CALL
+<time_off:6>221500
+<time_on:6>221000
+<tx_pwr:3>100
+<eor>
+
+<app_qrzlog_logid:9>987654322
+<app_qrzlog_status:1>N
+<band:3>17m
+<call:6>PY2ABC
+<cont:2>SA
+<country:6>Brazil
+<dxcc:3>108
+<freq:4>18.1
+<gridsquare:4>GG66
+<mode:2>CW
+<name:12>José Pérez
+<qth:10>São Paulo
+<qso_date:8>20260711
+<time_on:6>131500
+<rst_rcvd:3>579
+<rst_sent:3>599
+<station_callsign:6>N0CALL
+<comment:26>Nice fist — ótimo sinal
+<eor>
