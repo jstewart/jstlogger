@@ -223,3 +223,112 @@ func TestParseReadError(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "boom")
 }
+
+func TestParseLengthCounting(t *testing.T) {
+	// A length counts UTF-8 bytes, but some programs may count characters.
+	// Non-ASCII values are read whichever way fits the text around them.
+	tests := []struct {
+		name  string
+		input string
+		want  Record
+	}{
+		{
+			name:  "ASCII",
+			input: "<CALL:5>K1ABC<NAME:4>John<EOR>",
+			want:  Record{{"CALL", "K1ABC"}, {"NAME", "John"}},
+		},
+		{
+			name:  "bytes",
+			input: "<NAME:7>Jürgen<QTH:8>München<EOR>",
+			want:  Record{{"NAME", "Jürgen"}, {"QTH", "München"}},
+		},
+		{
+			name:  "characters, byte reading ends between characters",
+			input: "<NAME:6>Jürgen<QTH:7>München<EOR>",
+			want:  Record{{"NAME", "Jürgen"}, {"QTH", "München"}},
+		},
+		{
+			name:  "characters, byte reading splits a character",
+			input: "<NAME:4>José<EOR>",
+			want:  Record{{"NAME", "José"}},
+		},
+		{
+			name:  "characters, byte reading followed by a space",
+			input: "<NAME:7>Žižek Ž<EOR>",
+			want:  Record{{"NAME", "Žižek Ž"}},
+		},
+		{
+			name:  "bytes, followed by blank text",
+			input: "<NAME:7>Jürgen\r\n<EOR>",
+			want:  Record{{"NAME", "Jürgen"}},
+		},
+		{
+			name:  "bytes, followed by a comment",
+			input: "<COUNTRY:8>Curaçao // CW\n<EOR>",
+			want:  Record{{"COUNTRY", "Curaçao"}},
+		},
+		{
+			name:  "bytes, followed by a comment without a space",
+			input: "<NAME:7>Jürgen// c\n<EOR>",
+			want:  Record{{"NAME", "Jürgen"}},
+		},
+		{
+			name:  "characters, followed by a comment",
+			input: "<NAME:4>üü x // c\n<EOR>",
+			want:  Record{{"NAME", "üü x"}},
+		},
+		{
+			name:  "bytes, followed by stray text, read in characters",
+			input: "<NAME:7>Jürgen,<EOR>",
+			want:  Record{{"NAME", "Jürgen,"}},
+		},
+		{
+			name:  "not UTF-8 is read as bytes",
+			input: "<NAME:6>J\xfcrgen<EOR>",
+			want:  Record{{"NAME", "J\xfcrgen"}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Parse(strings.NewReader(tt.input))
+			require.NoError(t, err)
+			require.Len(t, got.Records, 1)
+			assert.Equal(t, tt.want, got.Records[0])
+		})
+	}
+}
+
+func TestParseHeaderCharacterCount(t *testing.T) {
+	got, err := Parse(strings.NewReader("hdr<PROGRAMID:6>Jürgen<EOH><CALL:4>W1AW<EOR>"))
+	require.NoError(t, err)
+	require.NotNil(t, got.Header)
+	assert.Equal(t, Record{{"PROGRAMID", "Jürgen"}}, got.Header.Fields)
+}
+
+func TestParseLengthMismatch(t *testing.T) {
+	// When neither a byte nor a character count fits, the value is never
+	// imported cut short: the error names the record and field.
+	tests := []struct {
+		name   string
+		input  string
+		record int
+		field  string
+	}{
+		{name: "neither reading fits", input: "<NAME:6>Jürgen x<EOR>", record: 1, field: "NAME"},
+		{name: "byte reading splits a character", input: "<CALL:4>W1AW<EOR><NAME:2>Jürgen<EOR>", record: 2, field: "NAME"},
+		{name: "in the header", input: "hdr<PROGRAMID:2>Jürgen<EOH>", record: 0, field: "PROGRAMID"},
+		{name: "splits a three-byte character", input: "<NAME:2>€<EOR>", record: 1, field: "NAME"},
+		{name: "characters run past end of input", input: "<NAME:4>üüü", record: 1, field: "NAME"},
+		{name: "invalid UTF-8 within the characters", input: "<NAME:3>üx\xff y<EOR>", record: 1, field: "NAME"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Parse(strings.NewReader(tt.input))
+			require.ErrorIs(t, err, ErrLengthMismatch)
+			var pe *ParseError
+			require.ErrorAs(t, err, &pe)
+			assert.Equal(t, tt.record, pe.Record)
+			assert.Equal(t, tt.field, pe.Field)
+		})
+	}
+}

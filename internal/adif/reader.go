@@ -7,6 +7,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Parse reads a complete ADI file. A leading UTF-8 byte order mark is
@@ -116,10 +117,97 @@ func (p *parser) tag(start int) error {
 	if _, dup := p.cur.Get(name); dup {
 		return p.fail(name, errors.New("duplicate field"))
 	}
-	valueEnd := p.pos + int(length)
-	p.cur = append(p.cur, Field{Name: name, Value: string(p.data[p.pos:valueEnd])})
-	p.pos = valueEnd
+	end, ok := p.valueEnd(int(length))
+	if !ok {
+		return p.fail(name, fmt.Errorf("%w: length %d", ErrLengthMismatch, length))
+	}
+	p.cur = append(p.cur, Field{Name: name, Value: string(p.data[p.pos:end])})
+	p.pos = end
 	return nil
+}
+
+// valueEnd returns where the value of the given length starting at p.pos
+// ends, and false if the length cannot be trusted.
+//
+// ADIF counts a length in bytes, but some programs may count characters,
+// which reads a non-ASCII value short and leaves the rest of it before the
+// next tag. So a value with non-ASCII bytes is read in bytes when that
+// reading fits, and otherwise in characters when that reading fits. A
+// reading fits when it doesn't split a UTF-8 character and the text after
+// it, up to the next tag, is blank or a comment starting "//" (as LoTW
+// writes). When both fit they differ only by blanks. When neither fits, the
+// value would be cut short, so false is returned. A value that is not UTF-8
+// at all is read in bytes.
+func (p *parser) valueEnd(length int) (int, bool) {
+	byteEnd := p.pos + length
+	if isASCII(p.data[p.pos:byteEnd]) {
+		return byteEnd, true
+	}
+	if !splitsRune(p.data, byteEnd) && p.endsValue(byteEnd) {
+		return byteEnd, true
+	}
+	if charEnd, ok := p.runesEnd(length); ok && p.endsValue(charEnd) {
+		return charEnd, true
+	}
+	return 0, false
+}
+
+// endsValue reports whether the text from i up to the next '<' or the end
+// of input is blank or, after any blanks, a "//" comment.
+func (p *parser) endsValue(i int) bool {
+	after := bytes.TrimLeft(p.textAfter(i), " \t\r\n")
+	return len(after) == 0 || bytes.HasPrefix(after, []byte("//"))
+}
+
+// runesEnd returns where n valid UTF-8 characters starting at p.pos end, and
+// false if the input ends first or holds an invalid sequence on the way.
+func (p *parser) runesEnd(n int) (int, bool) {
+	i := p.pos
+	for range n {
+		if i >= len(p.data) {
+			return 0, false
+		}
+		r, size := utf8.DecodeRune(p.data[i:])
+		if r == utf8.RuneError && size <= 1 {
+			return 0, false
+		}
+		i += size
+	}
+	return i, true
+}
+
+// textAfter returns the text from i up to the next '<' or the end of input.
+func (p *parser) textAfter(i int) []byte {
+	rest := p.data[i:]
+	if j := bytes.IndexByte(rest, '<'); j >= 0 {
+		return rest[:j]
+	}
+	return rest
+}
+
+// splitsRune reports whether ending a value at data[end] cuts a valid
+// multi-byte UTF-8 character in two.
+func splitsRune(data []byte, end int) bool {
+	// A UTF-8 character is at most utf8.UTFMax bytes, so its first byte is
+	// at most utf8.UTFMax-1 bytes before end.
+	for start := end - 1; start >= max(0, end-utf8.UTFMax+1); start-- {
+		if !utf8.RuneStart(data[start]) {
+			continue
+		}
+		r, size := utf8.DecodeRune(data[start:])
+		return r != utf8.RuneError && start+size > end
+	}
+	return false
+}
+
+// isASCII reports whether b holds only ASCII bytes.
+func isASCII(b []byte) bool {
+	for _, c := range b {
+		if c >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
 }
 
 // marker handles a tag without a length: <EOH> or <EOR>.

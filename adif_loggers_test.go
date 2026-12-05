@@ -407,3 +407,46 @@ func TestImportOddCasingAndTypeIndicators(t *testing.T) {
 		assert.Equal(t, want, got, name)
 	}
 }
+
+func TestImportLengthCounting(t *testing.T) {
+	// Lengths count UTF-8 bytes, but a file whose lengths count characters
+	// imports the same; non-ASCII text is never cut short.
+	const head = "export\n<ADIF_VER:5>3.1.4<EOH>\n"
+	for _, tc := range []struct {
+		name, content string
+	}{
+		{"bytes", head +
+			"<CALL:6>DL2ABC<QSO_DATE:8>20260501<TIME_ON:4>1200<NAME:15>Jürgen Müller<QTH:8>München<EOR>\n" +
+			"<CALL:6>SP5ABC<QSO_DATE:8>20260502<TIME_ON:4>1300<NAME:16>Łukasz Żółć<QTH:7>Łódź<EOR>\n"},
+		{"characters", head +
+			"<CALL:6>DL2ABC<QSO_DATE:8>20260501<TIME_ON:4>1200<NAME:13>Jürgen Müller<QTH:7>München<EOR>\n" +
+			"<CALL:6>SP5ABC<QSO_DATE:8>20260502<TIME_ON:4>1300<NAME:11>Łukasz Żółć<QTH:4>Łódź<EOR>\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			exported := byCall(t, parseADIF(t, importExport(t, writeADIFFile(t, tc.content), 2)).Records)
+			for call, want := range map[string][2]string{
+				"DL2ABC": {"Jürgen Müller", "München"},
+				"SP5ABC": {"Łukasz Żółć", "Łódź"},
+			} {
+				name, _ := exported[call].Get("NAME")
+				qth, _ := exported[call].Get("QTH")
+				assert.Equal(t, want, [2]string{name, qth}, call)
+			}
+		})
+	}
+}
+
+func TestImportLengthMismatch(t *testing.T) {
+	// A length that fits neither way fails the import, naming the record
+	// and field, and nothing is imported.
+	path := writeADIFFile(t, "<CALL:4>W1AW<QSO_DATE:8>20260101<TIME_ON:4>1200<EOR>\n"+
+		"<CALL:6>DL2ABC<QSO_DATE:8>20260501<TIME_ON:4>1200<NAME:2>Jürgen<EOR>\n")
+	cfg := logbookConfig(t)
+	r := runMode(t, cfg, "--import-adif", path)
+	assert.Equal(t, 1, r.code)
+	assert.Contains(t, r.stderr, "record 2, field NAME")
+
+	out := filepath.Join(t.TempDir(), "out.adi")
+	require.Equal(t, 0, runMode(t, cfg, "--export-adif", out).code)
+	assert.Empty(t, parseADIF(t, out).Records)
+}

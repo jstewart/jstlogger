@@ -14,6 +14,11 @@ var (
 	// ErrMissingEOH is returned (wrapped in a *ParseError) when a file has a
 	// header but no <EOH> tag ending it.
 	ErrMissingEOH = errors.New("header has no <EOH>")
+	// ErrLengthMismatch is returned (wrapped in a *ParseError) when a
+	// field's length fits its non-ASCII value neither as a count of UTF-8
+	// bytes nor as a count of characters, so reading it would cut the value
+	// short.
+	ErrLengthMismatch = errors.New("length fits the value neither in bytes nor in characters")
 )
 
 // Field is one ADIF data specifier.
