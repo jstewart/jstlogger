@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 	"jstlogger/internal/config"
 	"jstlogger/internal/logbook"
 	"jstlogger/internal/lotw"
+	"jstlogger/internal/secrettest"
 	"jstlogger/internal/tui"
 )
 
@@ -229,8 +231,15 @@ func serveLoTWQSOs(t *testing.T, f *lotwQSOServer) {
 	t.Helper()
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
+	useLoTWURLs(t, srv.URL)
+}
+
+// useLoTWURLs points the QSO sync's upload and report requests at base
+// for the duration of the test.
+func useLoTWURLs(t *testing.T, base string) {
+	t.Helper()
 	origUpload, origReport := lotwUploadURL, lotwReportURL
-	lotwUploadURL, lotwReportURL = srv.URL+"/upload", srv.URL+"/report"
+	lotwUploadURL, lotwReportURL = base+"/upload", base+"/report"
 	t.Cleanup(func() { lotwUploadURL, lotwReportURL = origUpload, origReport })
 }
 
@@ -430,6 +439,99 @@ func TestLoTWQSOSyncerLogsUnmatched(t *testing.T) {
 	assert.Contains(t, log.String(), "lotw confirmation matched no QSO")
 	assert.Contains(t, log.String(), "call=K1ABC")
 	assert.NotContains(t, log.String(), "secret")
+}
+
+// assertNoLoTWPassword asserts that s holds secrettest.Password in none
+// of the forms a request URL could carry it in, and no password parameter.
+func assertNoLoTWPassword(t *testing.T, s string) {
+	t.Helper()
+	secrettest.AssertNotLeaked(t, s, secrettest.Password, "s3cr", "password=")
+}
+
+// droppingLoTWServer points the QSO sync at a LoTW that drops the
+// connection of every request, so that each fails in transport, for the
+// duration of the test. It returns a counter of the report requests.
+func droppingLoTWServer(t *testing.T) *atomic.Int32 {
+	t.Helper()
+	var reports atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/report" {
+			reports.Add(1)
+		}
+		hj, ok := w.(http.Hijacker)
+		if !ok {
+			http.Error(w, "cannot hijack", http.StatusInternalServerError)
+			return
+		}
+		conn, _, err := hj.Hijack()
+		if err != nil {
+			return
+		}
+		_ = conn.Close()
+	}))
+	t.Cleanup(srv.Close)
+	useLoTWURLs(t, srv.URL)
+	return &reports
+}
+
+// newDebugQSOSyncer returns the TUI LoTW syncer for cfg on a fresh
+// logbook holding one QSO, so that a sync downloads confirmations. The
+// syncer logs at debug level to the returned buffer.
+func newDebugQSOSyncer(t *testing.T, cfg config.Config) (tui.LoTWSyncer, *bytes.Buffer) {
+	t.Helper()
+	vars := lotwVars(t)
+	store := openTestLogbook(t)
+	_, err := store.Add(t.Context(), logbook.QSO{
+		Call: "K1ABC", StationCallsign: "N0CALL", StartUTC: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC),
+		Band: "20m", Mode: "FT8",
+	})
+	require.NoError(t, err)
+	var log bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	return newLoTWQSOSyncer(cfg, env(vars), store, logger), &log
+}
+
+func TestLoTWQSOSyncerNetworkErrorHidesPassword(t *testing.T) {
+	reports := droppingLoTWServer(t)
+	cfg := config.Config{LoTW: config.LoTW{Username: "n0call", Password: secrettest.Password}}
+	s, log := newDebugQSOSyncer(t, cfg)
+
+	_, err := s.Run(t.Context(), nil, func(lotw.Progress) {})
+
+	require.Error(t, err)
+	var ue *url.Error
+	require.ErrorAs(t, err, &ue)
+	assert.Positive(t, reports.Load(), "the download was attempted")
+	assertNoLoTWPassword(t, err.Error())
+	assertNoLoTWPassword(t, log.String())
+}
+
+func TestLoTWQSOSyncerWrongPasswordHidesPassword(t *testing.T) {
+	serveLoTWQSOs(t, &lotwQSOServer{report: "<html>Username/password incorrect</html>"})
+	cfg := config.Config{LoTW: config.LoTW{Username: "n0call", Password: secrettest.Password}}
+	s, log := newDebugQSOSyncer(t, cfg)
+
+	_, err := s.Run(t.Context(), nil, func(lotw.Progress) {})
+
+	require.ErrorIs(t, err, lotw.ErrAuth)
+	assertNoLoTWPassword(t, err.Error())
+	assertNoLoTWPassword(t, log.String())
+}
+
+func TestRunSyncLoTWQSOsNetworkErrorHidesPassword(t *testing.T) {
+	reports := droppingLoTWServer(t)
+	p := writeConfig(t, lotwConfig)
+	vars := lotwVars(t)
+	vars[config.EnvLoTWPassword] = secrettest.Password
+	addLoTWTestQSO(t, vars)
+
+	r := invoke(t, vars, nil, "-c", p, "--sync-lotw-qsos")
+
+	assert.Equal(t, 1, r.code)
+	assert.Contains(t, r.stderr, "syncing QSOs with LoTW")
+	assert.Positive(t, reports.Load(), "the download was attempted")
+	assertNoLoTWPassword(t, r.stdout)
+	assertNoLoTWPassword(t, r.stderr)
 }
 
 // unmatchedReport is k1abcReport with a second record that matches no QSO.

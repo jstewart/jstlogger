@@ -30,7 +30,8 @@ type HamQTH struct {
 	// Username and Password are the HamQTH.com account's credentials.
 	Username, Password string
 	// Client makes the requests; nil means http.DefaultClient. Give it a
-	// Timeout: a login holds a lock that other lookups wait on.
+	// Timeout: a login holds a lock that other lookups wait on. Requests
+	// never follow a redirect, whatever the client's CheckRedirect.
 	Client *http.Client
 	// URL is the API endpoint; empty means DefaultHamQTHURL.
 	URL string
@@ -67,12 +68,10 @@ type hamqthSession struct {
 	Error string `xml:"error"`
 }
 
-// client returns the HTTP client to use.
+// client returns the HTTP client to use: Client, or http.DefaultClient
+// when it is nil, made to refuse redirects.
 func (h *HamQTH) client() *http.Client {
-	if h.Client == nil {
-		return http.DefaultClient
-	}
-	return h.Client
+	return noRedirects(h.Client)
 }
 
 // url returns the API endpoint to use.

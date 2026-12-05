@@ -122,10 +122,14 @@ func TestUploadFileName(t *testing.T) {
 }
 
 func TestUploadRefusesRedirects(t *testing.T) {
-	addr, hits := redirectServers(t)
+	for _, tt := range redirectClients {
+		t.Run(tt.name, func(t *testing.T) {
+			addr, hits := redirectServers(t)
 
-	err := Uploader{URL: addr}.Upload(t.Context(), "W1AW", []byte{1, 2, 3})
+			err := Uploader{URL: addr, Client: tt.client}.Upload(t.Context(), "W1AW", []byte{1, 2, 3})
 
-	require.ErrorIs(t, err, ErrRedirect)
-	assert.Zero(t, hits.Load(), "the redirect is not followed")
+			require.ErrorIs(t, err, ErrRedirect)
+			assert.Zero(t, hits.Load(), "the redirect is not followed")
+		})
+	}
 }

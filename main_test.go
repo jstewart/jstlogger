@@ -22,6 +22,7 @@ import (
 	"jstlogger/internal/logbook"
 	"jstlogger/internal/qsoentry"
 	"jstlogger/internal/rig"
+	"jstlogger/internal/secrettest"
 )
 
 // validConfig is a minimal config that passes validation, with a rig profile
@@ -769,6 +770,41 @@ func TestRunPrintConfigMasksCallbookPasswords(t *testing.T) {
 	assert.NotContains(t, r.stdout, "file-qrz")
 	assert.NotContains(t, r.stdout, "env-hamqth")
 	assert.Equal(t, 2, strings.Count(r.stdout, "password = '********'"))
+}
+
+func TestRunPrintConfigMasksLoTWPassword(t *testing.T) {
+	const filePW, envPW = "file-l0tw&pw", "env-l0tw&pw"
+	tests := []struct {
+		name      string
+		file, env string
+	}{
+		{name: "config file", file: filePW},
+		{name: "environment", env: envPW},
+		{name: "environment overrides file", file: filePW, env: envPW},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := lotwConfig
+			if tt.file != "" {
+				cfg += "password = \"" + tt.file + "\"\n"
+			}
+			p := writeConfig(t, cfg)
+			vars := lotwVars(t)
+			delete(vars, config.EnvLoTWPassword)
+			if tt.env != "" {
+				vars[config.EnvLoTWPassword] = tt.env
+			}
+
+			r := invoke(t, vars, nil, "-c", p, "--print-config")
+			require.Equal(t, 0, r.code, r.stderr)
+			assert.Contains(t, r.stdout, "password = '********'")
+			secrettest.AssertNotLeaked(t, r.stdout+r.stderr, filePW, envPW)
+
+			r = invoke(t, vars, nil, "-c", p, "--check-config")
+			require.Equal(t, 0, r.code, r.stderr)
+			secrettest.AssertNotLeaked(t, r.stdout+r.stderr, filePW, envPW)
+		})
+	}
 }
 
 func TestFixedBackground(t *testing.T) {

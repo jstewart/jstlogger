@@ -57,6 +57,9 @@ var (
 	ErrAuth = errors.New("callbook: login failed")
 	// ErrRateLimit means the account has used up its lookups for now.
 	ErrRateLimit = errors.New("callbook: lookup limit reached")
+	// ErrRedirect reports a redirect that a request refused to follow,
+	// because the request URL holds credentials.
+	ErrRedirect = errors.New("callbook: redirect refused")
 )
 
 // NetworkError reports a failure to reach a service, or an unexpected HTTP

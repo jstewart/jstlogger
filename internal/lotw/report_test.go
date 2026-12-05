@@ -11,6 +11,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"jstlogger/internal/secrettest"
 )
 
 const reportBody = `ARRL Logbook of the World Status Report
@@ -188,11 +190,18 @@ func TestReportFetchNetworkErrorHidesPassword(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	addr := srv.URL
 	srv.Close()
-	_, err := ReportClient{URL: addr}.Fetch(t.Context(), ReportQuery{Username: "W1AW", Password: "secretpw"})
+	_, err := ReportClient{URL: addr}.Fetch(t.Context(), ReportQuery{Username: "W1AW", Password: secrettest.Password})
 	require.Error(t, err)
 	var ue *url.Error
 	require.ErrorAs(t, err, &ue)
-	assert.NotContains(t, err.Error(), "secretpw")
+	assertNoPassword(t, err.Error())
+}
+
+// assertNoPassword asserts that s holds secrettest.Password in none of
+// the forms a request URL could carry it in, and no password parameter.
+func assertNoPassword(t *testing.T, s string) {
+	t.Helper()
+	secrettest.AssertNotLeaked(t, s, secrettest.Password, "s3cr", "password=")
 }
 
 func TestReportFetchTooLarge(t *testing.T) {
@@ -219,12 +228,26 @@ func redirectServers(t *testing.T) (string, *atomic.Int32) {
 	return redirect.URL, &hits
 }
 
+// redirectClients are the clients a redirect test runs with: the
+// default, and a caller's client that would follow redirects.
+var redirectClients = []struct {
+	name   string
+	client *http.Client
+}{
+	{"default client", nil},
+	{"caller client", &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return nil }}},
+}
+
 func TestReportFetchRefusesRedirects(t *testing.T) {
-	addr, hits := redirectServers(t)
+	for _, tt := range redirectClients {
+		t.Run(tt.name, func(t *testing.T) {
+			addr, hits := redirectServers(t)
 
-	_, err := ReportClient{URL: addr}.Fetch(t.Context(), ReportQuery{Username: "W1AW", Password: "secretpw"})
+			_, err := ReportClient{URL: addr, Client: tt.client}.Fetch(t.Context(), ReportQuery{Username: "W1AW", Password: secrettest.Password})
 
-	require.ErrorIs(t, err, ErrRedirect)
-	assert.NotContains(t, err.Error(), "secretpw")
-	assert.Zero(t, hits.Load(), "the redirect is not followed")
+			require.ErrorIs(t, err, ErrRedirect)
+			assertNoPassword(t, err.Error())
+			assert.Zero(t, hits.Load(), "the redirect is not followed")
+		})
+	}
 }
