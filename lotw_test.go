@@ -379,7 +379,7 @@ func newTestQSOSyncer(t *testing.T, cfg config.Config, prepare func(certDir stri
 	store := openTestLogbook(t)
 	var log bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&log, nil))
-	return newLoTWQSOSyncer(cfg, env(vars), store, logger), &log, store
+	return newLoTWQSOSyncer(cfg, env(vars), store, store, logger), &log, store
 }
 
 func TestLoTWQSOSyncerCertificateError(t *testing.T) {
@@ -419,6 +419,30 @@ func TestLoTWQSOSyncer(t *testing.T) {
 	_, synced, err = s.LastSync(t.Context())
 	require.NoError(t, err)
 	assert.True(t, synced, "the sync time is recorded")
+}
+
+func TestLoTWQSOSyncerWritesThroughTheGivenStore(t *testing.T) {
+	serveLoTWQSOs(t, &lotwQSOServer{report: k1abcReport})
+	vars := lotwVars(t)
+	store := openTestLogbook(t)
+	q, err := store.Add(t.Context(), logbook.QSO{
+		Call: "K1ABC", StationCallsign: "N0CALL", StartUTC: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC),
+		Band: "20m", Mode: "FT8",
+	})
+	require.NoError(t, err)
+	// Once the tracker is waited on, as runTUI does when the UI quits, the
+	// sync's writes are refused rather than raced with the logbook closing.
+	writes := logbook.TrackWrites(store)
+	writes.Wait()
+	cfg := config.Config{LoTW: config.LoTW{Username: "n0call", Password: "secret"}}
+	s := newLoTWQSOSyncer(cfg, env(vars), store, writes, slog.New(slog.DiscardHandler))
+
+	_, err = s.Run(t.Context(), nil, func(lotw.Progress) {})
+
+	require.ErrorIs(t, err, logbook.ErrClosing)
+	got, err := store.Get(t.Context(), q.ID)
+	require.NoError(t, err)
+	assert.Equal(t, q.Confirmations, got.Confirmations, "the confirmation is not written")
 }
 
 func TestLoTWQSOSyncerLogsUnmatched(t *testing.T) {
@@ -488,7 +512,7 @@ func newDebugQSOSyncer(t *testing.T, cfg config.Config) (tui.LoTWSyncer, *bytes.
 	require.NoError(t, err)
 	var log bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	return newLoTWQSOSyncer(cfg, env(vars), store, logger), &log
+	return newLoTWQSOSyncer(cfg, env(vars), store, store, logger), &log
 }
 
 func TestLoTWQSOSyncerNetworkErrorHidesPassword(t *testing.T) {

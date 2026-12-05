@@ -109,20 +109,21 @@ var (
 // table.
 var errLoTWNotConfigured = errors.New("LoTW is not configured: set [lotw] in the config")
 
-// newLoTWQSOSync returns the QSO sync that cfg sets up for store, logging
-// to logger. It also returns any error loading the certificates, in which
-// case the sync has none.
-func newLoTWQSOSync(cfg config.Config, getenv func(string) string, store *logbook.SQLiteStore, logger *slog.Logger) (lotw.QSOSync, error) {
+// newLoTWQSOSync returns the QSO sync that cfg sets up for the logbook db,
+// logging to logger. The sync reads and writes QSOs through qsos, which is
+// db itself or a wrapper around it. It also returns any error loading the
+// certificates, in which case the sync has none.
+func newLoTWQSOSync(cfg config.Config, getenv func(string) string, db *logbook.SQLiteStore, qsos logbook.Store, logger *slog.Logger) (lotw.QSOSync, error) {
 	agent := "jstlogger/" + version
 	s := lotw.QSOSync{
-		Store:    store,
+		Store:    qsos,
 		Stations: lotwStations(cfg.Stations),
 		Username: cfg.LoTW.Username,
 		Password: cfg.LoTW.Password,
 		Uploader: lotw.Uploader{URL: lotwUploadURL, UserAgent: agent},
 		Reports:  lotw.ReportClient{URL: lotwReportURL, UserAgent: agent},
 		Ident:    "jstlogger " + version,
-		SyncLog:  lotw.NewStore(store.DB()),
+		SyncLog:  lotw.NewStore(db.DB()),
 		Logger:   logger,
 	}
 	certs, err := loadLoTWCerts(cfg.LoTW, getenv)
@@ -177,15 +178,16 @@ type lotwQSOSyncer struct {
 	certErr error
 }
 
-// newLoTWQSOSyncer returns the TUI LoTW syncer that cfg sets up for store.
-// A certificate that fails to load does not stop the TUI: the error is
+// newLoTWQSOSyncer returns the TUI LoTW syncer that cfg sets up for the
+// logbook db, writing QSOs through qsos as newLoTWQSOSync does. A
+// certificate that fails to load does not stop the TUI: the error is
 // logged to logger, and each sync reports it.
-func newLoTWQSOSyncer(cfg config.Config, getenv func(string) string, store *logbook.SQLiteStore, logger *slog.Logger) tui.LoTWSyncer {
-	s, err := newLoTWQSOSync(cfg, getenv, store, logger)
+func newLoTWQSOSyncer(cfg config.Config, getenv func(string) string, db *logbook.SQLiteStore, qsos logbook.Store, logger *slog.Logger) tui.LoTWSyncer {
+	s, err := newLoTWQSOSync(cfg, getenv, db, qsos, logger)
 	if err != nil {
 		logger.Warn("lotw certificates", "err", err)
 	}
-	return lotwQSOSyncer{sync: s, log: lotw.NewStore(store.DB()), certErr: err}
+	return lotwQSOSyncer{sync: s, log: lotw.NewStore(db.DB()), certErr: err}
 }
 
 // Pending returns how many of the QSOs need uploading.
@@ -225,7 +227,7 @@ func runLoTWQSOSync(ctx context.Context, session config.Session, getenv func(str
 		return err
 	}
 	logger := slog.New(slog.NewTextHandler(stderr, nil))
-	s, err := newLoTWQSOSync(session.Config, getenv, store, logger)
+	s, err := newLoTWQSOSync(session.Config, getenv, store, store, logger)
 	if err == nil {
 		var res lotw.QSOSyncResult
 		if res, err = s.Run(ctx, nil); err != nil {

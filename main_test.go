@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -822,6 +823,38 @@ func TestFixedBackground(t *testing.T) {
 			dark, fixed := fixedBackground(config.UI{Background: tt.background})
 			assert.Equal(t, tt.wantDark, dark)
 			assert.Equal(t, tt.wantFixed, fixed)
+		})
+	}
+}
+
+func TestQuitErr(t *testing.T) {
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	boom := errors.New("boom")
+	killed := fmt.Errorf("%w: %w", tea.ErrProgramKilled, context.Canceled)
+	panicked := fmt.Errorf("%w: %w", tea.ErrProgramKilled, tea.ErrProgramPanic)
+	tests := []struct {
+		name    string
+		ctx     context.Context
+		err     error
+		wantErr error
+	}{
+		{name: "nil", ctx: context.Background()},
+		{name: "interrupted", ctx: context.Background(), err: tea.ErrInterrupted},
+		{name: "killed by a signal", ctx: cancelled, err: killed},
+		{name: "killed without a signal", ctx: context.Background(), err: killed, wantErr: killed},
+		{name: "panic after a signal", ctx: cancelled, err: panicked, wantErr: panicked},
+		{name: "other error after a signal", ctx: cancelled, err: boom, wantErr: boom},
+		{name: "other error", ctx: context.Background(), err: boom, wantErr: boom},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := quitErr(tt.ctx, tt.err)
+			if tt.wantErr == nil {
+				assert.NoError(t, err)
+				return
+			}
+			assert.ErrorIs(t, err, tt.wantErr)
 		})
 	}
 }

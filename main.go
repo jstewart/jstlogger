@@ -11,10 +11,12 @@ import (
 	"maps"
 	"net"
 	"os"
+	"os/signal"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/spf13/pflag"
@@ -43,9 +45,14 @@ var version = "dev"
 // syncs' outcomes and the listeners' QSOs and errors are logged to logger;
 // all but the DXCC sync's outcome and listener errors are also sent to the
 // UI.
+//
+// The UI quits when parent is cancelled. Before it returns, the background
+// work stops and the logbook writes the UI and the listeners started finish,
+// committing or rolling back, so the caller can close store safely; a quit
+// caused by an interrupt or by parent's cancellation returns nil.
 // Tests replace it so the TUI never starts.
-var runTUI = func(ctx context.Context, session config.Session, store logbook.Store, logger *slog.Logger) error {
-	ctx, cancel := context.WithCancel(ctx)
+var runTUI = func(parent context.Context, session config.Session, store logbook.Store, logger *slog.Logger) error {
+	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 
 	format, err := indexfmt.Parse(session.Config.Index.Format)
@@ -56,8 +63,11 @@ var runTUI = func(ctx context.Context, session config.Session, store logbook.Sto
 	if err != nil {
 		return fmt.Errorf("index sort: %w", err)
 	}
+	// Every write the UI, the callbook and LoTW syncs and the listeners make
+	// goes through writes, so it can be waited for before the logbook closes.
+	writes := logbook.TrackWrites(store)
 	tuiOpts := []tui.Option{
-		tui.WithLogbook(store),
+		tui.WithLogbook(writes),
 		tui.WithVersion(version),
 		tui.WithIndexFormat(format, indexfmt.Unit(session.Config.Logbook.DistanceUnit)),
 		tui.WithPagerIndexLines(session.Config.Index.PagerIndexLines),
@@ -74,7 +84,7 @@ var runTUI = func(ctx context.Context, session config.Session, store logbook.Sto
 	if cb != nil {
 		tuiOpts = append(tuiOpts, tui.WithCallbook(cb))
 	}
-	info := callinfo.Looker{Callbook: cb, Logbook: store}
+	info := callinfo.Looker{Callbook: cb, Logbook: writes}
 
 	var syncer *lotw.Syncer
 	var eqslSyncer *eqsl.Syncer
@@ -92,7 +102,7 @@ var runTUI = func(ctx context.Context, session config.Session, store logbook.Sto
 		tuiOpts = append(tuiOpts, tui.WithLoTW(users), tui.WithEQSL(members), tui.WithDXCC(table))
 		info.DXCC = table
 		if session.Config.LoTW.Configured() {
-			tuiOpts = append(tuiOpts, tui.WithLoTWSync(newLoTWQSOSyncer(session.Config, os.Getenv, db, logger)))
+			tuiOpts = append(tuiOpts, tui.WithLoTWSync(newLoTWQSOSyncer(session.Config, os.Getenv, db, writes, logger)))
 		}
 	}
 	if dark, fixed := fixedBackground(session.Config.UI); fixed {
@@ -131,11 +141,29 @@ var runTUI = func(ctx context.Context, session config.Session, store logbook.Sto
 	}
 	for _, name := range slices.Sorted(maps.Keys(session.Config.Listeners)) {
 		cfg := session.Config.Listeners[name]
-		wg.Go(func() { runListener(ctx, name, cfg, store, info, logger, p.Send) })
+		wg.Go(func() { runListener(ctx, name, cfg, writes, info, logger, p.Send) })
 	}
 	_, err = p.Run()
 	cancel()
 	wg.Wait()
+	// The UI's saves run as commands that Run does not wait for.
+	writes.Wait()
+	return quitErr(parent, err)
+}
+
+// quitErr returns the error runTUI reports for err, the error the UI's
+// program returned when it was started with a context derived from parent:
+// nil when the program was interrupted, or killed because parent was
+// cancelled (by a signal asking the app to quit), as these are normal ways
+// to quit; err otherwise.
+func quitErr(parent context.Context, err error) error {
+	switch {
+	case err == nil, errors.Is(err, tea.ErrInterrupted):
+		return nil
+	case parent.Err() != nil && errors.Is(err, tea.ErrProgramKilled) &&
+		errors.Is(err, context.Canceled) && !errors.Is(err, tea.ErrProgramPanic):
+		return nil
+	}
 	return err
 }
 
@@ -266,7 +294,12 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		return report(stderr, config.WriteTOML(stdout, session.Config))
 	}
 
-	ctx := context.Background()
+	// SIGINT, SIGTERM and SIGHUP (the terminal closing) cancel ctx rather
+	// than kill the process, so the TUI quits, in-flight writes finish or
+	// roll back and the logbook closes cleanly; an interrupted mode such as
+	// --import-adif fails and rolls back.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
 	switch {
 	case opts.importADIF != "" || opts.exportADIF != "":
 		return report(stderr, runADIF(ctx, session, opts, stdout, stderr))
