@@ -3,48 +3,107 @@ title: Rig control
 weight: 1
 ---
 
-jstlogger talks to your radio through Hamlib's `rigctld`. It shows the
-rig's frequency, mode, name and connection status in the header, and keeps
-retrying if rigctld goes away. Pick a rig profile in the config file (run
-`jstlogger --print-default-config` for a commented example), or choose one
-with `--rig <profile>`. Use `--no-rig` to turn rig control off for a session.
+jstlogger can read your radio's frequency and mode, so you don't have to
+type them, and can change them for you. It talks to the radio through
+Hamlib's `rigctld`, which supports almost every modern rig.
 
-A dot in front of the rig's name shows the connection: a green `●` when
-connected, a grey `◌` while connecting and a red `○` when disconnected.
-Unless the rig is connected, the frequency and mode are greyed out, as
-they may be out of date. The rig window (`r`) shows why the rig is
-disconnected.
+## Setting up
 
-The header names the rig by its profile, such as `ic7300`. Set `name` in
-the profile to show something else:
+Add a rig profile to your config. There are two ways to run `rigctld`:
+
+{{< tabs >}}
+
+{{< tab name="Let jstlogger start rigctld" >}}
+jstlogger starts `rigctld` when it opens and stops it when you quit.
+Include a `spawn` section with your radio's Hamlib model number (find it
+with `rigctl -l`), its serial port and baud rate:
 
 ```toml
+[rig]
+profile = "ic7300"
+
 [rig.profiles.ic7300]
 name    = "IC-7300"
 backend = "rigctld"
+host    = "localhost"
+port    = 4532
+
+  [rig.profiles.ic7300.spawn]
+  model  = 3073
+  device = "/dev/cu.SLAB_USBtoUART"   # Linux: /dev/ttyUSB0
+  baud   = 19200
+```
+{{< /tab >}}
+
+{{< tab name="Use your own rigctld" >}}
+If you already run `rigctld`, for example for WSJT-X, leave out `spawn`
+and jstlogger connects to it:
+
+```toml
+[rig]
+profile = "ic7300"
+
+[rig.profiles.ic7300]
+name    = "IC-7300"
+backend = "rigctld"
+host    = "localhost"
+port    = 4532
+```
+{{< /tab >}}
+
+{{< /tabs >}}
+
+You can set up several profiles, such as one for home and one for
+portable, and choose one when you start jstlogger:
+
+```sh
+jstlogger --rig portable   # use [rig.profiles.portable]
+jstlogger --no-rig         # no rig control this session
 ```
 
-If the profile has a `spawn` table, jstlogger starts rigctld itself and
-stops it on exit. Otherwise it connects to a rigctld that is already
-running.
+A [station]({{< relref "/docs/configuration.md" >}}) can also name its own
+`rig_profile`.
 
-`r` opens the rig window, focused on the frequency. It starts with the
-rig's current settings filled in and shows the connection
-status; when the rig is disconnected, it also shows why. Press `tab` or
-`shift+tab` to move between fields, `enter` to apply, or `esc` to close the
-window without changing anything. Only the fields you changed are sent to
-the rig. If the rig reports an error, the window stays open and shows it.
+## The rig in the header
 
-- **Frequency:** type it in MHz (`14.074` or `14.074.000`), kHz (`14074`)
-  or Hz (`14074000`), or add a unit (`7074 khz`). `↑` and `↓` recall
-  frequencies you set earlier in the session; the history isn't saved.
-- **Mode:** type to filter the Hamlib modes, then pick one with `↑` and `↓`.
-  Modes you used earlier in the session are listed first.
-- **Passband:** optional, in Hz. Leave it blank to use the rig's normal
-  passband. When you change the mode without touching the passband, the
-  new mode gets its normal passband.
+The header shows your rig's name, frequency and mode, with a dot for the
+connection:
 
-**Using WSJT-X at the same time:** only one program can own the radio's
-serial port. Let rigctld own it, and point both jstlogger and WSJT-X at the
-same rigctld. In WSJT-X, choose the "Hamlib NET rigctl" rig with the
-rigctld address (for example `localhost:4532`).
+| Dot          | Means                                                          |
+| ------------ | -------------------------------------------------------------- |
+| Green `●`    | Connected                                                      |
+| Grey `◌`     | Connecting                                                     |
+| Red `○`      | Disconnected (the frequency and mode are greyed out, as they may be out of date) |
+
+If the connection drops, jstlogger keeps trying to reconnect.
+
+## Changing frequency and mode
+
+Press `r` to open the rig window. It shows the rig's current settings and,
+if it's disconnected, why.
+
+| Field         | Type                                                                  |
+| ------------- | --------------------------------------------------------------------- |
+| **Frequency** | MHz (`14.074`), kHz (`14074`) or Hz (`14074000`), or add a unit (`7074 khz`). `↑`/`↓` recall frequencies you set earlier. |
+| **Mode**      | Type to filter the list, then pick with `↑`/`↓`. Modes you've used come first. |
+| **Passband**  | Optional, in Hz. Leave it blank for the rig's normal passband.        |
+
+Press `tab` to move between fields, `enter` to send the changes to the
+rig, or `esc` to close without changing anything. Only the fields you
+changed are sent.
+
+## Logging
+
+When the rig is connected, the
+[New QSO screen]({{< relref "/docs/using/new-qso.md" >}}) opens in live
+mode, filling in the frequency, band and mode from the rig.
+
+## Using WSJT-X at the same time
+
+Only one program can control the radio's serial port. Let `rigctld` own
+it, and point both jstlogger and WSJT-X at the same `rigctld`: in WSJT-X,
+choose the **Hamlib NET rigctl** rig and enter the `rigctld` address, such
+as `localhost:4532`.
+
+If something isn't working, the [debug log]({{< relref "/docs/troubleshooting.md#debug-log" >}})
+records every rig event.

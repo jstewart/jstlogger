@@ -3,72 +3,115 @@ title: Callbook lookup
 weight: 2
 ---
 
-jstlogger can look up a callsign in an online callbook,
-[QRZ.com](https://www.qrz.com/) or [HamQTH](https://www.hamqth.com/), to
-find the operator's name, QTH, grid, state, county and email. Configure
-the services in the `[callbook]` section of the config:
+jstlogger can look up the station you're working on
+[QRZ.com](https://www.qrz.com/) or [HamQTH](https://www.hamqth.com/) and
+fill in their **name, QTH, grid, state, county and email** for you.
+
+## Setting up
+
+Add your accounts to the config. jstlogger tries the services in the order
+you list them until one finds the call:
 
 ```toml
 [callbook]
-# Services to try, in order, until one finds the call. Empty disables lookups.
 services = ["qrz", "hamqth"]
-cache_ttl = "168h"     # how long to keep a found call; "0" keeps it for the session only
 
 [callbook.qrz]
 username = "W1AW"
 password = "..."
-full_name = false      # true adds the last name to the first name
 
 [callbook.hamqth]
 username = "w1aw"
 password = "..."
 ```
 
-Any QRZ.com account can log in, but without an XML data subscription QRZ
-returns limited data, mainly the name and basic address, and allows only a
-few lookups a day. HamQTH is free with an account. For a portable call
-such as `VE3/W1AW` or `W1AW/P`, jstlogger looks up the base call and keeps
-the name, but not the grid or location, which may not apply where the
-station is operating.
+{{< callout type="info" >}}
+**Which service?** HamQTH is free with an account. Any QRZ.com account
+works, but without an XML Data subscription QRZ.com only gives the name
+and basic address, and only a few lookups a day.
+{{< /callout >}}
 
-On the New QSO screen, once you pause typing the call (or leave the field),
-jstlogger looks it up in the background and fills in Name, QTH, Grid,
-State, County (as `ST,County`, the ADIF form, when the callbook gives both)
-and Email. Typing never waits for the lookup. A value you typed is never
-overwritten; changing the call replaces the values that were filled in,
-and a call the callbook doesn't list clears them. The lookup is canceled
-when the call changes, the QSO is saved or the screen closes, and an edited
-QSO is never looked up.
+To keep your passwords out of the config, set
+`JSTLOGGER_QRZ_PASSWORD` and `JSTLOGGER_HAMQTH_PASSWORD` instead.
 
-Next to the call, the screen shows where the details came from: `QRZ.com`,
-`QRZ.com (limited)` for a QRZ.com account without an XML subscription,
-`HamQTH` or `logbook`. When no callbook is configured, or the lookup fails,
-the details come from your latest earlier QSO with the same base call: the
-name and email always, and the QTH, grid, state and county only when that
-QSO was with exactly the same call. A failure also shows why: `callbook
-login failed`, `lookup limit reached`, `callbook unreachable` or `lookup
-failed`. A failed lookup never stops you saving the QSO.
+## Looking up as you log
 
-To fill in QSOs logged offline or imported, mark them and press `;c`.
-After a y/N question, jstlogger looks each marked QSO up in the callbook
-alone, never in the logbook, and fills in its empty fields, as the New QSO
-screen does; a value the QSO already has is never overwritten. It looks
-up one QSO at a time, showing its progress on the status line, such as
-`Looking up 37/120… esc to stop`, and `esc` stops it. It stops by itself
-when the callbook is unreachable, the login fails or the lookup limit is
-reached, since every QSO left would fail the same way. The status line
-then sums it up, such as `84 updated, 12 unchanged, 3 not found, stopped:
-callbook unreachable`. The QSOs it updated or found unchanged are
-unmarked; the rest stay marked, so pressing `;c` again retries them. `;c`
-is only available when a callbook is configured.
+On the [New QSO screen]({{< relref "/docs/using/new-qso.md" >}}), type the
+call and pause. jstlogger looks it up in the background and fills in the
+details; you never have to wait for it.
 
-A QSO saved from the New QSO screen or [FLE]({{< relref "/docs/using/fast-log-entry.md" >}}), or
-received by a listener, while the callbook is unreachable, or too slow to
-answer, is tagged `callbook-pending`. Back online, mark them with `T ~y callbook-pending`
-and press `;c`: each QSO the callbook finds loses the tag, and the rest
-keep it for next time.
+- **What you type wins.** A field you've typed in is never overwritten.
+- **Changing the call** replaces what was filled in.
+- **Portable calls** such as `VE3/W1AW` or `W1AW/P` are looked up by the
+  home call. The name is filled in, but not the grid or location, since the
+  station is somewhere else.
 
-The passwords live in the config file, so keep it private (see
-[Config file]({{< relref "/docs/getting-started/config-file.md" >}})). To keep the passwords out of the file, set
-`JSTLOGGER_QRZ_PASSWORD` and `JSTLOGGER_HAMQTH_PASSWORD` instead; they
-override the file. `--print-config` masks the passwords.
+Next to the call, the screen shows where the details came from:
+
+| Label                | Means                                                  |
+| -------------------- | ------------------------------------------------------ |
+| `QRZ.com`            | Found on QRZ.com                                       |
+| `QRZ.com (limited)`  | Found on QRZ.com, with an account that has no XML subscription |
+| `HamQTH`             | Found on HamQTH                                        |
+| `logbook`            | Copied from your last QSO with the station             |
+
+### When the lookup fails
+
+If no callbook is set up, or a lookup fails, jstlogger fills in what it
+can from your last QSO with the station instead. A failed lookup never
+stops you saving the QSO. The screen shows why it failed:
+
+| Message                 | What to do                                     |
+| ----------------------- | ---------------------------------------------- |
+| `callbook login failed` | Check your username and password               |
+| `lookup limit reached`  | Wait, or use a subscription or another service |
+| `callbook unreachable`  | Check your internet connection                 |
+| `lookup failed`         | Check the [debug log]({{< relref "/docs/troubleshooting.md#debug-log" >}}) |
+
+## Filling in QSOs later
+
+QSOs you imported, or logged while offline, can be filled in from the
+callbook in one go:
+
+{{% steps %}}
+
+### Mark the QSOs
+
+In the [index]({{< relref "/docs/using/qso-index.md#marking-qsos" >}}),
+mark them with `t`, or mark by pattern with `T`.
+
+### Press `;c` and confirm
+
+jstlogger looks each QSO up and fills in its empty fields. Anything a QSO
+already has is left alone. The status line shows the progress, and `esc`
+stops it.
+
+### Check the summary
+
+When it's done, the status line sums up, such as
+`84 updated, 12 unchanged, 3 not found`. The QSOs that were dealt with are
+unmarked; the rest stay marked, so you can press `;c` again to retry them.
+
+{{% /steps %}}
+
+### Logging while offline
+
+If the callbook can't be reached when you save a QSO, from the New QSO
+screen, [Fast Log Entry]({{< relref "/docs/using/fast-log-entry.md" >}}) or
+[WSJT-X]({{< relref "/docs/integrations/wsjtx.md" >}}), the QSO is tagged
+`callbook-pending`. When you're back online, catch up with:
+
+1. `T` then `~y callbook-pending` to mark them all.
+2. `;c` to look them up.
+
+Each QSO the callbook finds loses the tag.
+
+## Other settings
+
+```toml
+[callbook]
+cache_ttl = "168h"     # how long to remember a found call; "0" for this session only
+
+[callbook.qrz]
+full_name = true       # add the last name to the first name
+```
