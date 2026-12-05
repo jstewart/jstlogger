@@ -52,9 +52,12 @@ func importADIF(ctx context.Context, store logbook.Store, path string, tags []st
 		return fmt.Errorf("importing %s: %w", path, err)
 	}
 
+	// LoTW and eQSL downloads report their own confirmations in the card
+	// QSL fields; record them as that service's.
+	service := logbook.DownloadService(file.Header)
 	qsos := make([]logbook.QSO, len(file.Records))
 	for i, r := range file.Records {
-		if qsos[i], err = logbook.QSOFromRecord(r); err != nil {
+		if qsos[i], err = logbook.QSOFromRecord(logbook.MoveDownloadQSL(r, service)); err != nil {
 			return fmt.Errorf("importing %s: record %d: %w", path, i+1, err)
 		}
 	}

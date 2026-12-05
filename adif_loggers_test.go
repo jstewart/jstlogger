@@ -24,8 +24,13 @@ type loggerFixture struct {
 	records int
 	// want maps a CALL to fields its exported record must hold, beyond what
 	// the round-trip comparison already checks: values jstlogger derives,
-	// app-specific fields and non-ASCII text.
+	// app-specific fields and non-ASCII text. An empty value means the field
+	// must be absent.
 	want map[string]map[string]string
+	// moved maps a field the file holds to the field it is exported as,
+	// for downloads whose card QSL fields hold the service's own
+	// confirmations.
+	moved map[string]string
 }
 
 // loggerFixtures lists the files in testdata/loggers. See the README there
@@ -40,12 +45,14 @@ var loggerFixtures = []loggerFixture{
 			"FREQ":                   "14.074",
 			"CQZ":                    "14",
 			// LoTW reports its own confirmations in the card QSL fields;
-			// jstlogger keeps them there (see the README).
-			"QSL_RCVD": "Y",
-			"QSLRDATE": "20260920",
+			// jstlogger imports them as LoTW confirmations (see the README).
+			"LOTW_QSL_RCVD": "Y",
+			"LOTW_QSLRDATE": "20260920",
+			"QSL_RCVD":      "",
+			"QSLRDATE":      "",
 		},
-		"JA1ABC": {"MODE": "MFSK", "SUBMODE": "FT4"},
-	}},
+		"JA1ABC": {"MODE": "MFSK", "SUBMODE": "FT4", "LOTW_QSL_RCVD": "Y", "QSL_RCVD": ""},
+	}, moved: map[string]string{"QSL_RCVD": "LOTW_QSL_RCVD", "QSLRDATE": "LOTW_QSLRDATE"}},
 	{file: "eqsl.adi", records: 2, want: map[string]map[string]string{
 		"F4ABC": {
 			"TIME_ON":      "193200",
@@ -53,9 +60,13 @@ var loggerFixtures = []loggerFixture{
 			"QSL_SENT_VIA": "E",
 			"APP_EQSL_AG":  "Y",
 			"QSLMSG":       "Merci pour le QSO, 73 de Hélène",
+			// An eQSL inbox lists the eQSLs the other station sent us;
+			// jstlogger imports them as eQSLs received (see the README).
+			"EQSL_QSL_RCVD": "Y",
+			"QSL_SENT":      "",
 		},
-		"EA5XYZ": {"QSLMSG": "Gracias por el contacto. Saludos desde València"},
-	}},
+		"EA5XYZ": {"QSLMSG": "Gracias por el contacto. Saludos desde València", "EQSL_QSL_RCVD": "Y", "QSL_SENT": ""},
+	}, moved: map[string]string{"QSL_SENT": "EQSL_QSL_RCVD", "QSLSDATE": "EQSL_QSLRDATE"}},
 	{file: "qrz.adi", records: 2, want: map[string]map[string]string{
 		"JA1XYZ": {
 			"APP_QRZLOG_LOGID": "987654321",
@@ -180,7 +191,7 @@ func TestRoundTripOtherLoggers(t *testing.T) {
 
 			var diffs []string
 			for call, rec := range orig {
-				diffs = append(diffs, compareRecords(call, rec, exported[call])...)
+				diffs = append(diffs, compareRecords(call, rec, exported[call], fx.moved)...)
 			}
 			slices.Sort(diffs)
 			assert.Empty(t, diffs, "QSO data lost or changed in a round trip")
@@ -189,14 +200,21 @@ func TestRoundTripOtherLoggers(t *testing.T) {
 }
 
 // compareRecords returns how exported differs from orig once both are in
-// canonical form: fields lost, changed, or added other than derivedFields.
-// APP_JSTLOGGER_UUID, which the export adds, is skipped.
-func compareRecords(call string, orig, exported adif.Record) []string {
+// canonical form and orig's fields are renamed as moved says: fields lost,
+// changed, or added other than derivedFields. APP_JSTLOGGER_UUID, which the
+// export adds, is skipped.
+func compareRecords(call string, orig, exported adif.Record, moved map[string]string) []string {
 	if exported == nil {
 		return []string{call + ": not exported"}
 	}
 	a, b := canonicalFields(orig), canonicalFields(exported)
 	delete(b, "APP_JSTLOGGER_UUID")
+	for from, to := range moved {
+		if v, ok := a[from]; ok {
+			delete(a, from)
+			a[to] = v
+		}
+	}
 
 	var diffs []string
 	for name, v := range a {

@@ -922,6 +922,8 @@ normalizations:
   `GRIDSQUARE`; it is measured from `MY_GRIDSQUARE`, or from your station's
   grid when that is missing. A `DISTANCE` in the file is always kept.
 - `APP_JSTLOGGER_UUID` is added to every record.
+- In a LoTW or eQSL download, the card QSL fields are written as LoTW or
+  eQSL fields (see "Files from other programs" below).
 
 Every other field is kept as it is, including other programs'
 application fields (`APP_N1MM_*`, `APP_LoTW_*`, `app_qrzlog_*`,
@@ -934,9 +936,18 @@ know:
 
 - Field lengths are read as UTF-8 bytes. A file that counts non-ASCII text
   in characters instead will have those values cut short.
-- LoTW and eQSL downloads report their confirmations in the card fields
-  (`QSL_RCVD`, `QSLRDATE`, `QSL_SENT`), and jstlogger imports them as they
-  are, so they show up as card confirmations.
+- LoTW and eQSL downloads report their own confirmations in the card QSL
+  fields. jstlogger recognizes them by the header's `PROGRAMID` and records
+  them as LoTW or eQSL confirmations instead of cards:
+  - A LoTW report (`PROGRAMID` of `LoTW`): `QSL_RCVD` and `QSLRDATE` become
+    `LOTW_QSL_RCVD` and `LOTW_QSLRDATE`, and `QSL_SENT` and `QSLSDATE`
+    become `LOTW_QSL_SENT` and `LOTW_QSLSDATE`.
+  - An eQSL inbox (`PROGRAMID` of `eQSL.cc DownloadInBox`) lists the eQSLs
+    other stations sent you, so its `QSL_SENT` and `QSLSDATE` become
+    `EQSL_QSL_RCVD` and `EQSL_QSLRDATE`: an eQSL received.
+
+  A field is left where it is when the record already has the field it
+  would become. Other files' `QSL_*` fields stay card confirmations.
 - A file that has text before its first field must end that header with
   `<EOH>`, or the import stops with `header has no <EOH>`.
 
