@@ -934,8 +934,15 @@ on exports from LoTW, eQSL, QRZ.com, WSJT-X, N1MM Logger+, Log4OM,
 MacLoggerDX and Ham Radio Deluxe (see `testdata/loggers`). A few things to
 know:
 
-- Field lengths are read as UTF-8 bytes. A file that counts non-ASCII text
-  in characters instead will have those values cut short.
+- Field lengths are read as UTF-8 bytes, as ADIF specifies. A file that
+  counts non-ASCII text in characters instead imports the same: a
+  non-ASCII value is read in bytes when that leaves only blanks or a `//`
+  comment before the next field, and otherwise in characters when that
+  does. A length that fits neither way stops the import with an error
+  naming the record and field, such as `adif: record 2, field NAME: length
+  fits the value neither in bytes nor in characters: length 2`, and nothing
+  is imported. A value is never imported cut short, unless the part that
+  would be cut off is itself blank or a `//` comment.
 - LoTW and eQSL downloads report their own confirmations in the card QSL
   fields. jstlogger recognizes them by the header's `PROGRAMID` and records
   them as LoTW or eQSL confirmations instead of cards:
