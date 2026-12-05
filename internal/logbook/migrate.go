@@ -10,6 +10,9 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 // ErrSchemaTooNew is returned (wrapped) when the database was migrated by a
@@ -120,7 +123,7 @@ func applyMigration(ctx context.Context, db *sql.DB, fsys fs.FS, m migration) (e
 	}
 	defer func() {
 		if err != nil {
-			err = errors.Join(err, rollback(tx))
+			err = errors.Join(err, rollback(tx, err))
 		}
 	}()
 
@@ -138,11 +141,40 @@ func applyMigration(ctx context.Context, db *sql.DB, fsys fs.FS, m migration) (e
 	return nil
 }
 
-// rollback rolls tx back, ignoring the error from a transaction that has
-// already been committed or rolled back.
-func rollback(tx *sql.Tx) error {
-	if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
-		return fmt.Errorf("rollback: %w", err)
+// rollback rolls tx back after cause made it fail. It ignores the error
+// from a transaction that has already been committed or rolled back, and
+// the "no transaction is active" error when cause is one after which SQLite
+// may roll the transaction back by itself (see autoRollbackCodes), so that
+// it does not hide cause behind a confusing rollback failure.
+func rollback(tx *sql.Tx, cause error) error {
+	err := tx.Rollback()
+	if err == nil || errors.Is(err, sql.ErrTxDone) {
+		return nil
 	}
-	return nil
+	if sqliteCode(err) == sqlite3.SQLITE_ERROR && slices.Contains(autoRollbackCodes, sqliteCode(cause)) {
+		return nil
+	}
+	return fmt.Errorf("rollback: %w", err)
+}
+
+// autoRollbackCodes are the primary SQLite result codes after which SQLite
+// may have rolled back the transaction by itself. See
+// https://www.sqlite.org/lang_transaction.html.
+var autoRollbackCodes = []int{
+	sqlite3.SQLITE_FULL,
+	sqlite3.SQLITE_IOERR,
+	sqlite3.SQLITE_BUSY,
+	sqlite3.SQLITE_NOMEM,
+	sqlite3.SQLITE_INTERRUPT,
+}
+
+// sqliteCode returns the primary SQLite result code of the *sqlite.Error
+// that err wraps, or -1 if it wraps none. Extended result codes keep the
+// primary code in their low byte.
+func sqliteCode(err error) int {
+	sqliteErr, ok := errors.AsType[*sqlite.Error](err)
+	if !ok {
+		return -1
+	}
+	return sqliteErr.Code() & 0xff
 }

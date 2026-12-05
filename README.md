@@ -676,6 +676,18 @@ To restore a backup:
    release upgrades the restored copy again at startup, taking a fresh
    backup first.
 
+**Interrupted saves:** every change to the logbook is a single
+transaction, so it is saved whole or not at all. This covers saving a
+QSO with its fields and tags, editing one, deleting or tagging several
+at once, and an import. A crash, a power cut or a killed process loses at
+most the change in progress; it never leaves a half-saved QSO or a
+damaged logbook. When jstlogger is told to quit, by Ctrl+C, `SIGTERM` or
+closing the terminal (`SIGHUP`), it lets saves already in progress finish
+before closing the logbook. A LoTW sync keeps each QSO it has already
+updated. If a save fails, for example because the disk is full or the
+logbook file is read-only, the New QSO screen shows the error and keeps
+what you typed, so you can fix the problem and save again.
+
 The logbook also keeps a copy of AD1C's
 [Big CTY](https://www.country-files.com/big-cty/) country file, which
 maps callsigns to DXCC entities, continents and CQ and ITU zones. The
@@ -876,7 +888,10 @@ summary. They are **not** updated, and **not** tagged, so importing the same
 file twice is harmless, but it won't add tags to QSOs you already have.
 
 **Safety.** An import is all or nothing: if any record is malformed, the
-error names the record and field and nothing is imported. An export is
+error names the record and field and nothing is imported. The same holds
+if the import is interrupted, by Ctrl+C, a crash or a killed process:
+either every new QSO is imported or none is, so you can run the import
+again. An export is
 written to a temporary file next to the target and renamed into place, so
 a failed export never leaves a partial file. An existing file is
 overwritten.
