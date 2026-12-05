@@ -133,17 +133,20 @@ func (s *SQLiteStore) Add(ctx context.Context, q QSO) (QSO, error) {
 	now := s.now()
 	q.CreatedAt, q.UpdatedAt = now, now
 
-	var id int64
+	// Read the QSO back in the same transaction, so that Add either returns
+	// the stored QSO or fails having stored nothing: a failed read after
+	// the commit would report a stored QSO as unsaved.
+	var stored QSO
 	err = s.inTx(ctx, func(tx *sql.Tx) error {
-		var err error
-		id, err = insertQSO(ctx, tx, q)
-		return err
+		id, err := insertQSO(ctx, tx, q)
+		if err != nil {
+			return err
+		}
+		if stored, err = getQSO(ctx, tx, id); err != nil {
+			return fmt.Errorf("read back qso %d: %w", id, err)
+		}
+		return nil
 	})
-	if err != nil {
-		return QSO{}, fmt.Errorf("logbook: add qso: %w", err)
-	}
-
-	stored, err := s.Get(ctx, id)
 	if err != nil {
 		return QSO{}, fmt.Errorf("logbook: add qso: %w", err)
 	}
@@ -159,8 +162,20 @@ func (s *SQLiteStore) Get(ctx context.Context, id int64) (QSO, error) {
 	return q, nil
 }
 
+// get returns the QSO with the given ID, or ErrNotFound.
 func (s *SQLiteStore) get(ctx context.Context, id int64) (QSO, error) {
-	row := s.db.QueryRowContext(ctx, "SELECT "+qsoColumns+" FROM qso WHERE id = ?", id)
+	return getQSO(ctx, s.db, id)
+}
+
+// querier runs queries; *sql.DB and *sql.Tx satisfy it.
+type querier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// getQSO returns the QSO with the given ID read through db, or ErrNotFound.
+func getQSO(ctx context.Context, db querier, id int64) (QSO, error) {
+	row := db.QueryRowContext(ctx, "SELECT "+qsoColumns+" FROM qso WHERE id = ?", id)
 	q, err := scanQSO(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return QSO{}, ErrNotFound
@@ -169,7 +184,7 @@ func (s *SQLiteStore) get(ctx context.Context, id int64) (QSO, error) {
 		return QSO{}, err
 	}
 	qs := []QSO{q}
-	if err := s.loadChildren(ctx, qs); err != nil {
+	if err := loadQSOChildren(ctx, db, qs); err != nil {
 		return QSO{}, err
 	}
 	return qs[0], nil
@@ -312,7 +327,7 @@ func (s *SQLiteStore) inTx(ctx context.Context, fn func(tx *sql.Tx) error) (err 
 	}
 	defer func() {
 		if err != nil {
-			err = errors.Join(err, rollback(tx))
+			err = errors.Join(err, rollback(tx, err))
 		}
 	}()
 	if err := fn(tx); err != nil {
@@ -439,10 +454,15 @@ func scanQSO(r scanner) (QSO, error) {
 	return q, nil
 }
 
-// loadChildren fills in the ADIF fields, confirmations and tags of each QSO
-// in qs, which must have distinct IDs. It runs one query per child table
-// whatever the number of QSOs.
+// loadChildren is loadQSOChildren reading through the store's pool.
 func (s *SQLiteStore) loadChildren(ctx context.Context, qs []QSO) error {
+	return loadQSOChildren(ctx, s.db, qs)
+}
+
+// loadQSOChildren fills in the ADIF fields, confirmations and tags of each
+// QSO in qs, which must have distinct IDs, reading through db. It runs one
+// query per child table whatever the number of QSOs.
+func loadQSOChildren(ctx context.Context, db querier, qs []QSO) error {
 	if len(qs) == 0 {
 		return nil
 	}
@@ -453,7 +473,7 @@ func (s *SQLiteStore) loadChildren(ctx context.Context, qs []QSO) error {
 		index[q.ID] = i
 	}
 	in := "(" + placeholders(len(ids)) + ")"
-	if err := s.loadFields(ctx, in, ids, func(id int64, name, value string) {
+	if err := loadFields(ctx, db, in, ids, func(id int64, name, value string) {
 		q := &qs[index[id]]
 		if q.Fields == nil {
 			q.Fields = make(map[string]string)
@@ -462,22 +482,22 @@ func (s *SQLiteStore) loadChildren(ctx context.Context, qs []QSO) error {
 	}); err != nil {
 		return err
 	}
-	if err := s.loadConfirmations(ctx, in, ids, func(id int64, c Confirmation) {
+	if err := loadConfirmations(ctx, db, in, ids, func(id int64, c Confirmation) {
 		q := &qs[index[id]]
 		q.Confirmations = append(q.Confirmations, c)
 	}); err != nil {
 		return err
 	}
-	return s.loadTags(ctx, in, ids, func(id int64, name string) {
+	return loadQSOTags(ctx, db, in, ids, func(id int64, name string) {
 		q := &qs[index[id]]
 		q.Tags = append(q.Tags, name)
 	})
 }
 
-// loadFields calls add for each ADIF field of the QSOs whose IDs are given;
-// in is the matching "(?, …)" placeholder list.
-func (s *SQLiteStore) loadFields(ctx context.Context, in string, ids []any, add func(id int64, name, value string)) (err error) {
-	rows, err := s.db.QueryContext(ctx,
+// loadFields calls add for each ADIF field of the QSOs whose IDs are given,
+// read through db; in is the matching "(?, …)" placeholder list.
+func loadFields(ctx context.Context, db querier, in string, ids []any, add func(id int64, name, value string)) (err error) {
+	rows, err := db.QueryContext(ctx,
 		"SELECT qso_id, name, value FROM qso_adif_field WHERE qso_id IN "+in, ids...)
 	if err != nil {
 		return fmt.Errorf("query fields: %w", err)
@@ -500,10 +520,10 @@ func (s *SQLiteStore) loadFields(ctx context.Context, in string, ids []any, add 
 }
 
 // loadConfirmations calls add for each confirmation of the QSOs whose IDs
-// are given, in service order per QSO; in is the matching "(?, …)"
-// placeholder list.
-func (s *SQLiteStore) loadConfirmations(ctx context.Context, in string, ids []any, add func(id int64, c Confirmation)) (err error) {
-	rows, err := s.db.QueryContext(ctx,
+// are given, in service order per QSO, read through db; in is the matching
+// "(?, …)" placeholder list.
+func loadConfirmations(ctx context.Context, db querier, in string, ids []any, add func(id int64, c Confirmation)) (err error) {
+	rows, err := db.QueryContext(ctx,
 		`SELECT qso_id, service, sent, sent_date, rcvd, rcvd_date FROM qso_confirmation
 		WHERE qso_id IN `+in+` ORDER BY qso_id, service`, ids...)
 	if err != nil {
@@ -533,10 +553,16 @@ func (s *SQLiteStore) loadConfirmations(ctx context.Context, in string, ids []an
 	return nil
 }
 
-// loadTags calls add for each tag name of the QSOs whose IDs are given, in
-// name order per QSO; in is the matching "(?, …)" placeholder list.
-func (s *SQLiteStore) loadTags(ctx context.Context, in string, ids []any, add func(id int64, name string)) (err error) {
-	rows, err := s.db.QueryContext(ctx,
+// loadTags is loadQSOTags reading through the store's pool.
+func (s *SQLiteStore) loadTags(ctx context.Context, in string, ids []any, add func(id int64, name string)) error {
+	return loadQSOTags(ctx, s.db, in, ids, add)
+}
+
+// loadQSOTags calls add for each tag name of the QSOs whose IDs are given, in
+// name order per QSO, read through db; in is the matching "(?, …)"
+// placeholder list.
+func loadQSOTags(ctx context.Context, db querier, in string, ids []any, add func(id int64, name string)) (err error) {
+	rows, err := db.QueryContext(ctx,
 		`SELECT qt.qso_id, t.name FROM tag t JOIN qso_tag qt ON qt.tag_id = t.id
 		WHERE qt.qso_id IN `+in+` ORDER BY qt.qso_id, t.name`, ids...)
 	if err != nil {
