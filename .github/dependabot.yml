@@ -15,6 +15,14 @@ updates:
           - minor
           - patch
 
+  # The Hextra theme the docs site in docs/ uses, a Hugo module.
+  - package-ecosystem: gomod
+    directory: /docs
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+
   # GitHub Actions used in .github/workflows.
   - package-ecosystem: github-actions
     directory: /
