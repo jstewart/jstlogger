@@ -1075,7 +1075,9 @@ Everything else in `go.mod` is an indirect dependency pulled in by these.
 ## Contributing
 
 Pull requests are welcome. See [Planned Features](#planned-features) for
-ideas.
+ideas, and [CONTRIBUTING.md](CONTRIBUTING.md) for how to report bugs,
+propose features and prepare a pull request. Report security problems
+privately, as described in [SECURITY.md](SECURITY.md).
 
 ### AI-assisted pull requests
 
