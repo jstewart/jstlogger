@@ -24,11 +24,11 @@ var eqslListURL = eqsl.DefaultURL
 const eqslDownloadTimeout = 2 * time.Minute
 
 // newEQSLSyncer returns a syncer downloading the eQSL AG member list into
-// store.
-func newEQSLSyncer(store *eqsl.Store) *eqsl.Syncer {
+// store, through transport.
+func newEQSLSyncer(store *eqsl.Store, transport http.RoundTripper) *eqsl.Syncer {
 	return &eqsl.Syncer{
 		Store:  store,
-		Client: &http.Client{Timeout: eqslDownloadTimeout},
+		Client: &http.Client{Timeout: eqslDownloadTimeout, Transport: transport},
 		URL:    eqslListURL,
 	}
 }
@@ -41,7 +41,7 @@ func runEQSLSync(ctx context.Context, session config.Session, stdout, stderr io.
 	if err != nil {
 		return err
 	}
-	res, err := newEQSLSyncer(eqsl.NewStore(store.DB())).Sync(ctx)
+	res, err := newEQSLSyncer(eqsl.NewStore(store.DB()), newTransport()).Sync(ctx)
 	if err != nil {
 		err = fmt.Errorf("syncing eQSL: %w", err)
 	} else if _, werr := fmt.Fprintln(stdout, eqslSummary(res)); werr != nil {

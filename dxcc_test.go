@@ -17,6 +17,7 @@ import (
 
 	"jstlogger/internal/dxcc"
 	"jstlogger/internal/logbook"
+	"jstlogger/internal/useragent"
 )
 
 // testCTY is a small cty.csv, unlike the embedded snapshot in leaving out
@@ -32,12 +33,14 @@ type dxccArchive struct {
 	status   int
 	body     []byte
 	requests int
+	agents   []string
 }
 
 func (f *dxccArchive) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.requests++
+	f.agents = append(f.agents, r.UserAgent())
 	if f.status != 0 {
 		w.WriteHeader(f.status)
 		return
@@ -91,6 +94,7 @@ func TestRunSyncDXCC(t *testing.T) {
 	require.Equal(t, 0, r.code, r.stderr)
 	assert.Equal(t, "DXCC: country file unchanged\n", r.stdout, "a second sync is conditional")
 	assert.Equal(t, 2, f.requestCount(), "--sync-dxcc syncs even when the file is fresh")
+	assert.Equal(t, []string{useragent.String(version), useragent.String(version)}, f.agents, "requests name jstlogger")
 
 	// The country file is stored in the logbook.
 	store, err := logbook.Open(t.Context(), filepath.Join(vars["XDG_DATA_HOME"], "jstlogger", "logbook.db"), logbook.Options{})
@@ -144,7 +148,7 @@ func newTestDXCCSyncer(t *testing.T, f *dxccArchive) *dxcc.Syncer {
 	store, err := logbook.Open(t.Context(), filepath.Join(t.TempDir(), "logbook.db"), logbook.Options{})
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, store.Close()) })
-	return newDXCCSyncer(dxcc.NewStore(store.DB()))
+	return newDXCCSyncer(dxcc.NewStore(store.DB()), newTransport())
 }
 
 // logTo returns a logger writing text records to buf.

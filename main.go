@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"maps"
 	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"slices"
@@ -32,11 +33,19 @@ import (
 	"jstlogger/internal/qsoentry"
 	"jstlogger/internal/rig"
 	"jstlogger/internal/tui"
+	"jstlogger/internal/useragent"
 )
 
 // version is the program version, overridden at build time with
 // -ldflags "-X main.version=...".
 var version = "dev"
+
+// newTransport returns the transport for jstlogger's outgoing HTTP
+// requests, which names jstlogger and its version in their User-Agent.
+// Clients share it so they also share its connection pool.
+func newTransport() http.RoundTripper {
+	return &useragent.Transport{Agent: useragent.String(version)}
+}
 
 // runTUI starts the terminal UI on store, the rig when the session enables
 // one, and background syncs of the LoTW activity feed, the eQSL AG member
@@ -80,7 +89,8 @@ var runTUI = func(parent context.Context, session config.Session, store logbook.
 	}
 	// The New QSO screen and the listeners share the callbook, and so its
 	// cache.
-	cb := newCallbook(session.Config.Callbook)
+	transport := newTransport()
+	cb := newCallbook(session.Config.Callbook, transport)
 	if cb != nil {
 		tuiOpts = append(tuiOpts, tui.WithCallbook(cb))
 	}
@@ -91,14 +101,14 @@ var runTUI = func(parent context.Context, session config.Session, store logbook.
 	var dxccSyncer *dxcc.Syncer
 	if db, ok := store.(*logbook.SQLiteStore); ok {
 		users := lotw.NewStore(db.DB())
-		syncer = newLoTWSyncer(users)
+		syncer = newLoTWSyncer(users, transport)
 		members := eqsl.NewStore(db.DB())
-		eqslSyncer = newEQSLSyncer(members)
+		eqslSyncer = newEQSLSyncer(members, transport)
 		countries := dxcc.NewStore(db.DB())
 		// Loaded before the background sync starts, which may replace the
 		// stored copy.
 		table := loadDXCCTable(ctx, countries, logger)
-		dxccSyncer = newDXCCSyncer(countries)
+		dxccSyncer = newDXCCSyncer(countries, transport)
 		tuiOpts = append(tuiOpts, tui.WithLoTW(users), tui.WithEQSL(members), tui.WithDXCC(table))
 		info.DXCC = table
 		if session.Config.LoTW.Configured() {
