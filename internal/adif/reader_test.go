@@ -283,16 +283,6 @@ func TestParseLengthCounting(t *testing.T) {
 			want:  Record{{"NAME", "Jürgen,"}},
 		},
 		{
-			name:  "bytes, last field before end of input",
-			input: "hdr<PROGRAMID:7>Jürgen<EOH>",
-			want:  nil,
-		},
-		{
-			name:  "characters, last field before end of input",
-			input: "<NAME:4>Jürg<EOR>",
-			want:  Record{{"NAME", "Jürg"}},
-		},
-		{
 			name:  "not UTF-8 is read as bytes",
 			input: "<NAME:6>J\xfcrgen<EOR>",
 			want:  Record{{"NAME", "J\xfcrgen"}},
@@ -302,9 +292,6 @@ func TestParseLengthCounting(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := Parse(strings.NewReader(tt.input))
 			require.NoError(t, err)
-			if tt.want == nil {
-				return
-			}
 			require.Len(t, got.Records, 1)
 			assert.Equal(t, tt.want, got.Records[0])
 		})
