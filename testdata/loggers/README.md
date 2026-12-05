@@ -9,7 +9,7 @@ ADIF specification.
 and QSO is made up; the station is `N0CALL`. Each file was written by hand to
 reproduce the layout and quirks of its program's export, as far as they are
 known. If you have a real export from one of these programs, check it with
-`JSTLOGGER_ROUNDTRIP_ADIF` (see the main README) and update the matching file
+`JSTLOGGER_ROUNDTRIP_ADIF` (see CONTRIBUTING.md) and update the matching file
 here if it differs.
 
 Field lengths count UTF-8 bytes. Edit a value and its length must change

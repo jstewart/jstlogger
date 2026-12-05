@@ -1,0 +1,12 @@
+{{- /*
+Shows the fully commented example config, internal/config/full.toml, which
+hugo.yaml mounts at assets/config/full.toml. It is the file that
+`jstlogger --print-default-config` prints.
+
+@example {{< config-example >}}
+*/ -}}
+{{- with resources.Get "config/full.toml" -}}
+  {{- highlight .Content "toml" "" -}}
+{{- else -}}
+  {{- errorf "config-example: config/full.toml is not mounted; check module.mounts in hugo.yaml" -}}
+{{- end -}}

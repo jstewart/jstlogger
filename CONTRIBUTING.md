@@ -8,8 +8,8 @@ requests are all welcome.
 Open a [bug report](https://github.com/jstewart/jstlogger/issues/new/choose).
 It asks for your OS, terminal, `jstlogger --version`, the steps to
 reproduce the problem and, if it helps, the relevant part of the
-[debug log](README.md#debug-log). Remove passwords and other credentials
-from anything you paste.
+[debug log](https://jstewart.github.io/jstlogger/docs/troubleshooting/#debug-log).
+Remove passwords and other credentials from anything you paste.
 
 Report security problems privately instead; see [SECURITY.md](SECURITY.md).
 
@@ -18,15 +18,15 @@ Report security problems privately instead; see [SECURITY.md](SECURITY.md).
 Open a [feature request](https://github.com/jstewart/jstlogger/issues/new/choose)
 before you start on anything large, so we can agree on the approach first.
 Describe the problem you want solved and how you'd use the feature on the
-air, not only the change you have in mind. The
-[Planned Features](README.md#planned-features) list has ideas.
+air, not only the change you have in mind.
 
 ## Building
 
 You need Go 1.27.4 (pinned in `go.mod` and `.tool-versions`) and,
 optionally, [just](https://github.com/casey/just) to run the project
-recipes. See [Building and running](README.md#building-and-running) in the
-README.
+recipes. See
+[Building from source](https://jstewart.github.io/jstlogger/docs/getting-started/building/)
+in the docs.
 
 ## Development
 
@@ -39,12 +39,20 @@ just test      # go test ./... -short
 just format    # gofmt -w .
 just lint      # golangci-lint run
 just vuln      # govulncheck ./...
+just vendor    # go mod tidy && go mod vendor
 just generate  # go generate ./... (regenerates mocks)
-just tools     # install the golangci-lint and govulncheck versions CI uses
+just release-check  # check the GoReleaser config and build a snapshot into dist/
+just docs      # preview the docs site at http://localhost:1313/jstlogger/
+just tools     # install the golangci-lint, govulncheck and GoReleaser versions CI uses
 just --list    # list all recipes
 ```
 
-Run `just tools` once before using `just lint` or `just vuln`.
+`just lint`, `just vuln` and `just release-check` need golangci-lint,
+govulncheck and GoReleaser. Run `just tools` once to install the versions
+CI uses into `$GOBIN`. They are installed with `go install`, not added to
+`go.mod`. CI runs lint and vulncheck on every pull request and push to
+main, and fails when either finds a problem. The linters are configured in
+`.golangci.yml`; a `//nolint` must name the linter and say why.
 
 Before you open a pull request:
 
@@ -53,10 +61,74 @@ Before you open a pull request:
 - Add or update tests for what you changed. Tests use testify's `assert`
   and `require`, and mocks generated with `mockgen`.
 - Don't add a dependency without asking first; prefer the standard library.
-- Update the README when you change something a user can see.
+- Update the docs, the Markdown pages under `docs/content/`, when you
+  change something a user can see. `just docs` previews them.
 
-[AGENTS.md](AGENTS.md) describes the project layout and coding conventions
-in more detail.
+[AGENTS.md](AGENTS.md) describes the coding conventions in more detail.
+
+To check that one of your own ADIF files survives an import and export,
+point the round-trip test at it:
+
+```sh
+JSTLOGGER_ROUNDTRIP_ADIF=/path/to/log.adi go test -run TestRoundTripExternalFile .
+```
+
+## Project layout
+
+```
+main.go            entry point; parses flags, loads config and starts the app
+docs/              the documentation site (Hugo + Hextra), published to GitHub Pages
+internal/adif/     ADIF .adi file reading, writing and comparison
+internal/callbook/ QRZ.com and HamQTH callbook lookups, with caching
+internal/callinfo/ what is known about a call: DXCC entity and callbook details
+internal/config/   config file loading, validation and session overrides
+internal/dxcc/     DXCC entity lookup from callsign prefixes (AD1C Big CTY)
+internal/eqsl/     eQSL AG member list download, storage and lookup
+internal/feed/     conditional download and sync metadata shared by the lists
+internal/highlight/ which decoded calls to highlight in WSJT-X, and in what colors
+internal/indexfmt/ QSO index format parsing and column values
+internal/listener/ UDP listeners for other programs (WSJT-X): logged QSOs, decodes, replies
+internal/logbook/  QSO storage: SQLite store, filtering, paging and tags
+internal/lotw/     LoTW user activity feed download, storage and recency
+internal/rig/      rigctld client: polls the rig and sends it commands
+internal/tui/      Bubble Tea models, keybindings and styles for the UI
+migrations/        SQL schema migrations, embedded and applied at startup
+testdata/          synthetic ADIF files for the import/export tests
+```
+
+## Dependencies
+
+Direct dependencies (see `go.mod`):
+
+| Module                                                   | Purpose                                                        |
+| -------------------------------------------------------- | -------------------------------------------------------------- |
+| [`charm.land/bubbletea/v2`](https://charm.land/bubbletea) | TUI framework (Elm-style model / update / view)                |
+| [`charm.land/bubbles/v2`](https://charm.land/bubbles)     | Ready-made TUI components (keybindings, help footer, text input) |
+| [`charm.land/lipgloss/v2`](https://charm.land/lipgloss)   | Terminal styling and layout                                    |
+| [`modernc.org/sqlite`](https://gitlab.com/cznic/sqlite)  | Pure-Go SQLite driver for the logbook (no cgo)                 |
+| [`github.com/stretchr/testify`](https://github.com/stretchr/testify) | Test assertions (`assert`, `require`); tests only   |
+| [`go.uber.org/mock`](https://github.com/uber-go/mock)     | `mockgen` and the gomock runtime for generated mocks; tests only |
+
+Everything else in `go.mod` is an indirect dependency pulled in by these.
+
+## Releasing
+
+Pushing a version tag (SemVer with a `v` prefix, such as `v0.1.0`) runs the
+CI checks and, if they pass, builds the binaries with GoReleaser
+(`.goreleaser.yaml`) and publishes them as a GitHub Release, with a
+changelog grouped from the conventional-commit messages since the last
+tag:
+
+```sh
+git checkout main && git pull
+just format && just lint && just test && just vuln
+git tag -a v0.1.0 -m "v0.1.0"
+git push origin v0.1.0
+```
+
+Then check the release notes on GitHub, and that a downloaded binary's
+`--version` reports the new version. `just release-check` builds the same
+archives locally without publishing anything.
 
 ## Commits
 

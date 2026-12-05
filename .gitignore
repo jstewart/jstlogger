@@ -4,3 +4,7 @@
 *.adif
 # Synthetic ADIF fixtures for tests; real logs stay ignored.
 !/testdata/**/*.adi
+# Hugo output and caches for the docs site.
+/docs/public/
+/docs/resources/
+/docs/.hugo_build.lock
