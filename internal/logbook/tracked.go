@@ -117,3 +117,13 @@ func (t *WriteTracker) Import(ctx context.Context, qsos []QSO, tags []string) (I
 	defer t.wg.Done()
 	return t.Store.Import(ctx, qsos, tags)
 }
+
+// ImportFile stores QSOs read from a file, as Store.ImportFile, unless the
+// tracker is closing.
+func (t *WriteTracker) ImportFile(ctx context.Context, qsos []QSO, tags []string) (ImportResult, error) {
+	if err := t.begin("import qsos"); err != nil {
+		return ImportResult{}, err
+	}
+	defer t.wg.Done()
+	return t.Store.ImportFile(ctx, qsos, tags)
+}

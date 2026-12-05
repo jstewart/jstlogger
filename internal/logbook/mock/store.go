@@ -158,6 +158,21 @@ func (mr *MockStoreMockRecorder) Import(ctx, qsos, tags any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Import", reflect.TypeOf((*MockStore)(nil).Import), ctx, qsos, tags)
 }
 
+// ImportFile mocks base method.
+func (m *MockStore) ImportFile(ctx context.Context, qsos []logbook.QSO, tags []string) (logbook.ImportResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ImportFile", ctx, qsos, tags)
+	ret0, _ := ret[0].(logbook.ImportResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ImportFile indicates an expected call of ImportFile.
+func (mr *MockStoreMockRecorder) ImportFile(ctx, qsos, tags any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ImportFile", reflect.TypeOf((*MockStore)(nil).ImportFile), ctx, qsos, tags)
+}
+
 // Index mocks base method.
 func (m *MockStore) Index(ctx context.Context, e logbook.Expr, sort logbook.Sort, offset, limit int) ([]logbook.QSO, error) {
 	m.ctrl.T.Helper()
