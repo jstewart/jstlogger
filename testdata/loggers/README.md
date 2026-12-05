@@ -17,8 +17,8 @@ with it.
 
 | File | Modeled on | What it exercises |
 |------|------------|-------------------|
-| `lotw.adi` | LoTW download report | Multi-line preamble; lower-case `<eoh>`/`<eor>`; `APP_LoTW_*` fields in the header and records; `// ...` comments after values; upper-case `BAND`; zero-padded `MY_CQ_ZONE`; padded `FREQ`; FT4 as `MFSK`/`FT4`; LoTW confirmations in `QSL_RCVD`/`QSLRDATE` |
-| `eqsl.adi` | eQSL.cc inbox download | Header fields after the preamble; mixed-case `ADIF_Ver`; records with no separators; 4-digit `TIME_ON`; lower-case grid letters; `QSL_SENT_VIA=E`; `APP_EQSL_AG`; non-ASCII `QSLMSG` |
+| `lotw.adi` | LoTW download report | Multi-line preamble; lower-case `<eoh>`/`<eor>`; `APP_LoTW_*` fields in the header and records; `// ...` comments after values; upper-case `BAND`; zero-padded `MY_CQ_ZONE`; padded `FREQ`; FT4 as `MFSK`/`FT4`; LoTW confirmations in `QSL_RCVD`/`QSLRDATE`, imported as LoTW confirmations |
+| `eqsl.adi` | eQSL.cc inbox download | Header fields after the preamble; mixed-case `ADIF_Ver`; records with no separators; 4-digit `TIME_ON`; lower-case grid letters; eQSLs received in `QSL_SENT`/`QSL_SENT_VIA=E`, imported as eQSL confirmations; `APP_EQSL_AG`; non-ASCII `QSLMSG` |
 | `qrz.adi` | QRZ.com logbook export | Lower-case field names throughout; `app_qrzlog_*` fields; `LAT`/`LON`; `MY_*` fields; non-ASCII `NAME`, `QTH` and `COMMENT` |
 | `wsjtx_log.adi` | WSJT-X `wsjtx_log.adi` | One-line header ending in `<eoh>`; one record per line; `TX_PWR` with a unit (`10w`); a QSO across midnight with `QSO_DATE_OFF` |
 | `n1mm.adi` | N1MM Logger+ | Contest fields (`CONTEST_ID`, `SRX_STRING`, `STX_STRING`, `ARRL_SECT`); many `APP_N1MM_*` fields; zero-length fields; `TIME_OFF` with no `QSO_DATE_OFF`, including one past midnight |
