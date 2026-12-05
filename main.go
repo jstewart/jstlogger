@@ -300,6 +300,9 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	// --import-adif fails and rolls back.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
+	// After the first signal, a second one kills the process as usual, in
+	// case it is slow to stop.
+	context.AfterFunc(ctx, stop)
 	switch {
 	case opts.importADIF != "" || opts.exportADIF != "":
 		return report(stderr, runADIF(ctx, session, opts, stdout, stderr))
