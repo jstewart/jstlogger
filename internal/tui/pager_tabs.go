@@ -8,8 +8,8 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"jstlogger/internal/adif"
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/adif"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // pagerTab is one of the pager's tabs.

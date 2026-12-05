@@ -10,9 +10,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"jstlogger/internal/indexfmt"
-	"jstlogger/internal/logbook"
-	"jstlogger/internal/pattern"
+	"github.com/jstewart/jstlogger/internal/indexfmt"
+	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/pattern"
 )
 
 const (

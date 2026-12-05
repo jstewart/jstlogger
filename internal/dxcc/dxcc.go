@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"jstlogger/internal/callsign"
+	"github.com/jstewart/jstlogger/internal/callsign"
 )
 
 // ctyCSV is the snapshot of AD1C's Big CTY cty.csv, refreshed by `just cty`.

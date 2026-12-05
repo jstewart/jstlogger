@@ -8,7 +8,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/stretchr/testify/assert"
 
-	"jstlogger/internal/adif"
+	"github.com/jstewart/jstlogger/internal/adif"
 )
 
 var listOptions = []adif.Enum{

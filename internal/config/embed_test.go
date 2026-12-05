@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jstewart/jstlogger/internal/indexfmt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"jstlogger/internal/indexfmt"
 )
 
 // wantDefaultTemplate is the "Default Config File" from issue #2, verbatim.

@@ -6,7 +6,7 @@ import (
 
 	"modernc.org/sqlite"
 
-	"jstlogger/internal/callsign"
+	"github.com/jstewart/jstlogger/internal/callsign"
 )
 
 // callBaseFunc is the SQL function that returns the base callsign of its

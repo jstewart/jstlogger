@@ -11,9 +11,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/indexfmt"
-	"jstlogger/internal/logbook"
-	"jstlogger/internal/lotw"
+	"github.com/jstewart/jstlogger/internal/indexfmt"
+	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/lotw"
 )
 
 // cellQSO is a QSO with every cell the index colors filled in.

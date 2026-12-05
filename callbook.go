@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"time"
 
-	"jstlogger/internal/callbook"
-	"jstlogger/internal/config"
+	"github.com/jstewart/jstlogger/internal/callbook"
+	"github.com/jstewart/jstlogger/internal/config"
 )
 
 // callbookTimeout bounds one request to a callbook service. A login holds a

@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // fakeOpener records the URLs it is asked to open and returns err.

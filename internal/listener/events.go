@@ -3,7 +3,7 @@ package listener
 import (
 	"net/netip"
 
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // QSOReceived reports a QSO another program logged.

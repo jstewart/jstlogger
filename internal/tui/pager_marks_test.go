@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // newPagerBulkModel returns a model showing a SQLite logbook of n QSOs, at

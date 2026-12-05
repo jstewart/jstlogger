@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"jstlogger/internal/adif"
+	"github.com/jstewart/jstlogger/internal/adif"
 )
 
 // DefaultReportURL is the LoTW report of confirmed QSOs.

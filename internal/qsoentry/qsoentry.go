@@ -15,9 +15,9 @@ import (
 	"time"
 	"unicode"
 
-	"jstlogger/internal/adif"
-	"jstlogger/internal/dxcc"
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/adif"
+	"github.com/jstewart/jstlogger/internal/dxcc"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // Field is one field of the New QSO form.

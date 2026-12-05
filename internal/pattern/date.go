@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 const (

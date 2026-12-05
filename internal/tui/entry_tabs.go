@@ -6,7 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"jstlogger/internal/qsoentry"
+	"github.com/jstewart/jstlogger/internal/qsoentry"
 )
 
 // entryTab is one of the New QSO screen's tabs.

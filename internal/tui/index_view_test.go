@@ -13,8 +13,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/indexfmt"
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/indexfmt"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // sgr matches the ANSI styling sequences lipgloss emits.

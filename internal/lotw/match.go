@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // MatchWindow is how far apart the start times of a report record and a

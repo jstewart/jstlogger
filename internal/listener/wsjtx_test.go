@@ -3,7 +3,7 @@ package listener
 import (
 	"encoding/binary"
 	"errors"
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/logbook"
 	"testing"
 	"time"
 

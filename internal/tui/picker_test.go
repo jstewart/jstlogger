@@ -6,7 +6,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 
-	"jstlogger/internal/adif"
+	"github.com/jstewart/jstlogger/internal/adif"
 )
 
 // pick sends each key to p and returns it.

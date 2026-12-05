@@ -22,7 +22,48 @@ Some of the features that I envision for jstlogger. These are the ones that are 
 
 - Receive UDP messages from other apps (WSJTX, GridTracker, etc)
 
+## Download a release
+
+Prebuilt binaries for macOS, Linux and Windows, on both Intel/AMD (`amd64`)
+and ARM (`arm64`), are on the
+[releases page](https://github.com/jstewart/jstlogger/releases). Download
+the archive for your system, `.tar.gz` for macOS and Linux or `.zip` for
+Windows, unpack it, and put `jstlogger` somewhere on your `PATH`:
+
+```sh
+tar -xzf jstlogger_0.1.0_darwin_arm64.tar.gz
+mv jstlogger ~/.local/bin/    # or any directory on your PATH
+jstlogger --version
+```
+
+Each release also has a `checksums.txt`; to check a download against it,
+run `shasum -a 256 -c checksums.txt --ignore-missing` (or
+`sha256sum -c --ignore-missing checksums.txt` on Linux) in the download
+directory.
+
+**macOS:** the binaries aren't signed or notarized, so Gatekeeper blocks
+the first run ("cannot be opened because the developer cannot be
+verified"). Either clear the quarantine flag the browser set:
+
+```sh
+xattr -d com.apple.quarantine jstlogger
+```
+
+or right-click the file in Finder, choose **Open**, and confirm. Either
+way, you only need to do it once.
+
+With Go installed (see [Requirements](#requirements)), you can instead
+build and install the latest release with:
+
+```sh
+go install github.com/jstewart/jstlogger@latest
+```
+
+A binary installed that way reports its version as `dev`.
+
 ## Requirements
+
+These are needed to build jstlogger from source.
 
 - **Go 1.27.4** (pinned in `.tool-versions` for [asdf](https://asdf-vm.com)
   / [mise](https://mise.jdx.dev) users; `go.mod` requires the same version)
@@ -1077,15 +1118,35 @@ just vendor    # go mod tidy && go mod vendor
 just generate  # go generate ./... (regenerates mocks)
 just lint      # golangci-lint run
 just vuln      # govulncheck ./... (known vulnerabilities in code we call)
+just release-check  # check the GoReleaser config and build a snapshot into dist/
 just --list    # list all recipes
 ```
 
-`just lint` and `just vuln` need golangci-lint and govulncheck. Run
-`just tools` once to install the versions CI uses into `$GOBIN`. They are
-installed with `go install`, not added to `go.mod`. CI runs both checks on
-every pull request and push to main, and fails when either finds a problem.
-The linters are configured in `.golangci.yml`; a `//nolint` must name the
-linter and say why.
+`just lint`, `just vuln` and `just release-check` need golangci-lint,
+govulncheck and GoReleaser. Run `just tools` once to install the versions
+CI uses into `$GOBIN`. They are installed with `go install`, not added to
+`go.mod`. CI runs lint and vulncheck on every pull request and push to
+main, and fails when either finds a problem. The linters are configured in
+`.golangci.yml`; a `//nolint` must name the linter and say why.
+
+### Releasing
+
+Pushing a version tag (SemVer with a `v` prefix, such as `v0.1.0`) runs the
+CI checks and, if they pass, builds the binaries with GoReleaser
+(`.goreleaser.yaml`) and publishes them as a GitHub Release, with a
+changelog grouped from the conventional-commit messages since the last
+tag:
+
+```sh
+git checkout main && git pull
+just format && just lint && just test && just vuln
+git tag -a v0.1.0 -m "v0.1.0"
+git push origin v0.1.0
+```
+
+Then check the release notes on GitHub, and that a downloaded binary's
+`--version` reports the new version. `just release-check` builds the same
+archives locally without publishing anything.
 
 To check that one of your own ADIF files survives an import and export,
 point the round-trip test at it:

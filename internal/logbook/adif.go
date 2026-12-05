@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"jstlogger/internal/adif"
+	"github.com/jstewart/jstlogger/internal/adif"
 )
 
 // ErrInvalidRecord is returned (wrapped) by QSOFromRecord when a required

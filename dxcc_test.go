@@ -15,9 +15,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/dxcc"
-	"jstlogger/internal/logbook"
-	"jstlogger/internal/useragent"
+	"github.com/jstewart/jstlogger/internal/dxcc"
+	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/useragent"
 )
 
 // testCTY is a small cty.csv, unlike the embedded snapshot in leaving out

@@ -10,10 +10,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"jstlogger/internal/callbook"
-	cbmock "jstlogger/internal/callbook/mock"
-	"jstlogger/internal/dxcc"
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/callbook"
+	cbmock "github.com/jstewart/jstlogger/internal/callbook/mock"
+	"github.com/jstewart/jstlogger/internal/dxcc"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // stubDXCC resolves every call to entity.

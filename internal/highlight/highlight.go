@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"jstlogger/internal/callsign"
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/callsign"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // Status is how a call stands in the logbook.

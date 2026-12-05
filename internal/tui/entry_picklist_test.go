@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/adif"
-	"jstlogger/internal/qsoentry"
+	"github.com/jstewart/jstlogger/internal/adif"
+	"github.com/jstewart/jstlogger/internal/qsoentry"
 )
 
 var spaceKey = tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}

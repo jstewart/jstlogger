@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/secrettest"
+	"github.com/jstewart/jstlogger/internal/secrettest"
 )
 
 const reportBody = `ARRL Logbook of the World Status Report

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode"
 
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // ErrSyntax is wrapped by every error Parse returns for a malformed pattern.

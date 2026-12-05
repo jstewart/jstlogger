@@ -9,11 +9,11 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"jstlogger/internal/callbook"
-	"jstlogger/internal/callinfo"
-	"jstlogger/internal/callsign"
-	"jstlogger/internal/logbook"
-	"jstlogger/internal/qsoentry"
+	"github.com/jstewart/jstlogger/internal/callbook"
+	"github.com/jstewart/jstlogger/internal/callinfo"
+	"github.com/jstewart/jstlogger/internal/callsign"
+	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/qsoentry"
 )
 
 const (

@@ -3,7 +3,7 @@ package tui
 import (
 	"slices"
 
-	"jstlogger/internal/qsoentry"
+	"github.com/jstewart/jstlogger/internal/qsoentry"
 )
 
 // WithStations sets the station profiles the New QSO screen picks our side

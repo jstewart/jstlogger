@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/useragent"
+	"github.com/jstewart/jstlogger/internal/useragent"
 )
 
 func TestString(t *testing.T) {

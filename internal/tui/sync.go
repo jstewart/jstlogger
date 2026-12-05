@@ -9,8 +9,8 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
-	"jstlogger/internal/callinfo"
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/callinfo"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // msgSyncRunning is the status message for ;c while a sync of the marked

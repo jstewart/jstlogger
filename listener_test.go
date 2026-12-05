@@ -21,15 +21,15 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"jstlogger/internal/callbook"
-	cbmock "jstlogger/internal/callbook/mock"
-	"jstlogger/internal/callinfo"
-	"jstlogger/internal/config"
-	"jstlogger/internal/dxcc"
-	"jstlogger/internal/highlight"
-	"jstlogger/internal/listener"
-	"jstlogger/internal/logbook"
-	"jstlogger/internal/tui"
+	"github.com/jstewart/jstlogger/internal/callbook"
+	cbmock "github.com/jstewart/jstlogger/internal/callbook/mock"
+	"github.com/jstewart/jstlogger/internal/callinfo"
+	"github.com/jstewart/jstlogger/internal/config"
+	"github.com/jstewart/jstlogger/internal/dxcc"
+	"github.com/jstewart/jstlogger/internal/highlight"
+	"github.com/jstewart/jstlogger/internal/listener"
+	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/tui"
 )
 
 // testWSJTXADIF is the ADIF WSJT-X sends in a LoggedADIF message.

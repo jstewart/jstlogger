@@ -7,9 +7,9 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"jstlogger/internal/indexfmt"
-	"jstlogger/internal/logbook"
-	"jstlogger/internal/lotw"
+	"github.com/jstewart/jstlogger/internal/indexfmt"
+	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/lotw"
 )
 
 // indexHeaderLines is the number of body lines above the index's rows: the

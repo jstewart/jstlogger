@@ -6,8 +6,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"jstlogger/internal/config"
-	"jstlogger/internal/rig"
+	"github.com/jstewart/jstlogger/internal/config"
+	"github.com/jstewart/jstlogger/internal/rig"
 )
 
 // openDebugLog opens the --debug log for appending, creating it and its

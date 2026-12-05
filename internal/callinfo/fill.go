@@ -7,9 +7,9 @@ import (
 	"maps"
 	"strings"
 
-	"jstlogger/internal/callsign"
-	"jstlogger/internal/dxcc"
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/callsign"
+	"github.com/jstewart/jstlogger/internal/dxcc"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // DXCCLookup resolves callsigns to DXCC entities. *dxcc.Table satisfies

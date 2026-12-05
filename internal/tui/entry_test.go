@@ -15,9 +15,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"jstlogger/internal/logbook"
-	"jstlogger/internal/logbook/mock"
-	"jstlogger/internal/qsoentry"
+	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/logbook/mock"
+	"github.com/jstewart/jstlogger/internal/qsoentry"
 )
 
 // entryNow is the current time in the New QSO tests.

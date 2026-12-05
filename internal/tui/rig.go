@@ -14,7 +14,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"jstlogger/internal/rig"
+	"github.com/jstewart/jstlogger/internal/rig"
 )
 
 // RigController changes the rig's settings.

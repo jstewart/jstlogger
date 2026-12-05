@@ -1,0 +1,78 @@
+# GoReleaser configuration: pushing a v* tag builds and publishes a GitHub
+# Release (see .github/workflows/release.yml). Run `just release-check` for
+# a local dry run. The GoReleaser version is pinned in the justfile and the
+# release workflow.
+version: 2
+
+before:
+  hooks:
+    - go mod tidy -diff
+
+builds:
+  - id: jstlogger
+    main: .
+    binary: jstlogger
+    env:
+      # modernc.org/sqlite is pure Go, so no cgo is needed and every target
+      # cross-compiles from one runner.
+      - CGO_ENABLED=0
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{.Version}}
+    # Stamp files with the commit time, so the same tag builds the same
+    # binaries.
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: jstlogger
+    ids: [jstlogger]
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - internal/dxcc/cty-copyright.txt
+
+checksum:
+  name_template: checksums.txt
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot+{{ .ShortCommit }}"
+
+changelog:
+  use: git
+  sort: asc
+  # Group commits by their conventional-commit type; merge commits and
+  # chores are left out.
+  groups:
+    - title: Features
+      regexp: '^.*?feat(\(.+\))??!?:.+$'
+      order: 0
+    - title: Bug fixes
+      regexp: '^.*?fix(\(.+\))??!?:.+$'
+      order: 1
+    - title: Performance
+      regexp: '^.*?perf(\(.+\))??!?:.+$'
+      order: 2
+    - title: Documentation
+      regexp: '^.*?docs(\(.+\))??!?:.+$'
+      order: 3
+    - title: Other changes
+      order: 999
+  filters:
+    exclude:
+      - '^Merge pull request'
+      - '^Merge branch'
+      - '^chore(\(.+\))??!?:'
+      - '^test(\(.+\))??!?:'
+      - '^ci(\(.+\))??!?:'
+
+release:
+  draft: false
+  prerelease: auto

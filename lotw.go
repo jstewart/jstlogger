@@ -14,11 +14,11 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"jstlogger/internal/config"
-	"jstlogger/internal/logbook"
-	"jstlogger/internal/lotw"
-	"jstlogger/internal/tui"
-	"jstlogger/internal/useragent"
+	"github.com/jstewart/jstlogger/internal/config"
+	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/lotw"
+	"github.com/jstewart/jstlogger/internal/tui"
+	"github.com/jstewart/jstlogger/internal/useragent"
 )
 
 // lotwFeedURL is the address of the LoTW activity feed. Tests replace it.

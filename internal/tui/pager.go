@@ -11,9 +11,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"jstlogger/internal/callsign"
-	"jstlogger/internal/indexfmt"
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/callsign"
+	"github.com/jstewart/jstlogger/internal/indexfmt"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // defaultPagerIndexLines is the number of index rows kept above the pager

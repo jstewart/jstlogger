@@ -9,7 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"jstlogger/internal/lotw"
+	"github.com/jstewart/jstlogger/internal/lotw"
 )
 
 const (

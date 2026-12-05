@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"jstlogger/internal/callsign"
+	"github.com/jstewart/jstlogger/internal/callsign"
 )
 
 // Looker looks up a callsign.

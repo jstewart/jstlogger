@@ -10,7 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // Default reproduces the built-in index columns: mark, date, time, call,

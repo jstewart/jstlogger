@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // MaxContactsPerFile is the most QSOs the QSO sync puts in one TQ8 file.

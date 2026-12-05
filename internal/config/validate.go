@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"jstlogger/internal/indexfmt"
+	"github.com/jstewart/jstlogger/internal/indexfmt"
 )
 
 // ValidationError reports one invalid option. Key is the dotted option name
