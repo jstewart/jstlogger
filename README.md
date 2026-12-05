@@ -890,7 +890,13 @@ normalizations:
   numeric fields, are dropped.
 - Frequencies finer than 1 Hz are rounded to the nearest Hz.
 - Text values are trimmed, and callsigns, grids, mode and continent are
-  upper-cased.
+  upper-cased. `BAND` is lower-cased (`20M` becomes `20m`).
+- A unit on `TX_PWR` is dropped and the value given in watts: `10w`
+  becomes `10`, `1.5kW` becomes `1500`.
+- Field names are upper-cased. Empty fields (`<NAME:0>`) are dropped.
+- A data type indicator (the `S` in `<NAME:5:S>`) is not kept.
+- Text between fields, such as the `// ...` comments in a LoTW report, is
+  ignored.
 - The header is replaced with jstlogger's own.
 - `QSO_DATE_OFF` is written whenever there is an end time.
 - A `QSO_DATE_OFF` without a `TIME_OFF` is ignored.
@@ -901,6 +907,23 @@ normalizations:
   `GRIDSQUARE`; it is measured from `MY_GRIDSQUARE`, or from your station's
   grid when that is missing. A `DISTANCE` in the file is always kept.
 - `APP_JSTLOGGER_UUID` is added to every record.
+
+Every other field is kept as it is, including other programs'
+application fields (`APP_N1MM_*`, `APP_LoTW_*`, `app_qrzlog_*`,
+`APP_L4ONG_*`) and fields jstlogger has no use for.
+
+**Files from other programs.** jstlogger is tested against files modeled
+on exports from LoTW, eQSL, QRZ.com, WSJT-X, N1MM Logger+, Log4OM,
+MacLoggerDX and Ham Radio Deluxe (see `testdata/loggers`). A few things to
+know:
+
+- Field lengths are read as UTF-8 bytes. A file that counts non-ASCII text
+  in characters instead will have those values cut short.
+- LoTW and eQSL downloads report their confirmations in the card fields
+  (`QSL_RCVD`, `QSLRDATE`, `QSL_SENT`), and jstlogger imports them as they
+  are, so they show up as card confirmations.
+- A file that has text before its first field must end that header with
+  `<EOH>`, or the import stops with `header has no <EOH>`.
 
 ### Logging from WSJT-X
 
