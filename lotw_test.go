@@ -24,6 +24,7 @@ import (
 	"jstlogger/internal/lotw"
 	"jstlogger/internal/secrettest"
 	"jstlogger/internal/tui"
+	"jstlogger/internal/useragent"
 )
 
 // testLoTWFeed is a small LoTW activity feed with one malformed row.
@@ -36,12 +37,14 @@ type lotwFeed struct {
 	mu       sync.Mutex
 	status   int
 	requests int
+	agents   []string
 }
 
 func (f *lotwFeed) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.requests++
+	f.agents = append(f.agents, r.UserAgent())
 	if f.status != 0 {
 		w.WriteHeader(f.status)
 		return
@@ -87,6 +90,7 @@ func TestRunSyncLoTW(t *testing.T) {
 	require.Equal(t, 0, r.code, r.stderr)
 	assert.Equal(t, "LoTW: feed unchanged\n", r.stdout, "a second sync is conditional")
 	assert.Equal(t, 2, f.requestCount(), "--sync-lotw syncs even when the feed is fresh")
+	assert.Equal(t, []string{useragent.String(version), useragent.String(version)}, f.agents, "requests name jstlogger")
 
 	// The users are stored in the logbook.
 	store, err := logbook.Open(t.Context(), filepath.Join(vars["XDG_DATA_HOME"], "jstlogger", "logbook.db"), logbook.Options{})
@@ -137,7 +141,7 @@ func newTestLoTWSyncer(t *testing.T, f *lotwFeed) *lotw.Syncer {
 	store, err := logbook.Open(t.Context(), filepath.Join(t.TempDir(), "logbook.db"), logbook.Options{})
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, store.Close()) })
-	return newLoTWSyncer(lotw.NewStore(store.DB()))
+	return newLoTWSyncer(lotw.NewStore(store.DB()), newTransport())
 }
 
 // recordSends returns a send func that records the messages sent.

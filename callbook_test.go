@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -9,10 +11,11 @@ import (
 
 	"jstlogger/internal/callbook"
 	"jstlogger/internal/config"
+	"jstlogger/internal/useragent"
 )
 
 func TestNewCallbookWithoutServices(t *testing.T) {
-	assert.Nil(t, newCallbook(config.Callbook{CacheTTL: time.Hour}))
+	assert.Nil(t, newCallbook(config.Callbook{CacheTTL: time.Hour}, newTransport()))
 }
 
 func TestNewCallbook(t *testing.T) {
@@ -23,7 +26,7 @@ func TestNewCallbook(t *testing.T) {
 		HamQTH:   config.CallbookAccount{Username: "ve3abc", Password: "hamqth-pw"},
 	}
 
-	l := newCallbook(cfg)
+	l := newCallbook(cfg, newTransport())
 
 	cache, ok := l.(*callbook.Cache)
 	require.True(t, ok, "lookup is %T, want *callbook.Cache", l)
@@ -46,4 +49,29 @@ func TestNewCallbook(t *testing.T) {
 	assert.True(t, qrz.FullName)
 	require.NotNil(t, qrz.Client)
 	assert.Equal(t, callbookTimeout, qrz.Client.Timeout)
+}
+
+func TestNewCallbookNamesJstlogger(t *testing.T) {
+	var agents []string
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		agents = append(agents, r.UserAgent())
+	}))
+	t.Cleanup(srv.Close)
+	cfg := config.Callbook{
+		Services: []string{config.CallbookHamQTH, config.CallbookQRZ},
+		CacheTTL: time.Hour,
+	}
+	chain := newCallbook(cfg, newTransport()).(*callbook.Cache).Next.(callbook.Chain)
+	clients := []*http.Client{chain[0].(*callbook.HamQTH).Client, chain[1].(*callbook.QRZ).Client}
+
+	for _, c := range clients {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, nil)
+		require.NoError(t, err)
+		resp, err := c.Do(req)
+		require.NoError(t, err)
+		require.NoError(t, resp.Body.Close())
+	}
+
+	want := useragent.String(version)
+	assert.Equal(t, []string{want, want}, agents)
 }

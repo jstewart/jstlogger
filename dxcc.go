@@ -22,11 +22,11 @@ var dxccArchiveURL = dxcc.DefaultURL
 const dxccDownloadTimeout = time.Minute
 
 // newDXCCSyncer returns a syncer downloading the Big CTY country file into
-// store.
-func newDXCCSyncer(store *dxcc.Store) *dxcc.Syncer {
+// store, through transport.
+func newDXCCSyncer(store *dxcc.Store, transport http.RoundTripper) *dxcc.Syncer {
 	return &dxcc.Syncer{
 		Store:  store,
-		Client: &http.Client{Timeout: dxccDownloadTimeout},
+		Client: &http.Client{Timeout: dxccDownloadTimeout, Transport: transport},
 		URL:    dxccArchiveURL,
 	}
 }
@@ -52,7 +52,7 @@ func runDXCCSync(ctx context.Context, session config.Session, stdout, stderr io.
 	if err != nil {
 		return err
 	}
-	res, err := newDXCCSyncer(dxcc.NewStore(store.DB())).Sync(ctx)
+	res, err := newDXCCSyncer(dxcc.NewStore(store.DB()), newTransport()).Sync(ctx)
 	if err != nil {
 		err = fmt.Errorf("syncing DXCC: %w", err)
 	} else if _, werr := fmt.Fprintln(stdout, dxccSummary(res)); werr != nil {

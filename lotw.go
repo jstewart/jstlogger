@@ -18,6 +18,7 @@ import (
 	"jstlogger/internal/logbook"
 	"jstlogger/internal/lotw"
 	"jstlogger/internal/tui"
+	"jstlogger/internal/useragent"
 )
 
 // lotwFeedURL is the address of the LoTW activity feed. Tests replace it.
@@ -28,11 +29,11 @@ var lotwFeedURL = lotw.DefaultURL
 const lotwDownloadTimeout = 2 * time.Minute
 
 // newLoTWSyncer returns a syncer downloading the LoTW activity feed into
-// store.
-func newLoTWSyncer(store *lotw.Store) *lotw.Syncer {
+// store, through transport.
+func newLoTWSyncer(store *lotw.Store, transport http.RoundTripper) *lotw.Syncer {
 	return &lotw.Syncer{
 		Store:  store,
-		Client: &http.Client{Timeout: lotwDownloadTimeout},
+		Client: &http.Client{Timeout: lotwDownloadTimeout, Transport: transport},
 		URL:    lotwFeedURL,
 	}
 }
@@ -45,7 +46,7 @@ func runLoTWSync(ctx context.Context, session config.Session, stdout, stderr io.
 	if err != nil {
 		return err
 	}
-	res, err := newLoTWSyncer(lotw.NewStore(store.DB())).Sync(ctx)
+	res, err := newLoTWSyncer(lotw.NewStore(store.DB()), newTransport()).Sync(ctx)
 	if err != nil {
 		err = fmt.Errorf("syncing LoTW: %w", err)
 	} else if _, werr := fmt.Fprintln(stdout, lotwSummary(res)); werr != nil {
@@ -114,7 +115,7 @@ var errLoTWNotConfigured = errors.New("LoTW is not configured: set [lotw] in the
 // db itself or a wrapper around it. It also returns any error loading the
 // certificates, in which case the sync has none.
 func newLoTWQSOSync(cfg config.Config, getenv func(string) string, db *logbook.SQLiteStore, qsos logbook.Store, logger *slog.Logger) (lotw.QSOSync, error) {
-	agent := "jstlogger/" + version
+	agent := useragent.String(version)
 	s := lotw.QSOSync{
 		Store:    qsos,
 		Stations: lotwStations(cfg.Stations),

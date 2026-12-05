@@ -15,12 +15,13 @@ const callbookTimeout = 10 * time.Second
 // newCallbook returns the lookup configured by cfg: its services, tried in
 // order, behind a cache keeping found calls for cfg.CacheTTL. It returns
 // nil when no service is configured. Load and Validate have already
-// normalized the service names and checked their credentials.
-func newCallbook(cfg config.Callbook) callbook.Looker {
+// normalized the service names and checked their credentials. Requests go
+// through transport.
+func newCallbook(cfg config.Callbook, transport http.RoundTripper) callbook.Looker {
 	if len(cfg.Services) == 0 {
 		return nil
 	}
-	client := &http.Client{Timeout: callbookTimeout}
+	client := &http.Client{Timeout: callbookTimeout, Transport: transport}
 	chain := make(callbook.Chain, 0, len(cfg.Services))
 	for _, service := range cfg.Services {
 		switch service {

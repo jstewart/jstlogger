@@ -17,6 +17,7 @@ import (
 	"jstlogger/internal/eqsl"
 	"jstlogger/internal/logbook"
 	"jstlogger/internal/tui"
+	"jstlogger/internal/useragent"
 )
 
 // testEQSLList is a small eQSL AG member list with one malformed line.
@@ -29,12 +30,14 @@ type eqslList struct {
 	mu       sync.Mutex
 	status   int
 	requests int
+	agents   []string
 }
 
 func (f *eqslList) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.requests++
+	f.agents = append(f.agents, r.UserAgent())
 	if f.status != 0 {
 		w.WriteHeader(f.status)
 		return
@@ -80,6 +83,7 @@ func TestRunSyncEQSL(t *testing.T) {
 	require.Equal(t, 0, r.code, r.stderr)
 	assert.Equal(t, "eQSL: AG list unchanged\n", r.stdout, "a second sync is conditional")
 	assert.Equal(t, 2, f.requestCount(), "--sync-eqsl syncs even when the list is fresh")
+	assert.Equal(t, []string{useragent.String(version), useragent.String(version)}, f.agents, "requests name jstlogger")
 
 	// The members are stored in the logbook.
 	store, err := logbook.Open(t.Context(), filepath.Join(vars["XDG_DATA_HOME"], "jstlogger", "logbook.db"), logbook.Options{})
@@ -130,7 +134,7 @@ func newTestEQSLSyncer(t *testing.T, f *eqslList) *eqsl.Syncer {
 	store, err := logbook.Open(t.Context(), filepath.Join(t.TempDir(), "logbook.db"), logbook.Options{})
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, store.Close()) })
-	return newEQSLSyncer(eqsl.NewStore(store.DB()))
+	return newEQSLSyncer(eqsl.NewStore(store.DB()), newTransport())
 }
 
 func TestSyncEQSLInBackground(t *testing.T) {
