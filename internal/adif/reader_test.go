@@ -195,6 +195,13 @@ func TestParseTruncatedIsSentinel(t *testing.T) {
 	assert.ErrorIs(t, err, ErrTruncated)
 }
 
+func TestParseRecordsWithoutEOHIsMissingEOH(t *testing.T) {
+	// A preamble followed straight by records, with no <EOH>, reports the
+	// missing <EOH> rather than an unexpected <EOR>.
+	_, err := Parse(strings.NewReader("Some Logger export\n<CALL:4>W1AW<EOR>\n"))
+	assert.ErrorIs(t, err, ErrMissingEOH)
+}
+
 func TestRecordGet(t *testing.T) {
 	r := Record{{"CALL", "K1ABC"}, {"NAME", ""}}
 	v, ok := r.Get("call")

@@ -132,7 +132,11 @@ func (p *parser) marker(name string) error {
 	case name == "EOR" && !p.inHeader:
 		p.file.Records = append(p.file.Records, p.cur)
 		p.cur = nil
-	case name == "EOH", name == "EOR":
+	case name == "EOR":
+		// An <EOR> in the header means the file's preamble ran straight
+		// into records without the <EOH> that ends a header.
+		return p.fail("", ErrMissingEOH)
+	case name == "EOH":
 		return p.fail("", fmt.Errorf("unexpected <%s>", name))
 	default:
 		return p.fail(name, errors.New("data specifier has no length"))
