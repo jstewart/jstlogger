@@ -8,8 +8,8 @@ import (
 	"maps"
 	"slices"
 
-	"jstlogger/internal/callbook"
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/callbook"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // PendingTag is the tag given to QSOs saved while the callbook was

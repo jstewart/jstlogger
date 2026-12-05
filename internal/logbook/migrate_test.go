@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/migrations"
+	"github.com/jstewart/jstlogger/migrations"
 )
 
 // openRawDB opens a bare SQLite database file under t.TempDir() with no

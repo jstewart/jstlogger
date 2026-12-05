@@ -1,4 +1,4 @@
-module jstlogger
+module github.com/jstewart/jstlogger
 
 go 1.27.4
 

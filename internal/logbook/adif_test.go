@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/adif"
+	"github.com/jstewart/jstlogger/internal/adif"
 )
 
 // rec builds an adif.Record from name/value pairs.

@@ -10,12 +10,12 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"jstlogger/internal/callinfo"
-	"jstlogger/internal/config"
-	"jstlogger/internal/highlight"
-	"jstlogger/internal/listener"
-	"jstlogger/internal/logbook"
-	"jstlogger/internal/tui"
+	"github.com/jstewart/jstlogger/internal/callinfo"
+	"github.com/jstewart/jstlogger/internal/config"
+	"github.com/jstewart/jstlogger/internal/highlight"
+	"github.com/jstewart/jstlogger/internal/listener"
+	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/tui"
 )
 
 const (

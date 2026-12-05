@@ -15,8 +15,8 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
-	"jstlogger/internal/adifexport"
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/adifexport"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // exportTimeout bounds an export of the marked QSOs, which reads every one

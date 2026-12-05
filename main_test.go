@@ -19,11 +19,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/config"
-	"jstlogger/internal/logbook"
-	"jstlogger/internal/qsoentry"
-	"jstlogger/internal/rig"
-	"jstlogger/internal/secrettest"
+	"github.com/jstewart/jstlogger/internal/config"
+	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/qsoentry"
+	"github.com/jstewart/jstlogger/internal/rig"
+	"github.com/jstewart/jstlogger/internal/secrettest"
 )
 
 // validConfig is a minimal config that passes validation, with a rig profile

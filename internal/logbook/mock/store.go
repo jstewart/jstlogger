@@ -11,9 +11,9 @@ package mock
 
 import (
 	context "context"
-	logbook "jstlogger/internal/logbook"
 	reflect "reflect"
 
+	logbook "github.com/jstewart/jstlogger/internal/logbook"
 	gomock "go.uber.org/mock/gomock"
 )
 

@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"jstlogger/internal/callsign"
-	"jstlogger/internal/feed"
+	"github.com/jstewart/jstlogger/internal/callsign"
+	"github.com/jstewart/jstlogger/internal/feed"
 )
 
 // Meta describes the last successful download of the feed.

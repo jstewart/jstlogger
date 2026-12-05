@@ -14,9 +14,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"jstlogger/internal/logbook"
-	"jstlogger/internal/qsoentry"
-	"jstlogger/internal/rig"
+	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/qsoentry"
+	"github.com/jstewart/jstlogger/internal/rig"
 )
 
 // editKey opens the QSO under the cursor in the form.

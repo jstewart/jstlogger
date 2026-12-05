@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"time"
 
-	"jstlogger/internal/feed"
+	"github.com/jstewart/jstlogger/internal/feed"
 )
 
 // DefaultURL is AD1C's Big CTY release, a zip archive holding cty.csv.

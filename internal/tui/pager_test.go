@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/indexfmt"
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/indexfmt"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 func enter() tea.KeyPressMsg { return special(tea.KeyEnter) }

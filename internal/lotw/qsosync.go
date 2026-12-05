@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // StationProfile describes one of our configured stations. A QSO sync

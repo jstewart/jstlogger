@@ -14,10 +14,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/eqsl"
-	"jstlogger/internal/logbook"
-	"jstlogger/internal/tui"
-	"jstlogger/internal/useragent"
+	"github.com/jstewart/jstlogger/internal/eqsl"
+	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/tui"
+	"github.com/jstewart/jstlogger/internal/useragent"
 )
 
 // testEQSLList is a small eQSL AG member list with one malformed line.

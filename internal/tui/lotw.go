@@ -11,11 +11,11 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"jstlogger/internal/callsign"
-	"jstlogger/internal/indexfmt"
-	"jstlogger/internal/logbook"
-	"jstlogger/internal/lotw"
-	"jstlogger/internal/qsoentry"
+	"github.com/jstewart/jstlogger/internal/callsign"
+	"github.com/jstewart/jstlogger/internal/indexfmt"
+	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/lotw"
+	"github.com/jstewart/jstlogger/internal/qsoentry"
 )
 
 // LoTWLookup reports when callsigns last uploaded to LoTW.

@@ -8,10 +8,10 @@ import (
 	"os"
 	"time"
 
-	"jstlogger/internal/adif"
-	"jstlogger/internal/adifexport"
-	"jstlogger/internal/config"
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/adif"
+	"github.com/jstewart/jstlogger/internal/adifexport"
+	"github.com/jstewart/jstlogger/internal/config"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // exportNow returns the time stamped in an export's header. Tests replace

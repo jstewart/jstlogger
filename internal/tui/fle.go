@@ -11,11 +11,11 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"jstlogger/internal/callinfo"
-	"jstlogger/internal/editor"
-	"jstlogger/internal/fle"
-	"jstlogger/internal/logbook"
-	"jstlogger/internal/qsoentry"
+	"github.com/jstewart/jstlogger/internal/callinfo"
+	"github.com/jstewart/jstlogger/internal/editor"
+	"github.com/jstewart/jstlogger/internal/fle"
+	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/qsoentry"
 )
 
 const (

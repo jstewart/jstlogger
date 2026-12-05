@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/callsign"
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/callsign"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // fakeEQSL serves IsAG from members, keyed by callsign, records the calls

@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/secrettest"
+	"github.com/jstewart/jstlogger/internal/secrettest"
 )
 
 // redirectServers starts a server that redirects every request to a second

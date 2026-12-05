@@ -9,9 +9,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/callbook"
-	"jstlogger/internal/config"
-	"jstlogger/internal/useragent"
+	"github.com/jstewart/jstlogger/internal/callbook"
+	"github.com/jstewart/jstlogger/internal/config"
+	"github.com/jstewart/jstlogger/internal/useragent"
 )
 
 func TestNewCallbookWithoutServices(t *testing.T) {

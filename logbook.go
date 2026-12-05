@@ -7,8 +7,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"jstlogger/internal/config"
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/config"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // openLogbook opens the logbook at the session's logbook path, creating its

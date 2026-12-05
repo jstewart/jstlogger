@@ -7,7 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"jstlogger/internal/callsign"
+	"github.com/jstewart/jstlogger/internal/callsign"
 )
 
 // EQSLLookup reports whether a callsign is an eQSL Authenticity Guaranteed

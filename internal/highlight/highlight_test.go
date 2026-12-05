@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"jstlogger/internal/logbook"
-	"jstlogger/internal/logbook/mock"
+	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/logbook/mock"
 )
 
 func TestCaller(t *testing.T) {

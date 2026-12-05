@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
 
-	cbmock "jstlogger/internal/callbook/mock"
+	cbmock "github.com/jstewart/jstlogger/internal/callbook/mock"
 )
 
 func TestBulkSyncKeyDefaults(t *testing.T) {

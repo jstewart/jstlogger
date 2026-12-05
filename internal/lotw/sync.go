@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	"jstlogger/internal/feed"
+	"github.com/jstewart/jstlogger/internal/feed"
 )
 
 // DefaultURL is the ARRL's LoTW user activity feed.

@@ -18,8 +18,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/config"
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/config"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // TestRunQuitsCleanlyOnSignal checks that SIGHUP (the terminal closing),

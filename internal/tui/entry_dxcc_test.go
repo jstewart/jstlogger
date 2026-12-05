@@ -8,8 +8,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/dxcc"
-	"jstlogger/internal/qsoentry"
+	"github.com/jstewart/jstlogger/internal/dxcc"
+	"github.com/jstewart/jstlogger/internal/qsoentry"
 )
 
 // testCTY is a country file with the United States and Canada.

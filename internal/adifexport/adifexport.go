@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"jstlogger/internal/adif"
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/adif"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // Source supplies the QSOs to export. logbook.Store satisfies it.

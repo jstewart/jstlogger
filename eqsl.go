@@ -11,9 +11,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"jstlogger/internal/config"
-	"jstlogger/internal/eqsl"
-	"jstlogger/internal/tui"
+	"github.com/jstewart/jstlogger/internal/config"
+	"github.com/jstewart/jstlogger/internal/eqsl"
+	"github.com/jstewart/jstlogger/internal/tui"
 )
 
 // eqslListURL is the address of the eQSL AG member list. Tests replace it.

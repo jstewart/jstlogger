@@ -9,8 +9,8 @@ import (
 	"net/http"
 	"time"
 
-	"jstlogger/internal/config"
-	"jstlogger/internal/dxcc"
+	"github.com/jstewart/jstlogger/internal/config"
+	"github.com/jstewart/jstlogger/internal/dxcc"
 )
 
 // dxccArchiveURL is the address of the Big CTY country file archive. Tests

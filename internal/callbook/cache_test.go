@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"jstlogger/internal/callbook"
-	"jstlogger/internal/callbook/mock"
+	"github.com/jstewart/jstlogger/internal/callbook"
+	"github.com/jstewart/jstlogger/internal/callbook/mock"
 )
 
 func TestCacheHit(t *testing.T) {

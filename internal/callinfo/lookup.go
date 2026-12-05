@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"jstlogger/internal/callbook"
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/callbook"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // SourceLogbook is the Details.Source of details taken from an earlier QSO.

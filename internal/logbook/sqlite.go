@@ -15,7 +15,7 @@ import (
 
 	_ "modernc.org/sqlite" // registers the "sqlite" database/sql driver
 
-	"jstlogger/migrations"
+	"github.com/jstewart/jstlogger/migrations"
 )
 
 // Options configures a SQLiteStore.

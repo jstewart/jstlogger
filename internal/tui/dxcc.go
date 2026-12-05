@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strconv"
 
-	"jstlogger/internal/dxcc"
-	"jstlogger/internal/qsoentry"
+	"github.com/jstewart/jstlogger/internal/dxcc"
+	"github.com/jstewart/jstlogger/internal/qsoentry"
 )
 
 // DXCCLookup resolves callsigns to DXCC entities. *dxcc.Table satisfies

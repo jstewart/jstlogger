@@ -12,11 +12,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"jstlogger/internal/callbook"
-	cbmock "jstlogger/internal/callbook/mock"
-	"jstlogger/internal/callinfo"
-	"jstlogger/internal/logbook"
-	"jstlogger/internal/qsoentry"
+	"github.com/jstewart/jstlogger/internal/callbook"
+	cbmock "github.com/jstewart/jstlogger/internal/callbook/mock"
+	"github.com/jstewart/jstlogger/internal/callinfo"
+	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/qsoentry"
 )
 
 // testCallbookFields are the fields the callbook fills in, in the order

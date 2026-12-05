@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	"jstlogger/internal/feed"
+	"github.com/jstewart/jstlogger/internal/feed"
 )
 
 // DefaultURL is eQSL.cc's list of Authenticity Guaranteed members.

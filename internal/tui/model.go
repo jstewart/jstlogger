@@ -13,11 +13,11 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"jstlogger/internal/callbook"
-	"jstlogger/internal/callsign"
-	"jstlogger/internal/logbook"
-	"jstlogger/internal/qsoentry"
-	"jstlogger/internal/rig"
+	"github.com/jstewart/jstlogger/internal/callbook"
+	"github.com/jstewart/jstlogger/internal/callsign"
+	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/qsoentry"
+	"github.com/jstewart/jstlogger/internal/rig"
 )
 
 // Model is the root model. It owns the screen layout (header, body, footer)

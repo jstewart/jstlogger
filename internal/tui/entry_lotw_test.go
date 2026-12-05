@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/qsoentry"
+	"github.com/jstewart/jstlogger/internal/qsoentry"
 )
 
 // entryDaysAgo returns the time n days before entryNow.

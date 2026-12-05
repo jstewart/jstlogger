@@ -19,12 +19,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/config"
-	"jstlogger/internal/logbook"
-	"jstlogger/internal/lotw"
-	"jstlogger/internal/secrettest"
-	"jstlogger/internal/tui"
-	"jstlogger/internal/useragent"
+	"github.com/jstewart/jstlogger/internal/config"
+	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/lotw"
+	"github.com/jstewart/jstlogger/internal/secrettest"
+	"github.com/jstewart/jstlogger/internal/tui"
+	"github.com/jstewart/jstlogger/internal/useragent"
 )
 
 // testLoTWFeed is a small LoTW activity feed with one malformed row.

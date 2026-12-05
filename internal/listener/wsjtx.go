@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"jstlogger/internal/adif"
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/adif"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // wsjtxMagic starts every WSJT-X packet.

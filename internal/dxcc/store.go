@@ -7,7 +7,7 @@ import (
 	"errors"
 	"fmt"
 
-	"jstlogger/internal/feed"
+	"github.com/jstewart/jstlogger/internal/feed"
 )
 
 // Meta describes the last successful download of the country file.

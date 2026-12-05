@@ -3,7 +3,7 @@ package logbook
 import (
 	"strings"
 
-	"jstlogger/internal/adif"
+	"github.com/jstewart/jstlogger/internal/adif"
 )
 
 // downloadMoves maps, for each service whose downloads report its own

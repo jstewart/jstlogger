@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/qsoentry"
+	"github.com/jstewart/jstlogger/internal/qsoentry"
 )
 
 // TestModelCopyIsSmall guards against widgets held by value in the Model,

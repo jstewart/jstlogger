@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"jstlogger/internal/secrettest"
+	"github.com/jstewart/jstlogger/internal/secrettest"
 )
 
 // hamqthServer is a fake HamQTH XML API. Logins get the login fixture;

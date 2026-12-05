@@ -8,8 +8,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 
-	"jstlogger/internal/qsoentry"
-	"jstlogger/internal/rig"
+	"github.com/jstewart/jstlogger/internal/qsoentry"
+	"github.com/jstewart/jstlogger/internal/rig"
 )
 
 var syncRigKey = keyPress('r', tea.ModCtrl)

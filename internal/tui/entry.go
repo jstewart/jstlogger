@@ -16,12 +16,12 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"jstlogger/internal/adif"
-	"jstlogger/internal/editor"
-	"jstlogger/internal/indexfmt"
-	"jstlogger/internal/logbook"
-	"jstlogger/internal/qsoentry"
-	"jstlogger/internal/rig"
+	"github.com/jstewart/jstlogger/internal/adif"
+	"github.com/jstewart/jstlogger/internal/editor"
+	"github.com/jstewart/jstlogger/internal/indexfmt"
+	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/qsoentry"
+	"github.com/jstewart/jstlogger/internal/rig"
 )
 
 // entryTimes are the time fields, which the clock fills in live mode.

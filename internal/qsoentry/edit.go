@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // fieldsBacked are the fields Build stores in QSO.Fields under their own

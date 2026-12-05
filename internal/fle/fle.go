@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
-	"jstlogger/internal/adif"
-	"jstlogger/internal/logbook"
-	"jstlogger/internal/qsoentry"
+	"github.com/jstewart/jstlogger/internal/adif"
+	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/qsoentry"
 )
 
 // Options holds what Parse needs besides the text.

@@ -7,7 +7,7 @@ package config
 import (
 	"time"
 
-	"jstlogger/internal/indexfmt"
+	"github.com/jstewart/jstlogger/internal/indexfmt"
 )
 
 // Rig backends accepted in a rig profile's backend option.
