@@ -21,6 +21,9 @@ import (
 // TestRunQuitsCleanlyOnSignal checks that SIGHUP (the terminal closing),
 // SIGTERM and SIGINT cancel the context run passes to the TUI rather than
 // killing the process, so run closes the logbook and exits 0.
+//
+// It signals the whole test process, so neither it nor its subtests may
+// call t.Parallel: a signal would reach every run waiting at the time.
 func TestRunQuitsCleanlyOnSignal(t *testing.T) {
 	for _, sig := range []syscall.Signal{syscall.SIGHUP, syscall.SIGTERM, syscall.SIGINT} {
 		t.Run(sig.String(), func(t *testing.T) {
