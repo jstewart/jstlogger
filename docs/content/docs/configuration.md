@@ -1,6 +1,6 @@
 ---
 title: Configuration reference
-weight: 5
+weight: 6
 ---
 
 Everything you can set in jstlogger's

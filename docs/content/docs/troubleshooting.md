@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-weight: 6
+weight: 7
 ---
 
 ## Common problems

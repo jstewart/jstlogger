@@ -42,3 +42,7 @@ then run it once to create its
 [config file]({{< relref "/docs/getting-started/config-file.md" >}}). Press
 `?` in any screen to see its keys, or read
 [Keybindings and help]({{< relref "/docs/using/keybindings.md" >}}).
+
+Already set up? [Common workflows]({{< relref "/docs/workflows/_index.md" >}})
+has recipes for switching stations, guest operating, POTA activations,
+syncing selected QSOs with LoTW and finding your DX.

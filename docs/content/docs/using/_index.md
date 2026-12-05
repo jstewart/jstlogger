@@ -1,6 +1,6 @@
 ---
 title: Using jstlogger
-weight: 3
+weight: 4
 sidebar:
   open: true
 ---
