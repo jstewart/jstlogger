@@ -61,7 +61,9 @@ func importADIF(ctx context.Context, store logbook.Store, path string, tags []st
 			return fmt.Errorf("importing %s: record %d: %w", path, i+1, err)
 		}
 	}
-	res, err := store.Import(ctx, qsos, tags)
+	// The file's QSOs were logged elsewhere, so the station grid is no
+	// measure of their distance.
+	res, err := store.ImportFile(ctx, qsos, tags)
 	if err != nil {
 		return fmt.Errorf("importing %s: %w", path, err)
 	}

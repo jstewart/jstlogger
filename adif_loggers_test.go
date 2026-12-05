@@ -64,6 +64,8 @@ var loggerFixtures = []loggerFixture{
 			// jstlogger imports them as eQSLs received (see the README).
 			"EQSL_QSL_RCVD": "Y",
 			"QSL_SENT":      "",
+			// No MY_GRIDSQUARE, so no distance from an unrelated grid.
+			"DISTANCE": "",
 		},
 		"EA5XYZ": {"QSLMSG": "Gracias por el contacto. Saludos desde València", "EQSL_QSL_RCVD": "Y", "QSL_SENT": ""},
 	}, moved: map[string]string{"QSL_SENT": "EQSL_QSL_RCVD", "QSLSDATE": "EQSL_QSLRDATE"}},
@@ -449,4 +451,17 @@ func TestImportLengthMismatch(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out.adi")
 	require.Equal(t, 0, runMode(t, cfg, "--export-adif", out).code)
 	assert.Empty(t, parseADIF(t, out).Records)
+}
+
+func TestImportDistanceFromOwnGrids(t *testing.T) {
+	// An imported record gets a DISTANCE only from its own GRIDSQUARE and
+	// MY_GRIDSQUARE, never from the configured station's grid.
+	path := writeADIFFile(t, "<CALL:4>W1AW<QSO_DATE:8>20260101<TIME_ON:4>1200<GRIDSQUARE:4>JO01<MY_GRIDSQUARE:4>FN31<EOR>\n"+
+		"<CALL:5>G4ABC<QSO_DATE:8>20260101<TIME_ON:4>1300<GRIDSQUARE:4>JO01<EOR>\n")
+	exported := byCall(t, parseADIF(t, importExport(t, path, 2)).Records)
+
+	dist, ok := exported["W1AW"].Get("DISTANCE")
+	assert.True(t, ok && dist != "", "own grids give a distance")
+	_, ok = exported["G4ABC"].Get("DISTANCE")
+	assert.False(t, ok, "no MY_GRIDSQUARE gives no distance")
 }

@@ -2,6 +2,7 @@ package logbook
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"testing"
@@ -324,4 +325,58 @@ func TestSQLiteStoreEachRespectsContext(t *testing.T) {
 	err = s.Each(ctx, Filter{}, func(QSO) error { return nil })
 
 	require.ErrorIs(t, err, context.Canceled)
+}
+
+func TestSQLiteStoreImportDistance(t *testing.T) {
+	// QSOs logged in jstlogger (Import) fall back to the station grid for
+	// their distance; QSOs read from a file (ImportFile) were logged
+	// elsewhere, so only their own grids give one.
+	withGrids := func(grid, myGrid string) QSO {
+		q := importQSO("G4ABC", 0)
+		q.Gridsquare, q.MyGridsquare = grid, myGrid
+		return q
+	}
+	supplied := withGrids("JO01", "")
+	supplied.DistanceKm = valid(1234.5)
+
+	tests := []struct {
+		name string
+		file bool
+		q    QSO
+		want sql.Null[float64]
+	}{
+		{"logged, no my grid, uses station grid", false, withGrids("JO01", ""), valid(roundedDistance(t, "JO01", testStationGrid))},
+		{"logged, my grid", false, withGrids("JO01", "FN31"), valid(roundedDistance(t, "JO01", "FN31"))},
+		{"file, no my grid, no distance", true, withGrids("JO01", ""), sql.Null[float64]{}},
+		{"file, my grid", true, withGrids("JO01", "FN31"), valid(roundedDistance(t, "JO01", "FN31"))},
+		{"file, supplied distance kept", true, supplied, valid(1234.5)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newTestStore(t)
+			importFn := s.Import
+			if tt.file {
+				importFn = s.ImportFile
+			}
+			res, err := importFn(t.Context(), []QSO{tt.q}, nil)
+			require.NoError(t, err)
+			require.Equal(t, 1, res.Added)
+			got := eachAll(t, s, Filter{})
+			require.Len(t, got, 1)
+			assert.Equal(t, tt.want, got[0].DistanceKm)
+			assert.Equal(t, tt.q.MyGridsquare, got[0].MyGridsquare, "station grid is not stored in the QSO")
+		})
+	}
+}
+
+func TestSQLiteStoreImportFileSkipsDuplicatesAndTags(t *testing.T) {
+	// ImportFile is Import in every other respect.
+	s := newTestStore(t)
+	ctx := t.Context()
+	res, err := s.ImportFile(ctx, []QSO{importQSO("W1AW", 0), importQSO("W1AW", 0)}, []string{"file"})
+	require.NoError(t, err)
+	assert.Equal(t, ImportResult{Added: 1, Skipped: 1}, res)
+	got := eachAll(t, s, Filter{})
+	require.Len(t, got, 1)
+	assert.Equal(t, []string{"file"}, got[0].Tags)
 }

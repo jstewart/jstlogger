@@ -57,8 +57,13 @@ type Store interface {
 	// Import stores qsos in a single transaction, skipping duplicates, and
 	// applies tags to each QSO it stores (in addition to the QSO's own
 	// Tags). Duplicates are not updated and are not tagged. If any QSO
-	// fails, nothing is stored.
+	// fails, nothing is stored. It is for QSOs logged in jstlogger: one
+	// without a MyGridsquare is measured from the configured station grid.
 	Import(ctx context.Context, qsos []QSO, tags []string) (ImportResult, error)
+	// ImportFile is Import for QSOs read from a file, which were logged
+	// elsewhere: a QSO's distance is derived only from its own grids, never
+	// from the configured station grid.
+	ImportFile(ctx context.Context, qsos []QSO, tags []string) (ImportResult, error)
 	// Each calls fn for every QSO matching f, oldest first (StartUTC
 	// ascending, then ID ascending), with fields, confirmations and tags
 	// loaded. It stops and returns fn's error if fn fails.

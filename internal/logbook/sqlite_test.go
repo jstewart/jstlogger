@@ -571,3 +571,40 @@ func mustLoadMigrations(t *testing.T) []migration {
 	require.NoError(t, err)
 	return ms
 }
+
+func TestSQLiteStoreUpdateFileQSOWithoutDistance(t *testing.T) {
+	// A QSO imported from a file without a distance doesn't gain one from
+	// the station grid when it is edited; changing its grid calculates one,
+	// as for any QSO edited in jstlogger.
+	tests := []struct {
+		name string
+		edit func(q *QSO)
+		want sql.Null[float64]
+	}{
+		{name: "unchanged grids", edit: func(q *QSO) { q.Comment = "edited" }, want: sql.Null[float64]{}},
+		{name: "my grid added", edit: func(q *QSO) { q.MyGridsquare = "FN31" }, want: valid(roundedDistance(t, "JO01", "FN31"))},
+		{name: "grid changed", edit: func(q *QSO) { q.Gridsquare = "PM95" }, want: valid(roundedDistance(t, "PM95", testStationGrid))},
+		{name: "distance entered", edit: func(q *QSO) { q.DistanceKm = valid(42.0) }, want: valid(42.0)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newTestStore(t)
+			ctx := t.Context()
+			q := importQSO("G4ABC", 0)
+			q.Gridsquare = "JO01"
+			_, err := s.ImportFile(ctx, []QSO{q}, nil)
+			require.NoError(t, err)
+			stored := eachAll(t, s, Filter{})
+			require.Len(t, stored, 1)
+			require.False(t, stored[0].DistanceKm.Valid)
+
+			upd := stored[0]
+			tt.edit(&upd)
+			require.NoError(t, s.Update(ctx, upd))
+
+			got, err := s.Get(ctx, upd.ID)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got.DistanceKm)
+		})
+	}
+}

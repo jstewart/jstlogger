@@ -31,6 +31,9 @@ func (s hookStore) Untag(context.Context, []int64, ...string) error {
 func (s hookStore) Import(context.Context, []QSO, []string) (ImportResult, error) {
 	return ImportResult{Added: 1}, s.hook("Import")
 }
+func (s hookStore) ImportFile(context.Context, []QSO, []string) (ImportResult, error) {
+	return ImportResult{Added: 1}, s.hook("ImportFile")
+}
 
 // writeCalls calls each write method of s, returning its error.
 var writeCalls = map[string]func(ctx context.Context, s Store) error{
@@ -45,6 +48,10 @@ var writeCalls = map[string]func(ctx context.Context, s Store) error{
 	"Untag":      func(ctx context.Context, s Store) error { return s.Untag(ctx, []int64{1}, "x") },
 	"Import": func(ctx context.Context, s Store) error {
 		_, err := s.Import(ctx, []QSO{{}}, nil)
+		return err
+	},
+	"ImportFile": func(ctx context.Context, s Store) error {
+		_, err := s.ImportFile(ctx, []QSO{{}}, nil)
 		return err
 	},
 }

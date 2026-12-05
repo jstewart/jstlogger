@@ -46,12 +46,29 @@ func keyOf(q QSO) naturalKey {
 // earlier QSO in qsos, or when its call, start time (to the second), band,
 // mode and station callsign, after normalization, match a stored QSO or an
 // earlier QSO in qsos.
+//
+// Import is for QSOs logged in jstlogger, so a QSO without a MyGridsquare
+// is measured from the configured station grid.
 func (s *SQLiteStore) Import(ctx context.Context, qsos []QSO, tags []string) (ImportResult, error) {
+	return s.importQSOs(ctx, qsos, tags, s.opts.StationGrid)
+}
+
+// ImportFile is Import for QSOs read from a file. They were logged
+// elsewhere, perhaps from another location, so a QSO's distance is derived
+// only from its own Gridsquare and MyGridsquare, never from the configured
+// station grid.
+func (s *SQLiteStore) ImportFile(ctx context.Context, qsos []QSO, tags []string) (ImportResult, error) {
+	return s.importQSOs(ctx, qsos, tags, "")
+}
+
+// importQSOs implements Import and ImportFile, measuring a QSO without a
+// MyGridsquare from stationGrid ("" for none).
+func (s *SQLiteStore) importQSOs(ctx context.Context, qsos []QSO, tags []string, stationGrid string) (ImportResult, error) {
 	prepared := make([]QSO, len(qsos))
 	for i, q := range qsos {
 		// Clone so that appending never writes into the caller's array.
 		q.Tags = append(slices.Clone(q.Tags), tags...)
-		p, err := prepare(q, s.opts.StationGrid)
+		p, err := prepare(q, stationGrid)
 		if err != nil {
 			return ImportResult{}, fmt.Errorf("logbook: import qso %d: %w", i+1, err)
 		}

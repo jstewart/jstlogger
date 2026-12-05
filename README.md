@@ -918,9 +918,12 @@ normalizations:
 - Header `USERDEF` definitions are not kept. Their fields still come
   through.
 - `BAND` is added when it can be worked out from `FREQ`.
-- `DISTANCE` is added, in km to 0.1 km, when a record has none but has a
-  `GRIDSQUARE`; it is measured from `MY_GRIDSQUARE`, or from your station's
-  grid when that is missing. A `DISTANCE` in the file is always kept.
+- `DISTANCE` is added, in km to 0.1 km, when a record has none but has
+  both a `GRIDSQUARE` and a `MY_GRIDSQUARE`. It is never measured from your
+  station's grid, since the QSO may have been logged somewhere else; a
+  record without `MY_GRIDSQUARE` gets no `DISTANCE`, even when you later
+  edit it, unless you change its grid. A `DISTANCE` in the file is always
+  kept.
 - `APP_JSTLOGGER_UUID` is added to every record.
 - In a LoTW or eQSL download, the card QSL fields are written as LoTW or
   eQSL fields (see "Files from other programs" below).

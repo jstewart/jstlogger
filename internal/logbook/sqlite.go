@@ -21,7 +21,8 @@ import (
 // Options configures a SQLiteStore.
 type Options struct {
 	// StationGrid is the configured station Maidenhead locator. It is used
-	// to compute a QSO's distance when the QSO has no MyGridsquare.
+	// to compute the distance of a QSO logged in jstlogger when the QSO has
+	// no MyGridsquare; QSOs imported from a file never use it.
 	StationGrid string
 	// OnBackup, if not nil, is called after Open backs up the logbook
 	// before migrating it to a newer schema. A new, empty logbook and one
@@ -194,6 +195,7 @@ func getQSO(ctx context.Context, db querier, id int64) (QSO, error) {
 // time, or returns an error wrapping ErrNotFound.
 func (s *SQLiteStore) Update(ctx context.Context, q QSO) error {
 	id := q.ID
+	supplied := q.DistanceKm.Valid
 	q, err := prepare(q, s.opts.StationGrid)
 	if err != nil {
 		return fmt.Errorf("logbook: update qso %d: %w", id, err)
@@ -202,15 +204,16 @@ func (s *SQLiteStore) Update(ctx context.Context, q QSO) error {
 
 	err = s.inTx(ctx, func(tx *sql.Tx) error {
 		var oldGrid, oldMyGrid string
-		err := tx.QueryRowContext(ctx, "SELECT gridsquare, my_gridsquare FROM qso WHERE id = ?", q.ID).
-			Scan(&oldGrid, &oldMyGrid)
+		var oldDistance sql.Null[float64]
+		err := tx.QueryRowContext(ctx, "SELECT gridsquare, my_gridsquare, distance_km FROM qso WHERE id = ?", q.ID).
+			Scan(&oldGrid, &oldMyGrid, &oldDistance)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
 		}
 		if err != nil {
 			return fmt.Errorf("read qso: %w", err)
 		}
-		q.DistanceKm = s.updatedDistance(q, oldGrid, oldMyGrid)
+		q.DistanceKm = s.updatedDistance(q, supplied || oldDistance.Valid, oldGrid, oldMyGrid)
 
 		res, err := tx.ExecContext(ctx, `UPDATE qso SET
 			start_utc = ?, end_utc = ?, call = ?, station_callsign = ?, operator = ?,
@@ -252,14 +255,23 @@ func (s *SQLiteStore) Update(ctx context.Context, q QSO) error {
 
 // updatedDistance returns the distance to store when q replaces a QSO whose
 // stored grids were oldGrid and oldMyGrid. prepare has already filled in
-// q.DistanceKm if it was missing. If neither grid changed, q's distance is
-// kept. If a grid changed, a distance calculated from the new grids replaces
-// it; when none can be calculated, a distance the old grids produced is stale
-// and is cleared, while one no grids could produce (an imported distance) is
-// kept.
-func (s *SQLiteStore) updatedDistance(q QSO, oldGrid, oldMyGrid string) sql.Null[float64] {
+// q.DistanceKm if it was missing; hadDistance reports whether the caller
+// supplied one or one was stored.
+//
+// If neither grid changed, q's distance is kept, except that a QSO that had
+// no distance gets one only from its own grids, never the station grid: it
+// was stored without one, such as a QSO imported from a file, logged
+// elsewhere, that has no MyGridsquare. If a grid changed, a distance
+// calculated from the new grids replaces it; when none can be calculated, a
+// distance the old grids produced is stale and is cleared, while one no
+// grids could produce (an imported distance) is kept.
+func (s *SQLiteStore) updatedDistance(q QSO, hadDistance bool, oldGrid, oldMyGrid string) sql.Null[float64] {
 	if upper(oldGrid) == q.Gridsquare && upper(oldMyGrid) == q.MyGridsquare {
-		return q.DistanceKm
+		if hadDistance {
+			return q.DistanceKm
+		}
+		km, ok := gridDistance(q.Gridsquare, q.MyGridsquare, "")
+		return sql.Null[float64]{V: km, Valid: ok}
 	}
 	if km, ok := gridDistance(q.Gridsquare, q.MyGridsquare, s.opts.StationGrid); ok {
 		return sql.Null[float64]{V: km, Valid: true}
