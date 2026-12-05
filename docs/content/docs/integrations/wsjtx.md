@@ -11,6 +11,19 @@ It can also color the calls WSJT-X decodes by whether you've
 [worked them before](#highlighting-worked-before-calls), as GridTracker2
 does.
 
+## One program or several?
+
+WSJT-X sends its QSOs and decodes to a single UDP address. How you set it
+up depends on how many programs need them:
+
+- **Only jstlogger:** use a plain address such as `127.0.0.1:2237`, as in
+  the steps below.
+- **jstlogger and other programs**, such as GridTracker2 or another
+  logger: you **need a multicast address**. With a plain address, only one
+  program receives each packet, so the others miss QSOs. With a multicast
+  address, every program listening gets every packet. See
+  [Sharing WSJT-X with other programs](#sharing-wsjt-x-with-other-programs).
+
 ## Setting up
 
 {{% steps %}}
@@ -35,10 +48,11 @@ The QSO shows up in the index as soon as you press **OK** in WSJT-X.
 
 {{% /steps %}}
 
-{{< callout type="info" >}}
-Using GridTracker2 too? Only one program can listen on a plain address
-like `127.0.0.1:2237`. See
-[Running alongside GridTracker2](#running-alongside-gridtracker2).
+{{< callout type="warning" >}}
+These steps are for jstlogger alone. If GridTracker2 or another program
+also listens to WSJT-X, use
+[multicast](#sharing-wsjt-x-with-other-programs) instead, or some QSOs
+will reach only one of them.
 {{< /callout >}}
 
 ## What gets logged
@@ -102,10 +116,17 @@ Good to know:
 - If GridTracker2 already highlights calls for you, leave this off so the
   two don't fight over the colors.
 
-## Running alongside GridTracker2
+## Sharing WSJT-X with other programs
 
-To have WSJT-X send to both jstlogger and GridTracker2, use a multicast
-address. On macOS, this keeps the traffic on your own computer:
+To log to jstlogger and another program at the same time, WSJT-X must send
+to a **multicast** address, which every listening program receives. A
+plain address like `127.0.0.1:2237` delivers each packet to only one
+program, so QSOs go missing from the others.
+
+Every program then listens on the same multicast address and port. Here's
+the setup for jstlogger and GridTracker2; other programs that support
+multicast are set up the same way. On macOS, this keeps the traffic on
+your own computer:
 
 {{% steps %}}
 
