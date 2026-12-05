@@ -34,7 +34,8 @@ left as it was.
 
 To export just a few QSOs, mark them in the
 [index]({{< relref "/docs/using/qso-index.md#marking-qsos" >}}) and press
-`;s`.
+`;s`. [Exporting QSOs]({{< relref "/docs/workflows/exporting.md" >}})
+walks through it.
 
 ## Using tags
 

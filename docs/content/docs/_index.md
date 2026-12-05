@@ -45,4 +45,4 @@ then run it once to create its
 
 Already set up? [Common workflows]({{< relref "/docs/workflows/_index.md" >}})
 has recipes for switching stations, guest operating, POTA activations,
-syncing selected QSOs with LoTW and finding your DX.
+syncing selected QSOs with LoTW, finding your DX and exporting QSOs.

@@ -18,3 +18,5 @@ Step-by-step recipes for everyday operating.
   use tags to choose which QSOs to upload.
 - [Finding your DX contacts]({{< relref "/docs/workflows/dx.md" >}}): show
   only the QSOs outside your own country or continent.
+- [Exporting QSOs]({{< relref "/docs/workflows/exporting.md" >}}): mark
+  QSOs and save them to an ADIF file, or export by tag.
