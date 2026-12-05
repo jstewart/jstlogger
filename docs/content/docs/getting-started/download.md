@@ -3,40 +3,62 @@ title: Download a release
 weight: 1
 ---
 
-Prebuilt binaries for macOS, Linux and Windows, on both Intel/AMD (`amd64`)
-and ARM (`arm64`), are on the
-[releases page](https://github.com/jstewart/jstlogger/releases). Download
-the archive for your system, `.tar.gz` for macOS and Linux or `.zip` for
-Windows, unpack it, and put `jstlogger` somewhere on your `PATH`:
+Prebuilt binaries are available for macOS, Linux and Windows, on both
+Intel/AMD (`amd64`) and ARM (`arm64`) machines.
+
+{{% steps %}}
+
+### Download
+
+Go to the [releases page](https://github.com/jstewart/jstlogger/releases)
+and download the archive for your system: a `.tar.gz` for macOS and Linux,
+or a `.zip` for Windows.
+
+### Unpack it and put it on your PATH
 
 ```sh
 tar -xzf jstlogger_0.1.0_darwin_arm64.tar.gz
 mv jstlogger ~/.local/bin/    # or any directory on your PATH
+```
+
+### Check that it runs
+
+```sh
 jstlogger --version
 ```
 
-Each release also has a `checksums.txt`; to check a download against it,
-run `shasum -a 256 -c checksums.txt --ignore-missing` (or
-`sha256sum -c --ignore-missing checksums.txt` on Linux) in the download
-directory.
+{{% /steps %}}
 
-**macOS:** the binaries aren't signed or notarized, so Gatekeeper blocks
-the first run ("cannot be opened because the developer cannot be
-verified"). Either clear the quarantine flag the browser set:
+{{< callout type="warning" >}}
+**macOS:** the binaries aren't signed, so the first time you run jstlogger,
+macOS says it "cannot be opened because the developer cannot be verified".
+To allow it, either run `xattr -d com.apple.quarantine jstlogger`, or
+right-click the file in Finder, choose **Open** and confirm. You only need
+to do this once.
+{{< /callout >}}
+
+## Verifying the download
+
+Each release includes a `checksums.txt`. To check your download against it,
+run this in the folder you downloaded to:
 
 ```sh
-xattr -d com.apple.quarantine jstlogger
+shasum -a 256 -c checksums.txt --ignore-missing   # macOS
+sha256sum -c --ignore-missing checksums.txt       # Linux
 ```
 
-or right-click the file in Finder, choose **Open**, and confirm. Either
-way, you only need to do it once.
+## Installing with Go
 
-With Go installed (see
-[Requirements]({{< relref "/docs/getting-started/building.md#requirements" >}})),
-you can instead build and install the latest release with:
+If you have Go installed, you can build and install the latest release in
+one step:
 
 ```sh
 go install github.com/jstewart/jstlogger@latest
 ```
 
-A binary installed that way reports its version as `dev`.
+A copy installed this way shows its version as `dev`.
+
+## Next
+
+Run `jstlogger` once to create your
+[config file]({{< relref "/docs/getting-started/config-file.md" >}}).

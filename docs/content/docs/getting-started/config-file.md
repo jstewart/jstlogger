@@ -3,19 +3,56 @@ title: Config file
 weight: 3
 ---
 
-jstlogger reads its settings from `$XDG_CONFIG_HOME/jstlogger/config.toml`
-(`~/.config/jstlogger/config.toml` by default), or from the file named
-with `-c`. On the first run it writes a commented default there.
+jstlogger keeps its settings in a single TOML file. The first time you run
+it, jstlogger creates a short, commented config for you at:
 
-The config file can hold service passwords, so only you should be able
-to read it. jstlogger creates it with mode `0600`, in a directory with
-mode `0700`. It doesn't change a file or directory that already exists,
-so tighten an older one yourself:
+```text
+~/.config/jstlogger/config.toml
+```
+
+(or `$XDG_CONFIG_HOME/jstlogger/config.toml` if you set that variable). To
+use a different file, start jstlogger with `-c path/to/config.toml`.
+
+## Set up your station
+
+The new config asks for two things: your callsign and your grid square.
+Fill them in under `[stations.home]`:
+
+```toml
+[stations.home]
+name       = "Home QTH"
+callsign   = "W1AW"
+gridsquare = "FN31pr"
+```
+
+Then start jstlogger again. To check the file for mistakes without
+starting the app, run `jstlogger --check-config`.
+
+## See every option
+
+To print every setting jstlogger understands, with comments, run:
+
+```sh
+jstlogger --print-default-config
+```
+
+The same file is on the
+[Configuration reference]({{< relref "/docs/configuration.md" >}}) page.
+Copy the parts you need into your own config.
+
+## Keep it private
+
+The config can hold your QRZ.com, HamQTH and LoTW passwords, so jstlogger
+creates it readable only by you, and warns at startup if other users can
+read it. If you created the file yourself, make it private with:
 
 ```sh
 chmod 700 ~/.config/jstlogger
 chmod 600 ~/.config/jstlogger/config.toml
 ```
 
-At startup, jstlogger warns, but still starts, when group or others can
-read the config file. The check is skipped on Windows.
+{{< callout type="info" >}}
+To keep passwords out of the file entirely, set them as
+[environment variables]({{< relref "/docs/configuration.md#passwords-in-environment-variables" >}})
+instead.
+{{< /callout >}}

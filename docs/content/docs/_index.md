@@ -3,15 +3,19 @@ title: Welcome
 weight: 1
 ---
 
-A terminal-based amateur radio logbook for recording QSOs (contacts), written
-in Go with the [Charm](https://charm.land) TUI toolkit.
+jstlogger is an amateur radio logbook that runs in your terminal. It's
+fast, works entirely from the keyboard, and will feel at home if you use
+mutt or vim. It's written in Go with the [Charm](https://charm.land) TUI
+toolkit.
 
 Created by Jason Stewart - K8JST
 
-> **Status:** early development. The app has a full-screen layout (header,
-> body, help footer), global keybindings and rig control through Hamlib's
-> rigctld. QSOs can be imported and exported as ADIF from the command
-> line. QSO entry and logging in the app are not implemented yet.
+{{< callout type="warning" >}}
+**Status:** early development. The app has a full-screen layout (header,
+body, help footer), global keybindings and rig control through Hamlib's
+rigctld. QSOs can be imported and exported as ADIF from the command
+line. QSO entry and logging in the app are not implemented yet.
+{{< /callout >}}
 
 ## Features
 
