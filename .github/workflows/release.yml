@@ -1,0 +1,43 @@
+name: Release
+
+# Pushing a version tag such as v0.1.0 runs the CI checks and, if they
+# pass, builds the binaries with GoReleaser and publishes a GitHub Release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+# Pinned GoReleaser version; keep it in sync with the justfile.
+env:
+  GORELEASER_VERSION: v2.20.3
+
+jobs:
+  checks:
+    # The same format, vet, build, test, lint and vulncheck steps as CI.
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      # Create the release and upload its files.
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The changelog is built from the commits since the last tag.
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: ${{ env.GORELEASER_VERSION }}
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
