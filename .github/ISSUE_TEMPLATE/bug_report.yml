@@ -1,0 +1,64 @@
+name: Bug report
+description: Something in jstlogger doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem.
+
+        **Remove passwords, API keys and other credentials** from anything you paste below, including config files and debug logs. `jstlogger --print-config` masks passwords for you.
+
+        Report security problems privately instead, as described in [SECURITY.md](https://github.com/jstewart/jstlogger/blob/main/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: jstlogger version
+      description: The output of `jstlogger --version`.
+      placeholder: jstlogger v0.0.0-...
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: macOS 26.1, Ubuntu 24.04, Windows 11 ...
+    validations:
+      required: true
+  - type: input
+    id: terminal
+    attributes:
+      label: Terminal
+      description: The terminal emulator, and tmux or screen if you use one.
+      placeholder: iTerm2 3.6, Ghostty 1.2, Windows Terminal, inside tmux ...
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected to see instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `jstlogger`
+        2. Press ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: debug-log
+    attributes:
+      label: Debug log
+      description: |
+        If it's relevant, run `jstlogger --debug`, reproduce the problem, and paste the matching part of `~/.local/state/jstlogger/debug.log`. The log can contain callsigns, hosts and service responses; **remove any credentials** before pasting.
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots, your rig and rigctld setup, the program sending UDP messages, or other context.
