@@ -3,19 +3,24 @@ title: Mouse
 weight: 9
 ---
 
-jstlogger turns on the terminal's mouse reporting while a logbook is
-open, so the wheel and clicks work the same in every terminal.
+jstlogger is built for the keyboard, but the mouse works too.
 
-In the index, the wheel moves the cursor three QSOs per step, loading
-rows as it goes, and clicking a QSO opens it in the pager, as `enter`
-does. In the pager, clicking a row in the index strip above it shows
-that QSO, as `j` and `k` would. In the pager and the New QSO screen,
-clicking a tab switches to it, and the wheel scrolls the tab. While the
-[help window]({{< relref "/docs/using/keybindings.md#help" >}}) is open, the wheel scrolls it instead. Clicks do
-nothing while a prompt or the help window is open or a prefix key, `;`
-or `g`, is waiting for its second key.
+| Where             | Click                                  | Scroll wheel                  |
+| ----------------- | -------------------------------------- | ----------------------------- |
+| QSO index         | Opens the QSO in the pager             | Moves through the QSOs        |
+| Pager             | A row in the index strip shows that QSO; a tab opens it | Scrolls the tab |
+| New QSO screen    | A tab opens it                         | Scrolls the form              |
+| Help window       |                                        | Scrolls the list of keys      |
+| Pager badges      | `[Q]` `[H]` `[E]` open the station's page (in terminals that support links) | |
 
-With mouse reporting on, click-drag no longer selects text in most
-terminals, the index included. Hold a modifier to select text anyway:
-Option-drag in iTerm2, Shift-drag in many others, such as xterm, GNOME
-Terminal, kitty, WezTerm and Alacritty.
+Clicks are ignored while a prompt or the help window is open.
+
+## Selecting text
+
+Because jstlogger uses the mouse, click-and-drag no longer selects text in
+most terminals. To select text anyway, hold a modifier key while you drag:
+
+| Terminal                                           | Hold     |
+| -------------------------------------------------- | -------- |
+| iTerm2                                             | `Option` |
+| Most others (xterm, GNOME Terminal, kitty, WezTerm, Alacritty) | `Shift`  |

@@ -3,50 +3,109 @@ title: QSO index
 weight: 1
 ---
 
-jstlogger opens on the QSO index: every QSO in the logbook, newest first
-unless you [sort]({{< relref "/docs/using/qso-index.md#sorting-the-index" >}}) it otherwise, filling the window.
-Each row shows the date and time (UTC), call, mode (the submode when
-there is one, so `FT4` rather than `MFSK`), the reports sent and
-received, band, country and station callsign. A `*` marks a marked QSO.
-Set `[index] format` in the config to choose other columns; see
-[Index format]({{< relref "/docs/using/index-format.md" >}}).
+The QSO index is the first thing you see when jstlogger starts: a list of
+every QSO in your logbook, newest first. If you've used mutt or NeoMutt,
+it works the same way as the message index.
 
-The status line above the help shows where you are and how many QSOs are
-marked, e.g. `QSO 12/4,567 · 3 marked`, along with messages such as
-"You are on the last QSO."
+## What's on screen
 
-The index loads rows in blocks of 500 in the background as you move, so
-it stays quick on large logbooks: jumping to the last QSO or to row N
-reads only the rows around it. Marks are kept in memory and are lost on
-quit; nothing acts on them yet.
+Each row is one QSO, with these columns:
 
-`l` limits the index to the QSOs matching a [pattern]({{< relref "/docs/using/patterns.md" >}}), and the
-status line shows the limit, e.g. `QSO 2/57 · limit: ~b 20m`. The cursor
-stays on the selected QSO if it matches. As in mutt, a pattern no QSO
-matches leaves the index as it was. To show every QSO again, limit to
-`~A` or submit an empty pattern. `ctrl+l` reloads under the limit, and
-limiting never changes the marks.
+| Column         | Shows                                                    |
+| -------------- | -------------------------------------------------------- |
+| Date and time  | When the QSO started, in UTC                             |
+| Call           | The station you worked                                   |
+| Mode           | The mode, or the submode when there is one (`FT4`, not `MFSK`) |
+| Sent, Rcvd     | The signal reports                                       |
+| Band           | The band                                                 |
+| Country        | The station's DXCC entity                                |
+| Station        | Your callsign for the QSO                                |
+
+A `*` at the start of a row means the QSO is marked. You can choose
+different columns; see [Index format]({{< relref "/docs/using/index-format.md" >}}).
+
+Above the key hints at the bottom, the **status line** shows where you
+are, such as
+`QSO 12/4,567 · 3 marked`, and any messages.
+
+## Moving around
+
+| Key                   | Moves to                       |
+| --------------------- | ------------------------------ |
+| `j` / `k` (or arrows) | Next / previous QSO            |
+| `z` / `Z`             | Next / previous page           |
+| `=` / `*`             | First / last QSO               |
+| `1`–`9`               | A QSO by its row number        |
+
+Press `enter` to [open the QSO]({{< relref "/docs/using/showing-a-qso.md" >}})
+under the cursor. [Keybindings]({{< relref "/docs/using/keybindings.md" >}})
+lists every key.
+
+## Searching
+
+Press `/`, type a [pattern]({{< relref "/docs/using/patterns.md" >}}) such
+as a callsign, and press `enter` to jump to the next QSO that matches.
+
+- `n` jumps to the next match, and `N` searches the other way.
+- `alt+/` searches backward.
+- A search that reaches the end of the list wraps around to the start.
+
+## Showing only some QSOs (limit)
+
+To list only the QSOs you're interested in, press `l` and type a
+[pattern]({{< relref "/docs/using/patterns.md" >}}). For example, `~b 20m`
+shows only 20m QSOs. The status line shows the limit, such as
+`QSO 2/57 · limit: ~b 20m`.
+
+To show every QSO again, press `l` and then `enter` with nothing typed.
+
+{{< callout type="info" >}}
+If no QSO matches the pattern, the index stays as it was.
+{{< /callout >}}
 
 ## Sorting the index
 
-`o` sorts the index, and `O` sorts it in reverse, as in mutt. The prompt
-lists the fields, each with the key of its [pattern]({{< relref "/docs/using/patterns.md" >}}) term:
-`d`ate, `c`all, `b`and, `m`ode, `C`ountry, `s`tate and c`o`ntinent;
-`esc` cancels. Every field sorts ascending, and in reverse descending:
-dates oldest first, so `o d` shows the oldest QSO first and `O d` goes
-back to newest first. Bands sort by frequency (160m before 20m before
-70cm), and a mode by the submode when there is one, so `FT4` sorts
-between `FM` and `FT8`. QSOs with the same value are newest first, and
-QSOs with no value (no state, say) come last either way. Unless the index
-is in its default order, the status line shows the sort, e.g.
-`QSO 2/57 · sort: reverse-band`. The sort applies within the limit, keeps
-the cursor on its QSO and the marks, and lasts until you quit; `j` and
-`k` in the pager follow it. Set `[index] sort` in the config to start
-with another sort: `date`, `call`, `band`, `mode`, `country`, `state` or
-`continent`, optionally prefixed with `reverse-`. The default is
-`reverse-date`, newest first; an unknown value is reported as a warning
-and ignored.
+Press `o` to sort, or `O` to sort in reverse, then the key for a field:
 
-`T` marks, and `ctrl+t` unmarks, the QSOs matching a pattern. Like mutt,
-they act only on the QSOs within the limit, so `ctrl+t ~A` unmarks just
-the QSOs you can see.
+| Key | Sorts by  | Key | Sorts by  |
+| --- | --------- | --- | --------- |
+| `d` | Date      | `C` | Country   |
+| `c` | Call      | `s` | State     |
+| `b` | Band      | `o` | Continent |
+| `m` | Mode      |     |           |
+
+`o` sorts from the smallest value up: oldest first, A to Z, and bands by
+frequency (160m before 20m before 70cm). So `o d` puts your oldest QSO
+first, and
+`O d` goes back to newest first. QSOs with no value, such as no state,
+always come last.
+
+The sort lasts until you quit. To start with a different sort every time,
+set it in the config:
+
+```toml
+[index]
+sort = "reverse-date"   # date, call, band, mode, country, state or continent; add "reverse-" to flip it
+```
+
+## Marking QSOs
+
+Mark QSOs to act on several at once: delete them, tag them, save them to
+an ADIF file, or look them up in the callbook.
+
+- `t` marks or unmarks the QSO under the cursor.
+- `T` marks every QSO that matches a pattern, and `ctrl+t` unmarks them.
+  Both only touch the QSOs the current limit shows.
+
+Then press `;` followed by what to do with the marked QSOs:
+
+| Keys | Does                                                                       |
+| ---- | -------------------------------------------------------------------------- |
+| `;d` | Delete them                                                                |
+| `;y` | Add a tag                                                                  |
+| `;Y` | Remove a tag                                                               |
+| `;s` | Save them to an ADIF file                                                  |
+| `;c` | Fill them in from the [callbook]({{< relref "/docs/integrations/callbook.md" >}}) |
+| `;w` | Sync them with [LoTW]({{< relref "/docs/integrations/lotw-eqsl.md" >}})   |
+
+Marks are cleared when you quit.

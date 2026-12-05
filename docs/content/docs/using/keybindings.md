@@ -3,55 +3,116 @@ title: Keybindings and help
 weight: 5
 ---
 
-## Keybindings
+jstlogger is built to be driven from the keyboard. The keys follow
+NeoMutt's where they can, so they'll feel familiar if you use mutt or vim.
 
-The index keys follow NeoMutt's generic menu.
+## Getting help in the app
 
-| Key                       | Action                                             |
-| ------------------------- | -------------------------------------------------- |
-| `j` / `↓`                 | Next QSO                                           |
-| `k` / `↑`                 | Previous QSO                                       |
-| `z` / `PgDn` / `→`        | Next page                                          |
-| `Z` / `PgUp` / `←`        | Previous page                                      |
-| `]` / `[`                 | Half a page down / up                              |
-| `>` / `<`                 | Scroll the view one line down / up                 |
-| `H` / `M` / `L`           | Top / middle / bottom of the page                  |
-| `=` / `Home`              | First QSO                                          |
-| `*` / `End`               | Last QSO                                           |
-| `1`–`9`                   | Jump to a QSO by its row number                    |
-| `t`                       | Mark or unmark the QSO, then move to the next one  |
-| `T`                       | Mark the QSOs matching a pattern                   |
-| `ctrl+t`                  | Unmark the QSOs matching a pattern                 |
-| `l`                       | Limit the index to the QSOs matching a pattern     |
-| `o` / `O`                 | Sort the index / sort it in reverse                |
-| `ctrl+l`                  | Reload the index and redraw the screen             |
-| `enter`                   | [Show the QSO]({{< relref "/docs/using/showing-a-qso.md" >}}) in the pager        |
-| `e`                       | [Edit the QSO]({{< relref "/docs/using/editing.md" >}})                     |
-| `A`                       | [Enter QSOs as FLE]({{< relref "/docs/using/fast-log-entry.md" >}}) in `$EDITOR`  |
-| `W`                       | [Sync the logbook with LoTW]({{< relref "/docs/integrations/lotw-eqsl.md#lotw-sync" >}})           |
-| `r`                       | [Set the rig]({{< relref "/docs/integrations/rig-control.md" >}})                        |
-| `?` / `F1`                | [Show every key]({{< relref "/docs/using/keybindings.md#help" >}})                            |
-| `q` / `ctrl+c`            | Quit                                               |
+You don't need to memorize anything:
 
-Keys are case-sensitive. `ctrl+l` keeps the cursor on the same QSO if it
-still exists, and redraws the whole screen, which fixes a display the
-terminal has drawn wrong. `r` is only available when rig control is on, and
-`W` only when [LoTW]({{< relref "/docs/integrations/lotw-eqsl.md#lotw-sync" >}}) is configured. In
-a prompt, press `enter` to submit or `esc` to cancel.
+- The **footer** at the bottom of the screen shows the most-used keys for
+  the screen you're on.
+- **`?`** opens a window listing every key that works on the current screen.
+  In the New QSO screen, where `?` types a character, use **`F1`** instead.
+  `F1` works everywhere.
 
-## Help
+In the help window, press `/` and type to filter the list, such as `mark`
+to find the marking keys. Press `esc` to close it.
 
-The footer shows the most used keys of the screen you're on. `?` opens
-a keybinds window over the screen that lists every key in effect there,
-in groups such as navigation, marks and rig. In the New QSO screen, its
-pick lists and prompts, where `?` is typed as text, `F1` opens it
-instead; `F1` works everywhere.
+{{< callout type="info" >}}
+Keys are case-sensitive: `t` and `T` do different things.
+{{< /callout >}}
 
-`/` starts a filter: typing narrows the list by key or description, so
-`mark` finds the mark keys and `ctrl+t` finds what it does. `enter`
-keeps the filter and `esc` clears it; `↑`/`↓` and `ctrl+p`/`ctrl+n`
-scroll while you type. Otherwise `j`/`k`, `↑`/`↓`, `ctrl+p`/`ctrl+n` and
-the mouse wheel scroll, and `PgUp`/`PgDn` move a page. `esc`, `enter`,
-`?` or `F1` closes the window, returning to the screen as it was. The
-window only lists keys: none of them runs from it, and no key reaches
-the screen behind it, except `ctrl+c`, which quits.
+## QSO index
+
+### Moving around
+
+| Key                  | Does                               |
+| -------------------- | ---------------------------------- |
+| `j` / `↓`            | Next QSO                           |
+| `k` / `↑`            | Previous QSO                       |
+| `z` / `PgDn` / `→`   | Next page                          |
+| `Z` / `PgUp` / `←`   | Previous page                      |
+| `]` / `[`            | Half a page down / up              |
+| `>` / `<`            | Scroll the view one line down / up |
+| `H` / `M` / `L`      | Top / middle / bottom of the page  |
+| `=` / `Home`         | First QSO                          |
+| `*` / `End`          | Last QSO                           |
+| `1`–`9`              | Jump to a QSO by its row number    |
+
+### Finding QSOs
+
+| Key            | Does                                                  |
+| -------------- | ----------------------------------------------------- |
+| `/`            | Search forward for a [pattern]({{< relref "/docs/using/patterns.md" >}}) |
+| `alt+/`        | Search backward                                       |
+| `n` / `N`      | Next match / next match the other way                 |
+| `l`            | Show only the QSOs matching a pattern (limit)         |
+| `o` / `O`      | Sort / sort in reverse                                |
+
+### Working with QSOs
+
+| Key       | Does                                                       |
+| --------- | ---------------------------------------------------------- |
+| `enter`   | [Show the QSO]({{< relref "/docs/using/showing-a-qso.md" >}}) |
+| `a`       | [Log a new QSO]({{< relref "/docs/using/new-qso.md" >}})   |
+| `A`       | [Enter several QSOs as text]({{< relref "/docs/using/fast-log-entry.md" >}}) |
+| `e`       | [Edit the QSO]({{< relref "/docs/using/editing.md" >}})    |
+| `d`       | Delete the QSO (asks first)                                |
+
+### Marking
+
+| Key      | Does                                              |
+| -------- | ------------------------------------------------- |
+| `t`      | Mark or unmark the QSO, then move to the next one |
+| `T`      | Mark the QSOs matching a pattern                  |
+| `ctrl+t` | Unmark the QSOs matching a pattern                |
+| `;d`     | Delete the marked QSOs                            |
+| `;y` / `;Y` | Tag / untag the marked QSOs                    |
+| `;s`     | Save the marked QSOs to an ADIF file              |
+| `;c`     | Fill in the marked QSOs from the [callbook]({{< relref "/docs/integrations/callbook.md" >}}) |
+| `;w`     | Sync the marked QSOs with [LoTW]({{< relref "/docs/integrations/lotw-eqsl.md" >}}) |
+
+### Everything else
+
+| Key            | Does                                                      |
+| -------------- | --------------------------------------------------------- |
+| `W`            | Sync the logbook with [LoTW]({{< relref "/docs/integrations/lotw-eqsl.md" >}}) (when set up) |
+| `r`            | Open the [rig window]({{< relref "/docs/integrations/rig-control.md" >}}) (when rig control is on) |
+| `ctrl+l`       | Reload the index and redraw the screen                    |
+| `?` / `F1`     | Show every key                                            |
+| `q` / `ctrl+c` | Quit                                                      |
+
+## Pager
+
+See [Showing a QSO]({{< relref "/docs/using/showing-a-qso.md" >}}).
+
+| Key                   | Does                                         |
+| --------------------- | -------------------------------------------- |
+| `j` / `k`             | Next / previous QSO                          |
+| `tab` / `shift+tab`   | Next / previous tab                          |
+| `space` / `-`         | Page down / up                               |
+| `home` / `end`        | Top / bottom of the tab                      |
+| `gq` / `gh` / `ge`    | Open the station on QRZ.com / HamQTH / eQSL  |
+| `e` / `d` / `t`       | Edit / delete / mark the QSO                 |
+| `+` / `_` / `=`       | Taller / shorter / default pager size        |
+| `q` / `esc`           | Close the pager                              |
+
+## New QSO screen
+
+See [Entering a QSO]({{< relref "/docs/using/new-qso.md" >}}).
+
+| Key                     | Does                                      |
+| ----------------------- | ----------------------------------------- |
+| `tab` / `shift+tab`     | Next / previous field                     |
+| `alt+.` / `alt+,`       | Next / previous tab                       |
+| `alt+1`–`alt+6`         | Go to a tab                               |
+| `ctrl+s`                | Save, and start the next QSO              |
+| `alt+enter`             | Save and close                            |
+| `ctrl+l`                | Switch between live and post mode         |
+| `ctrl+t`                | Set the time on to now (live mode)        |
+| `ctrl+r`                | Follow the rig again (live mode)          |
+| `ctrl+g`                | Edit the comment, notes or QSL message in your text editor |
+| `esc`                   | Close (asks first if there are changes)   |
+
+In a prompt anywhere in the app, `enter` submits and `esc` cancels.
