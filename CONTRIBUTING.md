@@ -18,9 +18,7 @@ Report security problems privately instead; see [SECURITY.md](SECURITY.md).
 Open a [feature request](https://github.com/jstewart/jstlogger/issues/new/choose)
 before you start on anything large, so we can agree on the approach first.
 Describe the problem you want solved and how you'd use the feature on the
-air, not only the change you have in mind. The
-[Planned Features](https://jstewart.github.io/jstlogger/docs/#planned-features)
-list has ideas.
+air, not only the change you have in mind.
 
 ## Building
 

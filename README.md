@@ -7,11 +7,6 @@ Created by Jason Stewart - K8JST
 
 **Documentation: <https://jstewart.github.io/jstlogger/>**
 
-> **Status:** early development. The app has a full-screen layout (header,
-> body, help footer), global keybindings and rig control through Hamlib's
-> rigctld. QSOs can be imported and exported as ADIF from the command
-> line. QSO entry and logging in the app are not implemented yet.
-
 ## Features
 
 - A mutt-style QSO index, with patterns to limit, sort and mark QSOs, and a

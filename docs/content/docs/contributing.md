@@ -3,9 +3,7 @@ title: Contributing
 weight: 7
 ---
 
-Pull requests are welcome. See
-[Planned Features]({{< relref "/docs/_index.md#planned-features" >}}) for
-ideas.
+Pull requests are welcome.
 
 [CONTRIBUTING.md](https://github.com/jstewart/jstlogger/blob/main/CONTRIBUTING.md)
 explains how to report bugs, propose features, build and test jstlogger,

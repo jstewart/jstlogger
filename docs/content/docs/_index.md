@@ -10,13 +10,6 @@ toolkit.
 
 Created by Jason Stewart - K8JST
 
-{{< callout type="warning" >}}
-**Status:** early development. The app has a full-screen layout (header,
-body, help footer), global keybindings and rig control through Hamlib's
-rigctld. QSOs can be imported and exported as ADIF from the command
-line. QSO entry and logging in the app are not implemented yet.
-{{< /callout >}}
-
 ## Features
 
 - A [QSO index]({{< relref "/docs/using/qso-index.md" >}}) in the style of
@@ -47,15 +40,3 @@ then run it once to create its
 [config file]({{< relref "/docs/getting-started/config-file.md" >}}). Press
 `?` in any screen to see its keys, or read
 [Keybindings and help]({{< relref "/docs/using/keybindings.md" >}}).
-
-## Planned Features
-
-Some of the features that I envision for jstlogger. These are the ones that are immediately useful to me. Feel free to open a pull request with your ideas.
-
-### Offline Features
-
-- A [mutt-like](http://www.mutt.org/) interface for logging QSOs
-
-### Online Features
-
-- Receive UDP messages from other apps (WSJTX, GridTracker, etc)
