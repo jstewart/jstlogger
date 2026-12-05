@@ -3,30 +3,51 @@ title: Troubleshooting
 weight: 6
 ---
 
+## Common problems
+
+| Problem                                         | Try                                                       |
+| ----------------------------------------------- | --------------------------------------------------------- |
+| jstlogger won't start and mentions the config   | Run `jstlogger --check-config` to see what's wrong        |
+| Colors are hard to read                         | Set your [background]({{< relref "/docs/using/colors.md" >}}) in the config |
+| The rig shows a red `○`                         | Press `r` to see why it's disconnected; check `rigctld` is running ([Rig control]({{< relref "/docs/integrations/rig-control.md" >}})) |
+| QSOs from WSJT-X don't appear                   | Check the address and port match in both programs ([Logging from WSJT-X]({{< relref "/docs/integrations/wsjtx.md" >}})) |
+| Callbook says `callbook login failed`           | Check your username and password ([Callbook lookup]({{< relref "/docs/integrations/callbook.md#when-the-lookup-fails" >}})) |
+| LoTW skips QSOs with "no certificate"           | Check your `.p12` file is in place ([LoTW and eQSL]({{< relref "/docs/integrations/lotw-eqsl.md#why-a-qso-is-skipped" >}})) |
+| `alt` keys don't work on macOS                  | Set your terminal to send Option as Meta ([Entering a QSO]({{< relref "/docs/using/new-qso.md#the-tabs" >}})) |
+| Can't select text with the mouse                | Hold `Shift` (or `Option` in iTerm2) while dragging ([Mouse]({{< relref "/docs/using/mouse.md#selecting-text" >}})) |
+
 ## Debug log
 
-Run `jstlogger --debug` to log rig events (state changes, connection
-changes and commands), the background LoTW, eQSL and DXCC syncs, and the
-QSOs and errors of [UDP listeners]({{< relref "/docs/integrations/wsjtx.md" >}}) to
-`$XDG_STATE_HOME/jstlogger/debug.log`
-(`~/.local/state/jstlogger/debug.log` by default). Watch it with
-`tail -f` in another terminal.
+When something isn't working and you can't tell why, the debug log
+usually can. Start jstlogger with:
 
-The log can include callsigns, hosts and service responses, so jstlogger
-creates it with mode `0600`, in a directory with mode `0700`. An existing
-log keeps its mode; run `chmod 600` on it to make it private.
+```sh
+jstlogger --debug
+```
 
-## Checking the config
+and, in another terminal, watch the log as you use the app:
 
-`jstlogger --check-config` validates the config file and reports every
-problem it finds, then exits. `--print-config` prints the config jstlogger
-actually uses, after defaults and session options are applied, with the
-passwords masked. See the
-[Configuration reference]({{< relref "/docs/configuration.md" >}}).
+```sh
+tail -f ~/.local/state/jstlogger/debug.log
+```
+
+(or `$XDG_STATE_HOME/jstlogger/debug.log` if you set that variable). It
+records rig activity, the background LoTW, eQSL and country file
+downloads, and every QSO and error from WSJT-X.
+
+{{< callout type="warning" >}}
+The log can contain callsigns and responses from online services. Remove
+anything private before you share it.
+{{< /callout >}}
 
 ## Reporting a bug
 
 Open a [bug report](https://github.com/jstewart/jstlogger/issues/new/choose)
-with your OS, terminal, `jstlogger --version`, the steps to reproduce the
-problem and, if it helps, the relevant part of the debug log. Remove
-passwords and other credentials from anything you paste.
+and include:
+
+- your operating system and terminal,
+- the output of `jstlogger --version`,
+- the steps that cause the problem, and
+- if it helps, the relevant part of the debug log.
+
+Remove passwords from anything you paste.

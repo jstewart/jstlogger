@@ -3,82 +3,80 @@ title: Configuration reference
 weight: 5
 ---
 
-jstlogger reads its settings from `$XDG_CONFIG_HOME/jstlogger/config.toml`
-(`~/.config/jstlogger/config.toml` by default), or from the file named with
-`-c`. See [Config file]({{< relref "/docs/getting-started/config-file.md" >}})
-for where it lives and how to keep it private.
+Everything you can set in jstlogger's
+[config file]({{< relref "/docs/getting-started/config-file.md" >}}), and
+every command-line option, in one place.
 
-## Checking your config
+## Config sections
 
-```sh
-jstlogger --check-config          # validate the config, report any problems, then exit
-jstlogger --print-config          # print the effective config as TOML, passwords masked
-jstlogger --print-default-config  # print the fully commented example below
-```
+| Section              | Sets up                                    | Explained in |
+| -------------------- | ------------------------------------------ | ------------ |
+| `[stations.*]`       | Your stations: callsign, grid, zones, location, park references | [Config file]({{< relref "/docs/getting-started/config-file.md" >}}) |
+| `[logbook]`          | Where the logbook lives, miles or km       | [Logbook and backups]({{< relref "/docs/using/logbook.md" >}}) |
+| `[index]`            | The QSO index's columns, sort and pager size | [Index format]({{< relref "/docs/using/index-format.md" >}}) |
+| `[ui]`               | Light or dark background                   | [Colors]({{< relref "/docs/using/colors.md" >}}) |
+| `[rig]`              | Your radio                                 | [Rig control]({{< relref "/docs/integrations/rig-control.md" >}}) |
+| `[callbook]`         | QRZ.com and HamQTH lookups                 | [Callbook lookup]({{< relref "/docs/integrations/callbook.md" >}}) |
+| `[lotw]`             | LoTW sync                                  | [LoTW and eQSL]({{< relref "/docs/integrations/lotw-eqsl.md" >}}) |
+| `[listeners.*]`      | Logging from WSJT-X                        | [Logging from WSJT-X]({{< relref "/docs/integrations/wsjtx.md" >}}) |
+
+To check your config for mistakes, run `jstlogger --check-config`. To see
+the settings jstlogger is actually using, with passwords hidden, run
+`jstlogger --print-config`.
 
 ## Every option
 
-This is the fully commented example that `jstlogger --print-default-config`
-prints, with every option jstlogger understands. Copy the parts you need
-into your own config; options you leave out keep their defaults.
+This is the example that `jstlogger --print-default-config` prints. Copy
+the parts you need into your own config; anything you leave out keeps its
+default.
 
 {{< config-example >}}
 
-The pages for each feature explain its options in more detail:
+## Passwords in environment variables
 
-- `[stations.*]`: station profiles, chosen with `--station` or
-  `default_station`; see the Station tab in
-  [Showing a QSO]({{< relref "/docs/using/showing-a-qso.md" >}}) and the
-  station details in [LoTW and eQSL]({{< relref "/docs/integrations/lotw-eqsl.md" >}})
-- `[logbook]`: [Logbook and backups]({{< relref "/docs/using/logbook.md" >}})
-- `[index]`: [Index format]({{< relref "/docs/using/index-format.md" >}}) and
-  [sorting the index]({{< relref "/docs/using/qso-index.md#sorting-the-index" >}})
-- `[ui]`: [Colors]({{< relref "/docs/using/colors.md" >}})
-- `[rig]`, `[rig.profiles.*]`: [Rig control]({{< relref "/docs/integrations/rig-control.md" >}})
-- `[callbook]`: [Callbook lookup]({{< relref "/docs/integrations/callbook.md" >}})
-- `[lotw]`: [LoTW and eQSL]({{< relref "/docs/integrations/lotw-eqsl.md" >}})
-- `[listeners.*]`: [Logging from WSJT-X]({{< relref "/docs/integrations/wsjtx.md" >}})
+To keep passwords out of the config file, set these instead. They take
+priority over the file.
 
-## Environment variables
-
-These override the passwords in the config file, so you can keep them out of
-it:
-
-| Variable                    | Overrides                  |
-| --------------------------- | -------------------------- |
-| `JSTLOGGER_QRZ_PASSWORD`    | `[callbook.qrz] password`  |
+| Variable                    | Replaces                     |
+| --------------------------- | ---------------------------- |
+| `JSTLOGGER_QRZ_PASSWORD`    | `[callbook.qrz] password`    |
 | `JSTLOGGER_HAMQTH_PASSWORD` | `[callbook.hamqth] password` |
-| `JSTLOGGER_LOTW_PASSWORD`   | `[lotw] password`          |
-
-jstlogger also follows the XDG base directories: `XDG_CONFIG_HOME` for the
-config file and LoTW certificates, `XDG_DATA_HOME` for the logbook and
-`XDG_STATE_HOME` for the debug log.
+| `JSTLOGGER_LOTW_PASSWORD`   | `[lotw] password`            |
 
 ## Command-line options
 
-Options for a session override the config file for that session only.
+Run `jstlogger --help` for the full list.
 
-| Option                   | What it does                                                        |
+### For this session
+
+These change how jstlogger runs this time, without editing the config:
+
+| Option                       | Does                                                  |
+| ---------------------------- | ----------------------------------------------------- |
+| `-c`, `--config path`        | Use a different config file                           |
+| `-s`, `--station name`       | Log from `[stations.name]` instead of your default    |
+| `--grid`                     | Your grid square for this session                     |
+| `--operator`                 | The operator's callsign, if it isn't the station's    |
+| `--pota`                     | Park reference(s), such as `--pota US-1234,US-5678`   |
+| `--sota`, `--iota`, `--wwff` | Summit, island or WWFF reference                      |
+| `--rig profile`              | Use a different rig profile                           |
+| `--no-rig`                   | Turn rig control off                                  |
+| `--debug`                    | Write a [debug log]({{< relref "/docs/troubleshooting.md#debug-log" >}}) |
+
+### One-off tasks
+
+These do one job and exit, without opening the app:
+
+| Option                   | Does                                                                |
 | ------------------------ | ------------------------------------------------------------------- |
-| `-c`, `--config path`    | Read the config from `path`                                         |
-| `-s`, `--station name`   | Use `[stations.name]`, overriding `default_station`                 |
-| `--grid`                 | Gridsquare for this session                                         |
-| `--operator`             | Operator callsign for this session (defaults to the station's call) |
-| `--pota`                 | POTA reference(s) for this session; repeatable or comma-separated   |
-| `--sota`, `--iota`, `--wwff` | SOTA, IOTA or WWFF reference for this session                   |
-| `--rig profile`          | Use `[rig.profiles.profile]`                                        |
-| `--no-rig`               | Turn rig control off for this session                               |
-| `--check-config`         | Validate the config, report any problems, then exit                 |
-| `--print-config`         | Print the effective config as TOML and exit                         |
-| `--print-default-config` | Print the full commented example config and exit                    |
-| `--version`              | Print the version and exit                                          |
-| `--import-adif path`     | [Import an ADIF file]({{< relref "/docs/integrations/adif.md" >}}), then exit |
-| `--export-adif path`     | [Export the logbook as ADIF]({{< relref "/docs/integrations/adif.md" >}}) (`-` for stdout), then exit |
-| `--tag tags`             | Tags for `--import-adif` or `--export-adif`                         |
-| `--sync-lotw`            | Download the [LoTW user activity feed]({{< relref "/docs/integrations/lotw-eqsl.md#lotw-and-eqsl-user-lists" >}}), then exit |
-| `--sync-lotw-qsos`       | [Sync QSOs with LoTW]({{< relref "/docs/integrations/lotw-eqsl.md#lotw-sync" >}}), then exit |
-| `--sync-eqsl`            | Download the eQSL AG member list, then exit                         |
-| `--sync-dxcc`            | Download the [DXCC country file]({{< relref "/docs/using/logbook.md" >}}), then exit |
-| `--debug`                | Write a [debug log]({{< relref "/docs/troubleshooting.md#debug-log" >}}) |
-
-`jstlogger --help` lists them all.
+| `--import-adif path`     | [Import an ADIF file]({{< relref "/docs/integrations/adif.md#importing" >}}) |
+| `--export-adif path`     | [Export your logbook]({{< relref "/docs/integrations/adif.md#exporting" >}}) (`-` for standard output) |
+| `--tag tags`             | With import or export: [tag or pick QSOs]({{< relref "/docs/integrations/adif.md#using-tags" >}}) |
+| `--sync-lotw-qsos`       | [Sync with LoTW]({{< relref "/docs/integrations/lotw-eqsl.md#syncing" >}}) |
+| `--sync-lotw`            | Update the [LoTW user list]({{< relref "/docs/integrations/lotw-eqsl.md#lotw-and-eqsl-user-lists" >}}) |
+| `--sync-eqsl`            | Update the [eQSL AG member list]({{< relref "/docs/integrations/lotw-eqsl.md#lotw-and-eqsl-user-lists" >}}) |
+| `--sync-dxcc`            | Update the [country file]({{< relref "/docs/using/logbook.md#the-country-file" >}}) |
+| `--check-config`         | Check the config for mistakes                                       |
+| `--print-config`         | Print the settings in use (passwords hidden)                        |
+| `--print-default-config` | Print the example config with every option                          |
+| `--version`              | Print the version                                                   |
