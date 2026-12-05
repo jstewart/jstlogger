@@ -10,6 +10,8 @@ toolkit.
 
 Created by Jason Stewart - K8JST
 
+![The jstlogger QSO index, listing FT8 QSOs with their date, call, reports, band, distance, country and tags](/images/screenshot.png)
+
 ## Features
 
 - A [QSO index]({{< relref "/docs/using/qso-index.md" >}}) in the style of

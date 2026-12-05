@@ -7,6 +7,8 @@ Created by Jason Stewart - K8JST
 
 **Documentation: <https://jstewart.github.io/jstlogger/>**
 
+![The jstlogger QSO index, listing FT8 QSOs with their date, call, reports, band, distance, country and tags](docs/static/images/screenshot.png)
+
 ## Features
 
 - A mutt-style QSO index, with patterns to limit, sort and mark QSOs, and a

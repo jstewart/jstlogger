@@ -16,8 +16,14 @@ layout: hextra-home
 {{< /hextra/hero-subtitle >}}
 </div>
 
-<div style="margin-bottom: 4rem">
+<div style="margin-bottom: 3rem">
 {{< hextra/hero-button text="Get started" link="docs" >}}
+</div>
+
+<div style="margin-bottom: 4rem">
+
+![The jstlogger QSO index, listing FT8 QSOs with their date, call, reports, band, distance, country and tags](/images/screenshot.png)
+
 </div>
 
 {{< hextra/feature-grid >}}
