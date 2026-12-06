@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -12,6 +13,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/jstewart/jstlogger/internal/awards"
+	"github.com/jstewart/jstlogger/internal/dxcc"
 	"github.com/jstewart/jstlogger/internal/logbook"
 	"github.com/jstewart/jstlogger/internal/qsoentry"
 )
@@ -48,15 +51,15 @@ func TestLookupWorked(t *testing.T) {
 		badges     []string
 		wantRecent []string
 	}{
-		{"new call", workedKey{"K9XYZ", "20m", "SSB"}, 0, []string{"new call"}, nil},
-		{"worked on the band and in the mode", workedKey{"W1AW", "20m", "SSB"}, 3, nil,
+		{"new call", workedKey{"K9XYZ", "20m", "SSB", 0}, 0, []string{"new call"}, nil},
+		{"worked on the band and in the mode", workedKey{"W1AW", "20m", "SSB", 0}, 3, nil,
 			[]string{"W1AW/P", "VE3/W1AW", "W1AW"}},
-		{"new band", workedKey{"W1AW", "15m", "SSB"}, 3, []string{"new band"}, nil},
-		{"new mode", workedKey{"W1AW", "20m", "FT8"}, 3, []string{"new mode"}, nil},
-		{"new band and mode", workedKey{"W1AW", "10m", "RTTY"}, 3, []string{"new band", "new mode"}, nil},
-		{"submode", workedKey{"W1AW", "40m", "FT4"}, 3, nil, nil},
-		{"no band or mode", workedKey{"W1AW", "", ""}, 3, nil, nil},
-		{"one QSO", workedKey{"K1ABC", "15m", "FT8"}, 1, nil, []string{"K1ABC"}},
+		{"new band", workedKey{"W1AW", "15m", "SSB", 0}, 3, []string{"new band"}, nil},
+		{"new mode", workedKey{"W1AW", "20m", "FT8", 0}, 3, []string{"new mode"}, nil},
+		{"new band and mode", workedKey{"W1AW", "10m", "RTTY", 0}, 3, []string{"new band", "new mode"}, nil},
+		{"submode", workedKey{"W1AW", "40m", "FT4", 0}, 3, nil, nil},
+		{"no band or mode", workedKey{"W1AW", "", "", 0}, 3, nil, nil},
+		{"one QSO", workedKey{"K1ABC", "15m", "FT8", 0}, 1, nil, []string{"K1ABC"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -82,7 +85,7 @@ func TestLookupWorkedListsTheNewest(t *testing.T) {
 	}
 	s := newWorkedStore(t, qsos...)
 
-	res, err := lookupWorked(t.Context(), s, workedKey{"W1AW", "20m", "CW"}, 0)
+	res, err := lookupWorked(t.Context(), s, workedKey{"W1AW", "20m", "CW", 0}, 0)
 	require.NoError(t, err)
 	assert.Equal(t, workedRecent+2, res.total)
 	require.Len(t, res.recent, workedRecent)
@@ -92,10 +95,10 @@ func TestLookupWorkedListsTheNewest(t *testing.T) {
 func TestWorkedKeyOf(t *testing.T) {
 	var f qsoentry.Form
 	f[qsoentry.Call], f[qsoentry.Band], f[qsoentry.Mode] = " ve3/w1aw/p ", " 20M ", "ssb"
-	assert.Equal(t, workedKey{"W1AW", "20m", "SSB"}, workedKeyOf(f))
+	assert.Equal(t, workedKey{"W1AW", "20m", "SSB", 0}, workedKeyOf(f))
 
 	f[qsoentry.Mode], f[qsoentry.Submode] = "MFSK", "ft4"
-	assert.Equal(t, workedKey{"W1AW", "20m", "FT4"}, workedKeyOf(f), "the submode is the mode")
+	assert.Equal(t, workedKey{"W1AW", "20m", "FT4", 0}, workedKeyOf(f), "the submode is the mode")
 
 	f[qsoentry.Call] = "/P"
 	assert.Empty(t, workedKeyOf(f).call)
@@ -262,7 +265,7 @@ func TestLookupWorkedLeavesOutTheEditedQSO(t *testing.T) {
 	require.Len(t, ids, 3)
 	oldest := ids[len(ids)-1]
 
-	k := workedKey{"W1AW", "20m", "SSB"}
+	k := workedKey{"W1AW", "20m", "SSB", 0}
 	res, err := lookupWorked(t.Context(), s, k, oldest)
 	require.NoError(t, err)
 	assert.Equal(t, 2, res.total)
@@ -310,5 +313,78 @@ func TestEntryWorkedEditedOnlyQSOIsNotANewCall(t *testing.T) {
 	body := bodyText(m)
 	assert.Contains(t, body, "Worked before  K1ABC  0 earlier QSOs")
 	assert.NotContains(t, body, "NEW CALL", "the edited QSO itself was the call's first")
-	assert.Empty(t, workedResult{}.badges(workedKey{"K1ABC", "15m", "FT8"}, true))
+	assert.Empty(t, workedResult{}.badges(workedKey{"K1ABC", "15m", "FT8", 0}, true))
+}
+
+// dxccQSOs are the fixture QSOs of the DXCC badge tests: the US worked on
+// 20m SSB and England on 40m CW.
+var dxccQSOs = []logbook.QSO{
+	{StartUTC: entryDaysAgo(30), Call: "W1AW", Band: "20m", Mode: "SSB", DXCC: sql.Null[int]{V: 291, Valid: true}},
+	{StartUTC: entryDaysAgo(20), Call: "G4ABC", Band: "40m", Mode: "CW", DXCC: sql.Null[int]{V: 223, Valid: true}},
+}
+
+func TestLookupWorkedDXCC(t *testing.T) {
+	s := newWorkedStore(t, dxccQSOs...)
+	tests := []struct {
+		name   string
+		key    workedKey
+		badges []string
+	}{
+		{"all-time new one", workedKey{"JA1ABC", "20m", "SSB", 339}, []string{"new call", "ATNO"}},
+		{"entity worked on the band and in the mode class", workedKey{"K1ABC", "20m", "AM", 291}, []string{"new call"}},
+		{"new band for the entity", workedKey{"K1ABC", "40m", "SSB", 291}, []string{"new call", "new DXCC band"}},
+		{"new mode for the entity", workedKey{"K1ABC", "20m", "FT8", 291}, []string{"new call", "new DXCC mode"}},
+		{"worked call, new mode for the entity", workedKey{"W1AW", "20m", "CW", 291}, []string{"new mode", "new DXCC mode"}},
+		{"no entity", workedKey{"K1ABC", "20m", "FT8", 0}, []string{"new call"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			res, err := lookupWorked(t.Context(), s, tt.key, 0)
+			require.NoError(t, err)
+			assert.Equal(t, tt.badges, res.badges(tt.key, false))
+		})
+	}
+}
+
+func TestWorkedKeyOfEntity(t *testing.T) {
+	var f qsoentry.Form
+	f[qsoentry.Call], f[qsoentry.DXCC] = "W1AW", " 291 "
+	assert.Equal(t, 291, workedKeyOf(f).entity)
+
+	f[qsoentry.DXCC] = "x"
+	assert.Zero(t, workedKeyOf(f).entity, "not a code")
+	f[qsoentry.DXCC] = "-3"
+	assert.Zero(t, workedKeyOf(f).entity, "not a code")
+}
+
+func TestWorkedBadgesEditedATNO(t *testing.T) {
+	k := workedKey{"JA1ABC", "20m", "SSB", 339}
+	res := workedResult{total: 1, onBand: 1, onMode: 1, dxcc: awards.Alert{NewEntity: true}}
+	assert.Equal(t, []string{"ATNO"}, res.badges(k, false))
+	assert.Empty(t, res.badges(k, true), "the edited QSO itself was the entity's first")
+}
+
+func TestEntryWorkedPanelDXCC(t *testing.T) {
+	s := newWorkedStore(t, dxccQSOs...)
+	ticks := new([]entryWorkedTickMsg)
+	m := New(WithLogbook(s), WithDXCC(dxcc.Default()))
+	m.now = func() time.Time { return entryNow }
+	m.tick = func(_ time.Duration, fn func(time.Time) tea.Msg) tea.Cmd {
+		if msg, ok := fn(time.Time{}).(entryWorkedTickMsg); ok {
+			*ticks = append(*ticks, msg)
+		}
+		return nil
+	}
+	m = runIndex(t, m, m.Init())
+	m, cmd := update(t, m, tea.WindowSizeMsg{Width: 120, Height: 40})
+	m = runIndex(t, m, cmd)
+	m = press(t, m, newQSOKey)
+
+	m = fill(t, m, map[qsoentry.Field]string{qsoentry.Call: "K1ABC", qsoentry.Band: "20m", qsoentry.Mode: "CW"})
+	m = sendWorkedTick(t, m, lastTick(t, *ticks))
+	assert.Contains(t, bodyText(m), "Worked before  K1ABC  0 earlier QSOs  NEW CALL  NEW DXCC MODE")
+
+	m = fill(t, m, map[qsoentry.Field]string{qsoentry.Call: "JA1ABC"})
+	m = sendWorkedTick(t, m, lastTick(t, *ticks))
+	assert.Contains(t, bodyText(m), "NEW CALL  ATNO")
 }
