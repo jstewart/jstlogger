@@ -2,10 +2,12 @@ package rig
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net"
 	"os"
+	"os/exec"
 	"os/signal"
 	"slices"
 	"strings"
@@ -154,6 +156,9 @@ func TestRunSpawnStartFailure(t *testing.T) {
 
 	err := r.Run(ctx, func(any) {})
 	require.Error(t, err)
-	assert.ErrorIs(t, err, fs.ErrNotExist)
+	// Unix reports the missing file; Windows, looking for rigctld.exe and
+	// the like, reports that no executable was found.
+	assert.True(t, errors.Is(err, fs.ErrNotExist) || errors.Is(err, exec.ErrNotFound),
+		"want a missing file or executable error, got %v", err)
 	assert.Contains(t, err.Error(), "start rigctld")
 }
