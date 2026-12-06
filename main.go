@@ -268,6 +268,10 @@ type options struct {
 	syncLoTWQSOs       bool
 	syncEQSL           bool
 	syncDXCC           bool
+	backup             bool
+	// backupPath is where --backup writes the copy; empty means next to
+	// the logbook.
+	backupPath string
 }
 
 func main() {
@@ -324,6 +328,8 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		return report(stderr, runEQSLSync(ctx, session, stdout, stderr))
 	case opts.syncDXCC:
 		return report(stderr, runDXCCSync(ctx, session, stdout, stderr))
+	case opts.backup:
+		return report(stderr, runBackup(ctx, session, opts.backupPath, stderr))
 	}
 
 	logger, closeLog := slog.New(slog.DiscardHandler), func() error { return nil }
@@ -380,6 +386,8 @@ func newFlagSet(opts *options, stderr io.Writer) *pflag.FlagSet {
 		"(the TUI refreshes it in the background when it is over a week old)")
 	fs.BoolVar(&opts.syncDXCC, "sync-dxcc", false, "download AD1C's Big CTY DXCC country file into the logbook now, then exit "+
 		"(the TUI refreshes it in the background when it is over a week old)")
+	fs.BoolVar(&opts.backup, "backup", false, "copy the logbook to `[path]`, a file or a directory, then exit; "+
+		"without a path the copy goes next to the logbook. Safe while jstlogger is running")
 	fs.BoolVar(&opts.debug, "debug", false, "write a debug log to $XDG_STATE_HOME/jstlogger/debug.log")
 	return fs
 }
@@ -395,14 +403,25 @@ func parseFlags(args []string, stderr io.Writer) (opts options, code int, ok boo
 		printStderr(stderr, "jstlogger: %v\nRun 'jstlogger --help' for usage.\n", err)
 		return opts, exitUsage, false
 	}
-	if fs.NArg() > 0 {
-		printStderr(stderr, "jstlogger: unexpected argument %q\nRun 'jstlogger --help' for usage.\n", fs.Arg(0))
+	// --backup takes an optional path, given as the one argument.
+	args = fs.Args()
+	if opts.backup && len(args) > 0 {
+		opts.backupPath, args = args[0], args[1:]
+		// For --export-adif, - means standard output; a SQLite copy can
+		// only be written to a file, so refuse rather than create "-".
+		if opts.backupPath == "-" {
+			printStderr(stderr, "jstlogger: --backup can't write to standard output; give a file or directory\nRun 'jstlogger --help' for usage.\n")
+			return opts, exitUsage, false
+		}
+	}
+	if len(args) > 0 {
+		printStderr(stderr, "jstlogger: unexpected argument %q\nRun 'jstlogger --help' for usage.\n", args[0])
 		return opts, exitUsage, false
 	}
 	opts.overrides.OperatorSet = fs.Changed("operator")
 
 	var modes []string
-	for _, name := range []string{"check-config", "print-config", "print-default-config", "version", "import-adif", "export-adif", "sync-lotw", "sync-lotw-qsos", "sync-eqsl", "sync-dxcc"} {
+	for _, name := range []string{"check-config", "print-config", "print-default-config", "version", "import-adif", "export-adif", "sync-lotw", "sync-lotw-qsos", "sync-eqsl", "sync-dxcc", "backup"} {
 		if fs.Changed(name) {
 			modes = append(modes, "--"+name)
 		}

@@ -37,6 +37,56 @@ func backupPath(dbPath string, from int, at time.Time) string {
 	return fmt.Sprintf("%s.bak-v%d-%s", dbPath, from, at.UTC().Format(backupTimeLayout))
 }
 
+// OnDemandBackupPath returns the default name for a backup of the logbook
+// at dbPath that the user asked for at time at:
+// <logbook>.backup-<UTC time>. Unlike pre-upgrade backups, these are never
+// deleted by jstlogger.
+func OnDemandBackupPath(dbPath string, at time.Time) string {
+	return fmt.Sprintf("%s.backup-%s", dbPath, at.UTC().Format(backupTimeLayout))
+}
+
+// backupPragmas are the connection parameters BackupFile opens the logbook
+// with. mode=rw never creates a missing logbook, and VACUUM INTO only reads
+// from it; read-write, rather than read-only, lets the connection, when it
+// is the last to close, remove the -wal and -shm files that opening a WAL
+// logbook creates, as jstlogger does when it quits. busy_timeout waits,
+// rather than failing, while another connection, such as a running
+// jstlogger, holds a lock.
+const backupPragmas = "mode=rw&_pragma=busy_timeout(5000)"
+
+// BackupFile writes a consistent copy of the SQLite logbook at path to a
+// new file at dest, readable only by its owner, with VACUUM INTO. The copy
+// includes changes still in the logbook's write-ahead log, so it is safe to
+// take while jstlogger has the logbook open. The logbook is not created,
+// migrated or written to. BackupFile fails, without writing dest, if the
+// logbook does not exist or dest already exists.
+func BackupFile(ctx context.Context, path, dest string) (err error) {
+	defer func() {
+		if err != nil {
+			err = fmt.Errorf("logbook: back up %s to %s: %w", path, dest, err)
+		}
+	}()
+	// Opening a missing file with mode=rw fails with a vaguer error; check
+	// first so the user is told the logbook is not there.
+	if _, statErr := os.Stat(path); statErr != nil {
+		return statErr
+	}
+	dsn, err := sqliteDSN(path, backupPragmas)
+	if err != nil {
+		return err
+	}
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return fmt.Errorf("open: %w", err)
+	}
+	defer func() {
+		if cerr := db.Close(); cerr != nil {
+			err = errors.Join(err, fmt.Errorf("close: %w", cerr))
+		}
+	}()
+	return vacuumInto(ctx, db, dest)
+}
+
 // isFreshDB reports whether db is a new, empty database: user_version 0
 // and no schema objects.
 func isFreshDB(ctx context.Context, db *sql.DB) (bool, error) {

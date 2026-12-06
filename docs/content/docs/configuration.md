@@ -76,6 +76,7 @@ These do one job and exit, without opening the app:
 | `--sync-lotw`            | Update the [LoTW user list]({{< relref "/docs/integrations/lotw-eqsl.md#lotw-and-eqsl-user-lists" >}}) |
 | `--sync-eqsl`            | Update the [eQSL AG member list]({{< relref "/docs/integrations/lotw-eqsl.md#lotw-and-eqsl-user-lists" >}}) |
 | `--sync-dxcc`            | Update the [country file]({{< relref "/docs/using/logbook.md#the-country-file" >}}) |
+| `--backup [path]`        | [Back up your logbook]({{< relref "/docs/using/logbook.md#backing-up-your-logbook" >}}) |
 | `--check-config`         | Check the config for mistakes                                       |
 | `--print-config`         | Print the settings in use (passwords hidden)                        |
 | `--print-default-config` | Print the example config with every option                          |

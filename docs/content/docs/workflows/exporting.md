@@ -93,8 +93,10 @@ jstlogger --export-adif out.adi --tag pota,us-1234
 jstlogger --export-adif logbook.adi
 ```
 
-This is a good way to back up your log in a form any logging program can
-read.
+This is a good way to keep your log in a form any logging program can
+read. It isn't a complete backup, though: tags aren't in the file. To
+keep everything, [back up the logbook]({{< relref "/docs/using/logbook.md#backing-up-your-logbook" >}})
+itself.
 
 ## What's in the file
 
