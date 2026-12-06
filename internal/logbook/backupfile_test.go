@@ -136,3 +136,19 @@ func TestBackupFileNotADatabase(t *testing.T) {
 	require.Error(t, err)
 	assert.NoFileExists(t, dest, "a failed backup leaves no file behind")
 }
+
+func TestBackupFileLeavesNoJournalFiles(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "logbook.db")
+	// A logbook jstlogger made and closed: in WAL mode, with no -wal or
+	// -shm file left beside it.
+	store, err := Open(t.Context(), path, Options{})
+	require.NoError(t, err)
+	require.NoError(t, store.Close())
+	require.Equal(t, []string{"logbook.db"}, dirNames(t, dir))
+
+	require.NoError(t, BackupFile(t.Context(), path, filepath.Join(dir, "copy.db")))
+
+	assert.Equal(t, []string{"copy.db", "logbook.db"}, dirNames(t, dir),
+		"backing up a closed logbook must not leave -wal or -shm files behind")
+}
