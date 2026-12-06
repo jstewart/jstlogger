@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -513,7 +514,9 @@ func TestOpenBacksUpBeforeMigrating(t *testing.T) {
 	require.Equal(t, []Backup{{Path: want}}, got)
 	info, err := os.Stat(want)
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	if runtime.GOOS != "windows" {
+		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm(), "the backup is owner-only")
+	}
 
 	backup := openDBAt(t, want)
 	assert.Equal(t, 2, userVersion(t, backup), "backup holds the pre-migration schema")

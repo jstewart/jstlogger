@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -175,7 +176,9 @@ func TestWriteFileNew(t *testing.T) {
 
 	fi, err := os.Stat(path)
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o644), fi.Mode().Perm(), "a new export has the usual file mode")
+	if runtime.GOOS != "windows" {
+		assert.Equal(t, os.FileMode(0o644), fi.Mode().Perm(), "a new export has the usual file mode")
+	}
 	assertOnlyFile(t, dir, "out.adi")
 }
 
@@ -195,7 +198,9 @@ func TestWriteFileReplacesKeepingMode(t *testing.T) {
 	assert.Equal(t, []string{"K1AB"}, calls(parse(t, data)))
 	fi, err := os.Stat(path)
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), fi.Mode().Perm(), "a replaced export keeps its mode")
+	if runtime.GOOS != "windows" {
+		assert.Equal(t, os.FileMode(0o600), fi.Mode().Perm(), "a replaced export keeps its mode")
+	}
 	assertOnlyFile(t, dir, "out.adi")
 }
 
