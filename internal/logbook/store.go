@@ -44,6 +44,10 @@ type Store interface {
 	// DefaultSort (newest first), or nil when none match. A nil e matches every
 	// QSO.
 	IDs(ctx context.Context, e Expr) ([]int64, error)
+	// Slots groups the QSOs matching e into award slots: QSOs with the same
+	// DXCC entity, band, mode, submode and award confirmations. A nil e
+	// matches every QSO.
+	Slots(ctx context.Context, e Expr) ([]Slot, error)
 	// Tag applies tags to each of the given QSOs, creating tags as needed.
 	Tag(ctx context.Context, qsoIDs []int64, tags ...string) error
 	// Untag removes tags from each of the given QSOs.
