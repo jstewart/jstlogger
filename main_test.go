@@ -61,6 +61,13 @@ func writeConfig(t *testing.T, content string) string {
 	return p
 }
 
+// logbookSection returns a [logbook] section that keeps the logbook at db.
+// The path is a TOML literal string, so the backslashes in a Windows path
+// are not read as escapes.
+func logbookSection(db string) string {
+	return "\n[logbook]\npath = '" + db + "'\n"
+}
+
 // tuiCall records the arguments of a stubbed runTUI call.
 type tuiCall struct {
 	called  bool
@@ -507,7 +514,7 @@ func TestRunOpensLogbook(t *testing.T) {
 
 func TestRunLogbookPathFromConfig(t *testing.T) {
 	db := filepath.Join(t.TempDir(), "my.db")
-	p := writeConfig(t, validConfig+"\n[logbook]\npath = \""+db+"\"\n")
+	p := writeConfig(t, validConfig+logbookSection(db))
 
 	r := invoke(t, nil, nil, "-c", p)
 	require.Equal(t, 0, r.code, r.stderr)
