@@ -24,6 +24,22 @@ To check your config for mistakes, run `jstlogger --check-config`. To see
 the settings jstlogger is actually using, with passwords hidden, run
 `jstlogger --print-config`.
 
+### Misspelled and old keys
+
+A key jstlogger doesn't know, such as a typo, is ignored with a warning
+that names it:
+
+```text
+jstlogger: warning: /home/you/.config/jstlogger/config.toml: unknown key "ui.backgroud"
+```
+
+jstlogger still starts, so a config from an older or newer version keeps
+working. If a future version renames or removes a key, the old key gets
+the same warning rather than stopping jstlogger, and the release notes
+say what to use instead. The full-screen display covers warnings while
+jstlogger runs, so run `jstlogger --check-config` after editing your config
+to see them.
+
 ## Every option
 
 This is the example that `jstlogger --print-default-config` prints. Copy
