@@ -39,6 +39,15 @@ release-check:
     goreleaser check
     goreleaser release --snapshot --clean
 
+# Preview the docs site at http://localhost:1313/jstlogger/, rebuilding as
+# pages change. Needs Hugo (CI pins it in .github/workflows/docs.yml) and Go.
+docs:
+    cd docs && hugo server
+
+# Build the docs site into docs/public, failing on broken links, as CI does.
+docs-build:
+    cd docs && hugo --gc --minify
+
 # Refresh the embedded DXCC country file, and its copyright notice, from
 # AD1C's Big CTY release on country-files.com.
 cty:

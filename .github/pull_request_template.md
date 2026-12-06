@@ -17,4 +17,4 @@ Closes #
 - [ ] `just lint`
 - [ ] `just test`
 - [ ] Tests added or updated for the change
-- [ ] README updated if users will see the change
+- [ ] Docs (`docs/content/`) updated if users will see the change
