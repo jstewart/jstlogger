@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"testing"
@@ -856,6 +857,34 @@ func TestQuitErr(t *testing.T) {
 				return
 			}
 			assert.ErrorIs(t, err, tt.wantErr)
+		})
+	}
+}
+
+func TestBuildVersion(t *testing.T) {
+	withVersion := func(v string) func() (*debug.BuildInfo, bool) {
+		return func() (*debug.BuildInfo, bool) {
+			return &debug.BuildInfo{Main: debug.Module{Path: "github.com/jstewart/jstlogger", Version: v}}, true
+		}
+	}
+	noInfo := func() (*debug.BuildInfo, bool) { return nil, false }
+
+	tests := []struct {
+		name string
+		set  string
+		read func() (*debug.BuildInfo, bool)
+		want string
+	}{
+		{name: "ldflags version wins", set: "v0.2.0", read: withVersion("v0.1.0"), want: "v0.2.0"},
+		{name: "go install version", set: "dev", read: withVersion("v0.1.0"), want: "v0.1.0"},
+		{name: "pseudo-version", set: "dev", read: withVersion("v0.1.1-0.20261206120000-1261e8f0a1b2"), want: "v0.1.1-0.20261206120000-1261e8f0a1b2"},
+		{name: "devel build", set: "dev", read: withVersion("(devel)"), want: "dev"},
+		{name: "empty version", set: "dev", read: withVersion(""), want: "dev"},
+		{name: "no build info", set: "dev", read: noInfo, want: "dev"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, buildVersion(tt.set, tt.read))
 		})
 	}
 }
