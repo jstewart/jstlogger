@@ -55,7 +55,7 @@ const dsnPragmas = "_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=bu
 // next to path (see Backup and Options.OnBackup); if the backup fails, Open
 // fails and the logbook is left unchanged.
 func Open(ctx context.Context, path string, opts Options) (*SQLiteStore, error) {
-	dsn, err := sqliteDSN(path)
+	dsn, err := sqliteDSN(path, dsnPragmas)
 	if err != nil {
 		return nil, fmt.Errorf("logbook: open %s: %w", path, err)
 	}
@@ -86,8 +86,8 @@ func Open(ctx context.Context, path string, opts Options) (*SQLiteStore, error) 
 	return &SQLiteStore{db: db, opts: opts, now: time.Now}, nil
 }
 
-// sqliteDSN builds a file: URI for path with the store's connection pragmas.
-func sqliteDSN(path string) (string, error) {
+// sqliteDSN builds a file: URI for path with query as its parameters.
+func sqliteDSN(path, query string) (string, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return "", fmt.Errorf("resolve path: %w", err)
@@ -97,7 +97,7 @@ func sqliteDSN(path string) (string, error) {
 		// Windows drive paths ("C:/x") need a leading slash in a file URI.
 		slashed = "/" + slashed
 	}
-	u := url.URL{Scheme: "file", Path: slashed, RawQuery: dsnPragmas}
+	u := url.URL{Scheme: "file", Path: slashed, RawQuery: query}
 	return u.String(), nil
 }
 
