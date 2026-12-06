@@ -96,8 +96,9 @@ highlight = true
 | In a DXCC entity you haven't worked in this mode class (phone, CW or digital) | Cyan background |
 
 The DXCC colors win over the others: a call in an entity new on this band is
-orange even if you've worked the call before. See [Awards]({{< relref "/docs/using/awards.md" >}})
-for what counts.
+orange even if you've worked the call before. The New QSO screen's
+[worked-before panel]({{< relref "/docs/using/new-qso.md" >}}) explains
+the mode classes.
 
 To change the colors, use `"#rrggbb"`, or `""` to keep WSJT-X's own:
 

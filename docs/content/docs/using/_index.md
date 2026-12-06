@@ -19,4 +19,3 @@ index, reading and entering QSOs, and the keys for each screen.
 - [Mouse]({{< relref "/docs/using/mouse.md" >}})
 - [Colors]({{< relref "/docs/using/colors.md" >}})
 - [Logbook and backups]({{< relref "/docs/using/logbook.md" >}})
-- [Awards]({{< relref "/docs/using/awards.md" >}})
