@@ -65,8 +65,8 @@ func BackupFile(ctx context.Context, path, dest string) (err error) {
 	}()
 	// A read-only open of a missing file fails with a vaguer error; check
 	// first so the user is told the logbook is not there.
-	if _, err := os.Stat(path); err != nil {
-		return err
+	if _, statErr := os.Stat(path); statErr != nil {
+		return statErr
 	}
 	dsn, err := sqliteDSN(path, readOnlyPragmas)
 	if err != nil {
