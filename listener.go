@@ -35,7 +35,8 @@ const (
 // imported into store with the listener's tags, and the UI is sent
 // tui.LogbookChanged when the QSO is new. When cfg.Highlight is set, the
 // calls the sender decodes are highlighted in it by how they stand in
-// store. Problems are logged to logger and never stop the app: a listener
+// store, and, when info has a DXCC lookup, by what a QSO with them would
+// add toward DXCC. Problems are logged to logger and never stop the app: a listener
 // that can't start returns at once, one with bad highlight colors runs
 // without highlighting, and one that receives a bad packet, fails to store
 // a QSO or fails to highlight a call keeps running.
@@ -57,7 +58,11 @@ func runListener(ctx context.Context, name string, cfg config.Listener, store lo
 		if err != nil {
 			logger.Error("listener highlighting off", "err", err)
 		} else {
-			hl = highlight.New(store, scheme, highlightTTL)
+			var opts []highlight.Option
+			if info.DXCC != nil {
+				opts = append(opts, highlight.WithDXCC(info.DXCC))
+			}
+			hl = highlight.New(store, scheme, highlightTTL, opts...)
 		}
 	}
 	logger.Info("listener starting", "protocol", cfg.Protocol, "address", cfg.Address, "interface", cfg.Interface, "highlight", hl != nil)
@@ -164,7 +169,7 @@ func highlightListenerEvent(ctx context.Context, logger *slog.Logger, hl *highli
 
 // highlightScheme returns the highlight colors c configures.
 func highlightScheme(c config.HighlightColors) (highlight.Scheme, error) {
-	scheme := make(highlight.Scheme, 3)
+	scheme := make(highlight.Scheme, 6)
 	for _, s := range []struct {
 		status highlight.Status
 		colors config.HighlightColor
@@ -172,6 +177,9 @@ func highlightScheme(c config.HighlightColors) (highlight.Scheme, error) {
 		{highlight.StatusNew, c.New},
 		{highlight.StatusWorked, c.Worked},
 		{highlight.StatusWorkedBandMode, c.WorkedBandMode},
+		{highlight.StatusNewEntity, c.NewEntity},
+		{highlight.StatusNewEntityBand, c.NewEntityBand},
+		{highlight.StatusNewEntityMode, c.NewEntityMode},
 	} {
 		bg, err := config.ParseColor(s.colors.Background)
 		if err != nil {

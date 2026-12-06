@@ -573,6 +573,9 @@ background = "#00FF00"
 [listeners.wsjtx.colors.worked]
 background = ""
 foreground = "#123456"
+[listeners.wsjtx.colors.new_entity]
+background = ""
+foreground = "#abcdef"
 `,
 			want: map[string]Listener{"wsjtx": {
 				Protocol: ProtocolWSJTX, Address: DefaultListenerAddress, Highlight: true,
@@ -580,6 +583,9 @@ foreground = "#123456"
 					New:            HighlightColor{Background: "#00FF00", Foreground: DefaultHighlightColors.New.Foreground},
 					Worked:         HighlightColor{Foreground: "#123456"},
 					WorkedBandMode: DefaultHighlightColors.WorkedBandMode,
+					NewEntity:      HighlightColor{Foreground: "#abcdef"},
+					NewEntityBand:  DefaultHighlightColors.NewEntityBand,
+					NewEntityMode:  DefaultHighlightColors.NewEntityMode,
 				},
 			}},
 		},

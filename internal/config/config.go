@@ -135,6 +135,15 @@ type HighlightColors struct {
 	// WorkedBandMode is for a call with a QSO on the sender's band and
 	// mode.
 	WorkedBandMode HighlightColor `mapstructure:"worked_band_mode" toml:"worked_band_mode"`
+	// NewEntity is for a call in a DXCC entity with no QSOs in the
+	// logbook: an all-time new one.
+	NewEntity HighlightColor `mapstructure:"new_entity" toml:"new_entity"`
+	// NewEntityBand is for a call in a DXCC entity with QSOs, but none on
+	// the sender's band.
+	NewEntityBand HighlightColor `mapstructure:"new_entity_band" toml:"new_entity_band"`
+	// NewEntityMode is for a call in a DXCC entity with QSOs, but none in
+	// the class (phone, CW or digital) of the sender's mode.
+	NewEntityMode HighlightColor `mapstructure:"new_entity_mode" toml:"new_entity_mode"`
 }
 
 // HighlightColor is one status's highlight colors, each "#rrggbb", or ""
@@ -146,11 +155,16 @@ type HighlightColor struct {
 
 // DefaultHighlightColors are a highlighting listener's colors: a pale
 // yellow background for a call worked before, and gray text for one
-// worked on the band and mode, which is a duplicate. New calls are not
+// worked on the band and mode, which is a duplicate; pink for a call in a
+// DXCC entity never worked, orange for one in an entity not worked on the
+// band, and cyan for one not worked in the mode's class. New calls are not
 // highlighted, as WSJT-X marks them itself.
 var DefaultHighlightColors = HighlightColors{
 	Worked:         HighlightColor{Background: "#fff59d"},
 	WorkedBandMode: HighlightColor{Foreground: "#9e9e9e"},
+	NewEntity:      HighlightColor{Background: "#f48fb1"},
+	NewEntityBand:  HighlightColor{Background: "#ffcc80"},
+	NewEntityMode:  HighlightColor{Background: "#80deea"},
 }
 
 // UI is the [ui] table, which configures how the TUI looks.

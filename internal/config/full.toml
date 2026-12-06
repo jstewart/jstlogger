@@ -101,3 +101,15 @@ background = "auto"   # "auto" | "dark" | "light"; auto asks the terminal and as
 # [listeners.wsjtx.colors.new]     # Never worked; not highlighted by default
 # background = ""
 # foreground = ""
+#
+# [listeners.wsjtx.colors.new_entity]       # DXCC entity never worked (ATNO)
+# background = "#f48fb1"
+# foreground = ""
+#
+# [listeners.wsjtx.colors.new_entity_band]  # DXCC entity not worked on this band
+# background = "#ffcc80"
+# foreground = ""
+#
+# [listeners.wsjtx.colors.new_entity_mode]  # DXCC entity not worked in this mode's class
+# background = "#80deea"
+# foreground = ""
