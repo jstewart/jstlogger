@@ -1,6 +1,8 @@
 // Package highlight decides how a program such as WSJT-X should highlight
 // the calls it decodes: by whether the logbook has QSOs with the call, and
-// whether any are on the band and mode the program is on. It caches what
+// whether any are on the band and mode the program is on, and, given a
+// DXCC lookup, by whether the call's DXCC entity would be an all-time new
+// one, or new on the band or in the mode's class. It caches what
 // it looks up, and tracks what it told each program, so a busy band costs
 // neither a logbook query nor a packet for every decode. The package knows
 // nothing about the network or the protocol the program speaks.
@@ -15,7 +17,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jstewart/jstlogger/internal/awards"
 	"github.com/jstewart/jstlogger/internal/callsign"
+	"github.com/jstewart/jstlogger/internal/dxcc"
 	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
@@ -31,6 +35,16 @@ const (
 	// StatusWorkedBandMode means the logbook has a QSO with the call on the band
 	// and mode the program is on.
 	StatusWorkedBandMode
+	// StatusNewEntity means the logbook has no QSO with the call's DXCC
+	// entity: an all-time new one.
+	StatusNewEntity
+	// StatusNewEntityBand means the logbook has QSOs with the call's DXCC
+	// entity, but none on the band the program is on.
+	StatusNewEntityBand
+	// StatusNewEntityMode means the logbook has QSOs with the call's DXCC
+	// entity, but none in the class (phone, CW or digital) of the mode the
+	// program is on.
+	StatusNewEntityMode
 )
 
 // String returns the status's name, as the config spells it.
@@ -42,6 +56,12 @@ func (s Status) String() string {
 		return "worked"
 	case StatusWorkedBandMode:
 		return "worked_band_mode"
+	case StatusNewEntity:
+		return "new_entity"
+	case StatusNewEntityBand:
+		return "new_entity_band"
+	case StatusNewEntityMode:
+		return "new_entity_mode"
 	}
 	return fmt.Sprintf("Status(%d)", int(s))
 }
@@ -59,9 +79,27 @@ func (c Colors) IsZero() bool { return c.Background == nil && c.Foreground == ni
 // highlighted.
 type Scheme map[Status]Colors
 
-// Counter counts the QSOs matching an expression; logbook.Store is one.
-type Counter interface {
+// Store counts the QSOs matching an expression, and groups them into
+// award slots; logbook.Store is one.
+type Store interface {
 	Count(ctx context.Context, e logbook.Expr) (int, error)
+	awards.Slotter
+}
+
+// EntityLookup resolves callsigns to DXCC entities; *dxcc.Table is one.
+type EntityLookup interface {
+	Lookup(call string) (dxcc.Entity, bool)
+}
+
+// Option configures a Highlighter.
+type Option func(*Highlighter)
+
+// WithDXCC has a Highlighter look up the DXCC entity of each call in l,
+// and highlight it by what a QSO with it would add toward DXCC. The DXCC
+// statuses come before the call's own, except that one the scheme gives
+// no colors leaves the call's own.
+func WithDXCC(l EntityLookup) Option {
+	return func(h *Highlighter) { h.entities = l }
 }
 
 // Client identifies a program that sends decodes: its client ID and the
@@ -79,9 +117,13 @@ type Highlight struct {
 }
 
 // lookup is what a status is looked up for: the base callsign, the band
-// and the mode, "" when unknown.
+// and the mode, "" when unknown, and the call's DXCC entity code, 0 when
+// it has none or is not looked up. The entity is part of the lookup as
+// calls with one base callsign can be in different entities, such as
+// K1ABC and VE3/K1ABC.
 type lookup struct {
 	call, band, mode string
+	entity           int
 }
 
 // cached is a looked-up status and when it expires.
@@ -121,20 +163,22 @@ const clientIdle = 10
 // Highlighter decides which highlights to send to the programs that send
 // it decodes. It is not safe for concurrent use.
 type Highlighter struct {
-	store   Counter
-	scheme  Scheme
-	ttl     time.Duration
-	now     func() time.Time
-	cache   map[lookup]cached
-	clients map[Client]*client
+	store Store
+	// entities looks up the DXCC entity of a call; nil looks up none.
+	entities EntityLookup
+	scheme   Scheme
+	ttl      time.Duration
+	now      func() time.Time
+	cache    map[lookup]cached
+	clients  map[Client]*client
 }
 
 // New returns a Highlighter that looks calls up in store and highlights
 // them with scheme. A status it looks up is kept for ttl, and a highlight
 // it sent is sent again after ttl, in case the program restarted and lost
 // it.
-func New(store Counter, scheme Scheme, ttl time.Duration) *Highlighter {
-	return &Highlighter{
+func New(store Store, scheme Scheme, ttl time.Duration, opts ...Option) *Highlighter {
+	h := &Highlighter{
 		store:   store,
 		scheme:  scheme,
 		ttl:     ttl,
@@ -142,6 +186,10 @@ func New(store Counter, scheme Scheme, ttl time.Duration) *Highlighter {
 		cache:   make(map[lookup]cached),
 		clients: make(map[Client]*client),
 	}
+	for _, opt := range opts {
+		opt(h)
+	}
+	return h
 }
 
 // Status records that c is on the dial frequency dialHz in mode. When the
@@ -196,18 +244,22 @@ func (h *Highlighter) Decode(ctx context.Context, c Client, message string) (Hig
 	return Highlight{Call: call, Colors: colors}, true, nil
 }
 
-// Logged forgets what is known of call, which was just logged, so its
-// next decode is looked up again and its highlight updated.
+// Logged forgets what is known of call, which was just logged, and of the
+// calls in its DXCC entity, so their next decode is looked up again and
+// their highlight updated.
 func (h *Highlighter) Logged(call string) {
-	base := callsign.Base(call)
+	base, entity := callsign.Base(call), h.entityOf(call)
+	affected := func(base2 string, entity2 int) bool {
+		return base2 == base || entity != 0 && entity2 == entity
+	}
 	for k := range h.cache {
-		if k.call == base {
+		if affected(k.call, k.entity) {
 			delete(h.cache, k)
 		}
 	}
 	for _, cl := range h.clients {
 		for c, s := range cl.sent {
-			if callsign.Base(c) == base {
+			if affected(callsign.Base(c), h.entityOf(c)) {
 				s.expires = time.Time{}
 				cl.sent[c] = s
 			}
@@ -251,7 +303,7 @@ func (h *Highlighter) pruneSent(cl *client, now time.Time) {
 // mode, from the cache when it has an unexpired one. A failed lookup is
 // not cached.
 func (h *Highlighter) statusOf(ctx context.Context, call, band, mode string) (Status, error) {
-	k := lookup{call: callsign.Base(call), band: band, mode: mode}
+	k := lookup{call: callsign.Base(call), band: band, mode: mode, entity: h.entityOf(call)}
 	now := h.now()
 	if c, ok := h.cache[k]; ok && now.Before(c.expires) {
 		return c.status, nil
@@ -271,8 +323,49 @@ func (h *Highlighter) statusOf(ctx context.Context, call, band, mode string) (St
 	return status, nil
 }
 
-// look looks k up in the logbook.
+// entityOf returns the DXCC entity code of call, or 0 when it is in none
+// or h has no DXCC lookup.
+func (h *Highlighter) entityOf(call string) int {
+	if h.entities == nil {
+		return 0
+	}
+	e, ok := h.entities.Lookup(call)
+	if !ok {
+		return 0
+	}
+	return e.DXCC
+}
+
+// look looks k up in the logbook: the call's status, then, unless the call
+// is a duplicate on the band and mode, what a QSO would add toward DXCC
+// for its entity. The first DXCC status that has colors wins over the
+// call's.
 func (h *Highlighter) look(ctx context.Context, k lookup) (Status, error) {
+	status, err := h.lookCall(ctx, k)
+	if err != nil || k.entity == 0 || status == StatusWorkedBandMode {
+		return status, err
+	}
+	alert, err := awards.CheckDXCC(ctx, h.store, k.entity, k.band, k.mode, 0)
+	if err != nil {
+		return StatusNew, err
+	}
+	for _, d := range []struct {
+		on     bool
+		status Status
+	}{
+		{alert.NewEntity, StatusNewEntity},
+		{alert.NewBand, StatusNewEntityBand},
+		{alert.NewMode, StatusNewEntityMode},
+	} {
+		if d.on && !h.scheme[d.status].IsZero() {
+			return d.status, nil
+		}
+	}
+	return status, nil
+}
+
+// lookCall looks up how the call of k stands in the logbook.
+func (h *Highlighter) lookCall(ctx context.Context, k lookup) (Status, error) {
 	call := logbook.CallBaseIs{Call: k.call}
 	n, err := h.store.Count(ctx, call)
 	if err != nil {

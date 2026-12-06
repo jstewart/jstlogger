@@ -521,11 +521,17 @@ func TestValidateListeners(t *testing.T) {
 				New:            HighlightColor{Background: "green"},
 				Worked:         HighlightColor{Foreground: "#12345"},
 				WorkedBandMode: HighlightColor{Background: "#gggggg"},
+				NewEntity:      HighlightColor{Background: "pink"},
+				NewEntityBand:  HighlightColor{Foreground: "#ffcc8"},
+				NewEntityMode:  HighlightColor{Background: "cyan"},
 			}},
 			wantKeys: []string{
 				"listeners.wsjtx.colors.new.background",
 				"listeners.wsjtx.colors.worked.foreground",
 				"listeners.wsjtx.colors.worked_band_mode.background",
+				"listeners.wsjtx.colors.new_entity.background",
+				"listeners.wsjtx.colors.new_entity_band.foreground",
+				"listeners.wsjtx.colors.new_entity_mode.background",
 			},
 		},
 		{

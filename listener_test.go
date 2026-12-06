@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -405,7 +406,9 @@ func TestRunListenerHighlightsLoggedCall(t *testing.T) {
 	addr := freeUDPAddr(t)
 	send, _ := recordSends()
 	cfg := config.Listener{Protocol: "wsjtx", Address: addr, Highlight: true, Colors: config.DefaultHighlightColors}
-	startListener(t, "wsjtx", cfg, store, callinfo.Looker{DXCC: dxcc.Default(), Logbook: store}, slog.New(slog.DiscardHandler), send)
+	// Without a DXCC lookup, K1AB is not highlighted as an all-time new
+	// entity.
+	startListener(t, "wsjtx", cfg, store, callinfo.Looker{Logbook: store}, slog.New(slog.DiscardHandler), send)
 
 	wsjtx := newFakeWSJTX(t, addr)
 	// A new call isn't highlighted by default, so nothing comes back
@@ -417,6 +420,38 @@ func TestRunListenerHighlightsLoggedCall(t *testing.T) {
 		wsjtx.send(wsjtxDecode("WSJT-X", "W1XYZ K1AB RR73"))
 		return wsjtx.read(50*time.Millisecond) != nil
 	}, 3*time.Second, 10*time.Millisecond)
+}
+
+func TestRunListenerHighlightsNewEntity(t *testing.T) {
+	store := openTestLogbook(t)
+	// Canada worked on 20m FT8, but not on 40m.
+	q := logbook.QSO{Call: "VE3XYZ", StartUTC: time.Date(2026, 11, 23, 13, 1, 2, 0, time.UTC), Band: "20m", Mode: "FT8",
+		DXCC: sql.Null[int]{V: 1, Valid: true}}
+	_, err := store.Import(t.Context(), []logbook.QSO{q}, nil)
+	require.NoError(t, err)
+	addr := freeUDPAddr(t)
+	send, _ := recordSends()
+	cfg := config.Listener{Protocol: "wsjtx", Address: addr, Highlight: true, Colors: config.DefaultHighlightColors}
+	startListener(t, "wsjtx", cfg, store, callinfo.Looker{DXCC: dxcc.Default()}, slog.New(slog.DiscardHandler), send)
+
+	wsjtx := newFakeWSJTX(t, addr)
+	var reply []byte
+	require.Eventually(t, func() bool {
+		wsjtx.send(wsjtxStatus("WSJT-X", 14_074_000, "FT8"))
+		wsjtx.send(wsjtxDecode("WSJT-X", "CQ JA1ABC PM95"))
+		reply = wsjtx.read(50 * time.Millisecond)
+		return reply != nil
+	}, 3*time.Second, 10*time.Millisecond)
+	pink, err := config.ParseColor(config.DefaultHighlightColors.NewEntity.Background)
+	require.NoError(t, err)
+	assert.Equal(t, listener.WSJTXHighlightCallsign("WSJT-X", "JA1ABC", pink, nil, false), reply, "Japan is an all-time new one")
+
+	wsjtx.send(wsjtxStatus("WSJT-X", 7_074_000, "FT8"))
+	wsjtx.send(wsjtxDecode("WSJT-X", "CQ VE1ABC FN74"))
+	orange, err := config.ParseColor(config.DefaultHighlightColors.NewEntityBand.Background)
+	require.NoError(t, err)
+	assert.Equal(t, listener.WSJTXHighlightCallsign("WSJT-X", "VE1ABC", orange, nil, false), wsjtx.read(3*time.Second),
+		"Canada is new on 40m")
 }
 
 func TestRunListenerWithoutHighlightDoesNotReply(t *testing.T) {
@@ -448,6 +483,9 @@ func TestHighlightScheme(t *testing.T) {
 		highlight.StatusNew:            {Background: color.RGBA{G: 0xff, A: 0xff}, Foreground: color.RGBA{A: 0xff}},
 		highlight.StatusWorked:         {},
 		highlight.StatusWorkedBandMode: {Foreground: color.RGBA{R: 0x80, G: 0x80, B: 0x80, A: 0xff}},
+		highlight.StatusNewEntity:      {},
+		highlight.StatusNewEntityBand:  {},
+		highlight.StatusNewEntityMode:  {},
 	}, scheme)
 
 	_, err = highlightScheme(config.HighlightColors{Worked: config.HighlightColor{Background: "yellow"}})

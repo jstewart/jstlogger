@@ -271,6 +271,9 @@ func applyHighlightDefaults(v *viper.Viper, key string, c *HighlightColors) {
 		{"new", &c.New, DefaultHighlightColors.New},
 		{"worked", &c.Worked, DefaultHighlightColors.Worked},
 		{"worked_band_mode", &c.WorkedBandMode, DefaultHighlightColors.WorkedBandMode},
+		{"new_entity", &c.NewEntity, DefaultHighlightColors.NewEntity},
+		{"new_entity_band", &c.NewEntityBand, DefaultHighlightColors.NewEntityBand},
+		{"new_entity_mode", &c.NewEntityMode, DefaultHighlightColors.NewEntityMode},
 	} {
 		if !v.IsSet(key + s.name + ".background") {
 			s.c.Background = s.defaults.Background

@@ -271,6 +271,9 @@ func validateHighlightColors(prefix string, c HighlightColors) []error {
 		{"new", c.New},
 		{"worked", c.Worked},
 		{"worked_band_mode", c.WorkedBandMode},
+		{"new_entity", c.NewEntity},
+		{"new_entity_band", c.NewEntityBand},
+		{"new_entity_mode", c.NewEntityMode},
 	} {
 		for _, f := range []struct{ name, value string }{
 			{"background", s.c.Background},

@@ -233,6 +233,21 @@ func (mr *MockStoreMockRecorder) Search(ctx, within, match, sort, from, backward
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Search", reflect.TypeOf((*MockStore)(nil).Search), ctx, within, match, sort, from, backward)
 }
 
+// Slots mocks base method.
+func (m *MockStore) Slots(ctx context.Context, e logbook.Expr) ([]logbook.Slot, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Slots", ctx, e)
+	ret0, _ := ret[0].([]logbook.Slot)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Slots indicates an expected call of Slots.
+func (mr *MockStoreMockRecorder) Slots(ctx, e any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Slots", reflect.TypeOf((*MockStore)(nil).Slots), ctx, e)
+}
+
 // Tag mocks base method.
 func (m *MockStore) Tag(ctx context.Context, qsoIDs []int64, tags ...string) error {
 	m.ctrl.T.Helper()

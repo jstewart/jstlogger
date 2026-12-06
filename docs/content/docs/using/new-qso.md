@@ -37,7 +37,14 @@ As you type, jstlogger fills in what it can:
   [callbook]({{< relref "/docs/integrations/callbook.md" >}}), or from your
   last QSO with the station.
 - **Worked before**: a panel lists your recent QSOs with the station and
-  tells you if it's a `new call`, `new band` or `new mode`.
+  tells you if it's a `new call`, `new band` or `new mode`. It also flags a
+  QSO that would add to your DXCC: `ATNO` for an entity you've never
+  worked (an all-time new one), `new DXCC band` for an entity you haven't
+  worked on this band, and `new DXCC mode` for one you haven't worked in
+  this kind of mode. The kinds are phone (SSB, AM, FM, digital voice and
+  the image modes such as SSTV), CW, and digital (everything else, such as
+  FT8 and RTTY). For your award totals, use
+  [LoTW]({{< relref "/docs/integrations/lotw-eqsl.md" >}}).
 
 Anything you type yourself is never overwritten.
 

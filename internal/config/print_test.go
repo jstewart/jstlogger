@@ -82,6 +82,8 @@ func TestWriteTOMLRoundTrip(t *testing.T) {
 					New:            HighlightColor{Background: "#00ff00"},
 					Worked:         DefaultHighlightColors.Worked,
 					WorkedBandMode: HighlightColor{},
+					NewEntity:      DefaultHighlightColors.NewEntity,
+					NewEntityBand:  HighlightColor{Foreground: "#000000"},
 				}},
 			}
 			return c
