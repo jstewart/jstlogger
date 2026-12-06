@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/jstewart/jstlogger/internal/qsoentry"
+	"github.com/jstewart/jstlogger/internal/testenv"
 )
 
 // editorKey opens the focused field in the editor.
@@ -23,7 +24,7 @@ var editorKey = keyPress('g', tea.ModCtrl)
 func newEditorModel(t *testing.T, visual string) (Model, string) {
 	t.Helper()
 	dir := t.TempDir()
-	t.Setenv("TMPDIR", dir)
+	testenv.SetTempDir(t, dir)
 	m := newEntryModel(t, newEntryStore(t, nil))
 	m.getenv = func(k string) string {
 		if k == "VISUAL" {

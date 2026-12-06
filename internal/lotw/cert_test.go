@@ -9,6 +9,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/jstewart/jstlogger/internal/testenv"
 )
 
 func TestLoadCert(t *testing.T) {
@@ -165,7 +167,7 @@ func TestLoadCerts(t *testing.T) {
 
 	t.Run("tilde expansion", func(t *testing.T) {
 		home := t.TempDir()
-		t.Setenv("HOME", home)
+		testenv.SetHome(t, home)
 		p := writeP12(t, home, "home.p12", defaultSpec("W1AW"), "", 0o600)
 		certs, err := LoadCerts(map[string]string{"W1AW": "~/home.p12"}, "")
 		require.NoError(t, err)

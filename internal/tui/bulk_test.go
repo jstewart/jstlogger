@@ -12,6 +12,7 @@ import (
 	"github.com/jstewart/jstlogger/internal/adif"
 	"github.com/jstewart/jstlogger/internal/logbook"
 	"github.com/jstewart/jstlogger/internal/pattern"
+	"github.com/jstewart/jstlogger/internal/testenv"
 )
 
 var (
@@ -314,7 +315,7 @@ func TestBulkSaveVersion(t *testing.T) {
 
 func TestBulkSaveHome(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	m, _ := newBulkModel(t, 5)
 
 	m = press(t, m, prefixKey, bulkSaveKey)
