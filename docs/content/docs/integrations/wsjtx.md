@@ -133,6 +133,8 @@ Good to know:
 - A QSO you just logged changes the call's color the next time it's
   decoded, within about two minutes.
 - Portable calls count as the home call, so `K1ABC/P` counts as `K1ABC`.
+  The DXCC colors go by where the station is, though: `VE3/K1ABC` is in
+  Canada.
 - If GridTracker2 already highlights calls for you, leave this off so the
   two don't fight over the colors.
 
