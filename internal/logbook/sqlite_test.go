@@ -417,7 +417,13 @@ func TestSQLiteStoreAddRejectsPromotedField(t *testing.T) {
 }
 
 func TestSQLiteStoreReopenKeepsData(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "dir with space?#", "logbook.db")
+	// Characters that are special in a SQLite URI. Windows doesn't allow ?
+	// in a file name.
+	name := "dir with space#%?"
+	if runtime.GOOS == "windows" {
+		name = "dir with space#%"
+	}
+	path := filepath.Join(t.TempDir(), name, "logbook.db")
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
 	ctx := t.Context()
 
