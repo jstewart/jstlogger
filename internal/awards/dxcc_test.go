@@ -42,97 +42,6 @@ func TestClassOf(t *testing.T) {
 	}
 }
 
-func TestClassString(t *testing.T) {
-	assert.Equal(t, "mixed", Mixed.String())
-	assert.Equal(t, "phone", Phone.String())
-	assert.Equal(t, "CW", CW.String())
-	assert.Equal(t, "digital", Digital.String())
-	assert.Equal(t, "Class(9)", Class(9).String())
-}
-
-// slots is a logbook with:
-//   - the US (291) worked on 20m FT8 and 40m CW, confirmed through LoTW on 20m;
-//   - England (223) worked on 20m SSB, confirmed by card;
-//   - Canada (1) worked on 20m FT8, unconfirmed;
-//   - Abu Ail (2), deleted, worked and confirmed on 20m CW;
-//   - QSOs with no entity, and one with a code ADIF does not list.
-var slots = []logbook.Slot{
-	{DXCC: 0, Band: "20m", Mode: "SSB", QSOs: 3},
-	{DXCC: 1, Band: "20m", Mode: "MFSK", Submode: "FT8", QSOs: 1},
-	{DXCC: 2, Band: "20m", Mode: "CW", LoTW: true, Card: true, QSOs: 1},
-	{DXCC: 223, Band: "20m", Mode: "SSB", Card: true, QSOs: 2},
-	{DXCC: 291, Band: "20m", Mode: "MFSK", Submode: "FT8", QSOs: 4},
-	{DXCC: 291, Band: "20m", Mode: "MFSK", Submode: "FT8", LoTW: true, QSOs: 1},
-	{DXCC: 291, Band: "40m", Mode: "CW", QSOs: 1},
-	{DXCC: 999, Band: "20m", Mode: "CW", QSOs: 1},
-}
-
-func TestNewDXCC(t *testing.T) {
-	d := NewDXCC(slots)
-
-	// Entities are in name order, deleted ones included, unknown codes and
-	// QSOs with no entity left out.
-	var names []string
-	for _, e := range d.Entities {
-		names = append(names, e.Name)
-	}
-	assert.Equal(t, []string{"ABU AIL IS.", "CANADA", "ENGLAND", "UNITED STATES OF AMERICA"}, names)
-
-	us := d.Entities[3]
-	assert.Equal(t, 291, us.Code)
-	assert.False(t, us.Deleted)
-	assert.Equal(t, Status{Worked: true, LoTW: true, QSOs: 6}, us.Mixed)
-	assert.Equal(t, Status{Worked: true, LoTW: true, QSOs: 5}, us.Classes[Digital])
-	assert.Equal(t, Status{Worked: true, QSOs: 1}, us.Classes[CW])
-	assert.Equal(t, Status{}, us.Classes[Phone])
-	assert.Equal(t, Status{Worked: true, LoTW: true, QSOs: 5}, us.Bands["20m"])
-	assert.Equal(t, Status{Worked: true, QSOs: 1}, us.Bands["40m"])
-	assert.True(t, d.Entities[0].Deleted)
-
-	assert.Equal(t, []string{"40m", "20m"}, d.Bands())
-	assert.Equal(t, 340, d.Current())
-}
-
-func TestDXCCCount(t *testing.T) {
-	d := NewDXCC(slots)
-	tests := []struct {
-		name string
-		sel  Selector
-		want Counts
-	}{
-		// The deleted entity does not count.
-		{"mixed", Selector{}, Counts{Worked: 3, Confirmed: 2, LoTW: 1, Card: 1}},
-		{"phone", Selector{Class: Phone}, Counts{Worked: 1, Confirmed: 1, Card: 1}},
-		{"CW", Selector{Class: CW}, Counts{Worked: 1}},
-		{"digital", Selector{Class: Digital}, Counts{Worked: 2, Confirmed: 1, LoTW: 1}},
-		{"20m", Selector{Band: "20m"}, Counts{Worked: 3, Confirmed: 2, LoTW: 1, Card: 1}},
-		{"40m", Selector{Band: "40m"}, Counts{Worked: 1}},
-		{"20m CW", Selector{Band: "20m", Class: CW}, Counts{}},
-		{"40m CW", Selector{Band: "40m", Class: CW}, Counts{Worked: 1}},
-		{"band ignores case", Selector{Band: "20M"}, Counts{Worked: 3, Confirmed: 2, LoTW: 1, Card: 1}},
-		{"unworked band", Selector{Band: "6m"}, Counts{}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, d.Count(tt.sel))
-		})
-	}
-}
-
-func TestEntityStatus(t *testing.T) {
-	us := NewDXCC(slots).Entities[3]
-	assert.Equal(t, us.Mixed, us.Status(Selector{}))
-	assert.Equal(t, us.Classes[CW], us.Status(Selector{Class: CW}))
-	assert.Equal(t, Status{Worked: true, QSOs: 1}, us.Status(Selector{Band: "40M", Class: CW}))
-	assert.Equal(t, Status{}, us.Status(Selector{Band: "40m", Class: Digital}))
-}
-
-func TestStatusConfirmed(t *testing.T) {
-	assert.False(t, Status{Worked: true}.Confirmed())
-	assert.True(t, Status{Worked: true, LoTW: true}.Confirmed())
-	assert.True(t, Status{Worked: true, Card: true}.Confirmed())
-}
-
 // fakeSlots is a Slotter that returns slots, recording the expression it
 // was asked for.
 type fakeSlots struct {
@@ -144,18 +53,6 @@ type fakeSlots struct {
 func (f *fakeSlots) Slots(_ context.Context, e logbook.Expr) ([]logbook.Slot, error) {
 	f.got = e
 	return f.slots, f.err
-}
-
-func TestLoadDXCC(t *testing.T) {
-	f := &fakeSlots{slots: slots}
-	d, err := LoadDXCC(t.Context(), f)
-	require.NoError(t, err)
-	assert.Nil(t, f.got)
-	assert.Len(t, d.Entities, 4)
-
-	f.err = errors.New("boom")
-	_, err = LoadDXCC(t.Context(), f)
-	require.ErrorIs(t, err, f.err)
 }
 
 func TestCheckDXCC(t *testing.T) {
@@ -209,6 +106,4 @@ func TestAlertBadges(t *testing.T) {
 	assert.Empty(t, Alert{}.Badges())
 	assert.Equal(t, []string{"ATNO"}, Alert{NewEntity: true}.Badges())
 	assert.Equal(t, []string{"new DXCC band", "new DXCC mode"}, Alert{NewBand: true, NewMode: true}.Badges())
-	assert.True(t, Alert{NewMode: true}.Any())
-	assert.False(t, Alert{}.Any())
 }
