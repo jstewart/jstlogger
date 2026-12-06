@@ -20,3 +20,5 @@ Step-by-step recipes for everyday operating.
   only the QSOs outside your own country or continent.
 - [Exporting QSOs]({{< relref "/docs/workflows/exporting.md" >}}): mark
   QSOs and save them to an ADIF file, or export by tag.
+- [Following up on QSLs]({{< relref "/docs/workflows/qsl.md" >}}): find the
+  QSOs you haven't sent a QSL for, or that aren't confirmed yet.
