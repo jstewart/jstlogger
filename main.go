@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -37,8 +38,26 @@ import (
 )
 
 // version is the program version, overridden at build time with
-// -ldflags "-X main.version=...".
+// -ldflags "-X main.version=...". When it is left as "dev", main replaces it
+// with the module version from the build info, so a binary built by
+// go install reports the version it was installed at.
 var version = "dev"
+
+// buildVersion returns set unless it is "dev", the default when -ldflags
+// did not set the version. Then it returns the main module's version from
+// the build info that read returns, or set when there is no build info or
+// it records no version, as in a test binary or a plain go build outside a
+// version control checkout.
+func buildVersion(set string, read func() (*debug.BuildInfo, bool)) string {
+	if set != "dev" {
+		return set
+	}
+	info, ok := read()
+	if !ok || info.Main.Version == "" || info.Main.Version == "(devel)" {
+		return set
+	}
+	return info.Main.Version
+}
 
 // newTransport returns the transport for jstlogger's outgoing HTTP
 // requests, which names jstlogger and its version in their User-Agent.
@@ -275,6 +294,7 @@ type options struct {
 }
 
 func main() {
+	version = buildVersion(version, debug.ReadBuildInfo)
 	os.Exit(run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr))
 }
 

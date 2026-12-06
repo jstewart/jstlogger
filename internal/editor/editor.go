@@ -1,5 +1,5 @@
 // Package editor runs the user's text editor ($VISUAL, then $EDITOR, then
-// vi) on a temporary file so a long text value can be edited outside the
+// vi, or notepad on Windows) on a temporary file so a long text value can be edited outside the
 // app. It builds the command and handles the file; the caller runs the
 // command. It knows nothing about the terminal UI.
 package editor
@@ -10,14 +10,22 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 )
 
-// fallback is the editor used when neither $VISUAL nor $EDITOR is set.
-const fallback = "vi"
+// fallback returns the editor used on the operating system goos when
+// neither $VISUAL nor $EDITOR is set: notepad on Windows, which has no vi,
+// and vi everywhere else.
+func fallback(goos string) string {
+	if goos == "windows" {
+		return "notepad"
+	}
+	return "vi"
+}
 
 // Command returns the editor command and its arguments, taken from
-// $VISUAL, then $EDITOR, then vi. A variable holding only whitespace counts
+// $VISUAL, then $EDITOR, then vi (notepad on Windows). A variable holding only whitespace counts
 // as unset. The value is split into words with Split, so "code --wait"
 // gives ["code", "--wait"].
 func Command(getenv func(string) string) ([]string, error) {
@@ -32,7 +40,7 @@ func Command(getenv func(string) string) ([]string, error) {
 		}
 		return argv, nil
 	}
-	return []string{fallback}, nil
+	return []string{fallback(runtime.GOOS)}, nil
 }
 
 // Split splits s into words the way a POSIX shell would, without expanding

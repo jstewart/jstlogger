@@ -38,7 +38,7 @@ This logs four QSOs on 27 November 2026:
 ### Open your editor
 
 Press `A` in the index. Your text editor opens on an empty file (it uses
-`$VISUAL`, then `$EDITOR`, then `vi`).
+`$VISUAL`, then `$EDITOR`, then `vi`, or `notepad` on Windows).
 
 ### Type the QSOs
 

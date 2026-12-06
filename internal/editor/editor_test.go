@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -58,8 +59,8 @@ func TestCommand(t *testing.T) {
 		{name: "visual wins", env: map[string]string{"VISUAL": "code --wait", "EDITOR": "nano"}, want: []string{"code", "--wait"}},
 		{name: "editor when visual unset", env: map[string]string{"EDITOR": "nano"}, want: []string{"nano"}},
 		{name: "blank visual is unset", env: map[string]string{"VISUAL": "  ", "EDITOR": "nano"}, want: []string{"nano"}},
-		{name: "vi fallback", env: map[string]string{}, want: []string{"vi"}},
-		{name: "blank both falls back to vi", env: map[string]string{"VISUAL": "\t", "EDITOR": " "}, want: []string{"vi"}},
+		{name: "fallback", env: map[string]string{}, want: []string{fallback(runtime.GOOS)}},
+		{name: "blank both falls back", env: map[string]string{"VISUAL": "\t", "EDITOR": " "}, want: []string{fallback(runtime.GOOS)}},
 		{name: "unsplittable", env: map[string]string{"EDITOR": `vim "oops`}, wantErr: true},
 	}
 	for _, tt := range tests {
@@ -75,6 +76,12 @@ func TestCommand(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+func TestFallback(t *testing.T) {
+	assert.Equal(t, "notepad", fallback("windows"))
+	assert.Equal(t, "vi", fallback("linux"))
+	assert.Equal(t, "vi", fallback("darwin"))
 }
 
 func TestSingleLine(t *testing.T) {
