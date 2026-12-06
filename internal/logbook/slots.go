@@ -25,14 +25,23 @@ type Slot struct {
 	QSOs int
 }
 
-// slotsQuery groups the QSOs by what Slot holds. The confirmation columns
-// are built with qslStatusSQL from constants, never user input.
-var slotsQuery = func() string {
-	lotw, _, _ := qslStatusSQL("rcvd", ServiceLoTW)
-	card, _, _ := qslStatusSQL("rcvd", ServiceCard)
+// slotsSelect returns the SELECT ... FROM part of the slots query, which
+// groups the QSOs by what Slot holds, and the arguments of its
+// placeholders, which come before those of any WHERE clause. The
+// confirmation columns are built with qslStatusSQL from constants, never
+// user input.
+func slotsSelect() (string, []any, error) {
+	lotw, lotwArgs, err := qslStatusSQL("rcvd", ServiceLoTW)
+	if err != nil {
+		return "", nil, fmt.Errorf("lotw confirmation: %w", err)
+	}
+	card, cardArgs, err := qslStatusSQL("rcvd", ServiceCard)
+	if err != nil {
+		return "", nil, fmt.Errorf("card confirmation: %w", err)
+	}
 	return "SELECT COALESCE(dxcc, 0), band, mode, submode, " +
-		lotw + ", " + card + ", COUNT(*) FROM qso"
-}()
+		lotw + ", " + card + ", COUNT(*) FROM qso", append(lotwArgs, cardArgs...), nil
+}
 
 // Slots returns the slots of the QSOs matching e, ordered by DXCC entity,
 // band, mode, submode, LoTW and card, or an error wrapping
@@ -45,15 +54,19 @@ func (s *SQLiteStore) Slots(ctx context.Context, e Expr) ([]Slot, error) {
 	return out, nil
 }
 
+// slots runs the query Slots does, returning its errors unwrapped.
 func (s *SQLiteStore) slots(ctx context.Context, e Expr) (out []Slot, err error) {
-	conds, args, err := exprConds(e)
+	conds, whereArgs, err := exprConds(e)
 	if err != nil {
 		return nil, err
 	}
-	// qslStatusSQL's service arguments come first, as its conditions do.
-	args = append([]any{ServiceLoTW, ServiceCard}, args...)
+	query, args, err := slotsSelect()
+	if err != nil {
+		return nil, err
+	}
+	args = append(args, whereArgs...)
 	rows, err := s.db.QueryContext(ctx,
-		slotsQuery+where(conds)+" GROUP BY 1, 2, 3, 4, 5, 6 ORDER BY 1, 2, 3, 4, 5, 6", args...)
+		query+where(conds)+" GROUP BY 1, 2, 3, 4, 5, 6 ORDER BY 1, 2, 3, 4, 5, 6", args...)
 	if err != nil {
 		return nil, fmt.Errorf("query slots: %w", err)
 	}
