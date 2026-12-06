@@ -10,7 +10,8 @@ jstlogger:
 ~/.local/share/jstlogger/logbook.db
 ```
 
-(or under `$XDG_DATA_HOME` if you set that variable). It's a SQLite
+(or under `$XDG_DATA_HOME` if you set that variable). On Windows, `~` is
+your user folder, `C:\Users\<you>`. It's a SQLite
 database. To copy it safely, use [`--backup`](#backing-up-your-logbook)
 rather than copying the file yourself.
 
@@ -21,6 +22,8 @@ rather than copying the file yourself.
 path          = "/Users/me/Dropbox/logbook.db"   # keep the logbook somewhere else (a full path)
 distance_unit = "km"                     # "mi" (the default) or "km"
 ```
+
+On Windows, put the path in single quotes: `path = 'D:\Logs\logbook.db'`.
 
 ## Your QSOs are safe
 
