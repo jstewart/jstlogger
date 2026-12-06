@@ -13,16 +13,17 @@ func (l LoTW) Configured() bool {
 }
 
 // CertificatePaths returns l.Certificates with each callsign trimmed and
-// upper-cased, and a leading "~/" in each path replaced with $HOME, read
-// through getenv. Other paths are returned unchanged. It returns an error
-// when a path starts with "~/" and HOME is unset or empty.
+// upper-cased, and a leading "~/" in each path replaced with $HOME (or
+// %USERPROFILE% when HOME is unset), read through getenv. Other paths are
+// returned unchanged. It returns an error when a path starts with "~/" and
+// neither is set.
 func (l LoTW) CertificatePaths(getenv func(string) string) (map[string]string, error) {
 	paths := make(map[string]string, len(l.Certificates))
 	for call, path := range l.Certificates {
 		if rest, ok := strings.CutPrefix(path, "~/"); ok {
-			home := getenv("HOME")
+			home := homeDir(getenv)
 			if home == "" {
-				return nil, fmt.Errorf("expanding %s: $HOME is not set", path)
+				return nil, fmt.Errorf("expanding %s: neither $HOME nor %%USERPROFILE%% is set", path)
 			}
 			path = filepath.Join(home, rest)
 		}
