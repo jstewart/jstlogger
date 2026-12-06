@@ -1,7 +1,5 @@
 package dxcc
 
-import "slices"
-
 // entityNames is the ADIF 3.1.8 DXCC_Entity_Code enumeration, from the
 // enumerations_dxcc_entity_code export in ADIF's resources
 // (https://adif.org.uk/318/), with each entity's name as ADIF lists it.
@@ -420,40 +418,4 @@ var entityNames = map[int]string{
 func EntityName(code int) (string, bool) {
 	name, ok := entityNames[code]
 	return name, ok
-}
-
-// deleted holds the codes of the deleted entities in entityNames, the ones
-// marked "deleted" above: ARRL's DXCC list no longer counts them, though
-// QSOs made while they were current still count for them.
-var deleted = map[int]bool{
-	2: true, 8: true, 19: true, 23: true, 25: true, 26: true, 28: true,
-	30: true, 39: true, 42: true, 44: true, 55: true, 57: true, 58: true,
-	59: true, 67: true, 68: true, 81: true, 85: true, 93: true, 101: true,
-	102: true, 113: true, 115: true, 119: true, 127: true, 128: true,
-	134: true, 139: true, 151: true, 154: true, 155: true, 164: true,
-	178: true, 183: true, 184: true, 186: true, 193: true, 194: true,
-	196: true, 198: true, 200: true, 208: true, 210: true, 218: true,
-	220: true, 226: true, 228: true, 229: true, 231: true, 243: true,
-	244: true, 255: true, 258: true, 261: true, 264: true, 267: true,
-	268: true, 271: true, 307: true, 488: true, 493: true,
-}
-
-// Deleted reports whether code is a deleted DXCC entity, one that no
-// longer counts toward an award's current total. It reports false for
-// current entities and for codes ADIF does not list.
-func Deleted(code int) bool {
-	return deleted[code]
-}
-
-// CurrentEntities returns the codes of the current DXCC entities, the ones
-// ADIF lists that are not deleted, in ascending order.
-func CurrentEntities() []int {
-	codes := make([]int, 0, len(entityNames)-len(deleted))
-	for code := range entityNames {
-		if !deleted[code] {
-			codes = append(codes, code)
-		}
-	}
-	slices.Sort(codes)
-	return codes
 }
