@@ -36,10 +36,10 @@ const (
 // tui.LogbookChanged when the QSO is new. When cfg.Highlight is set, the
 // calls the sender decodes are highlighted in it by how they stand in
 // store, and, when info has a DXCC lookup, by what a QSO with them would
-// add toward DXCC. Problems are logged to logger and never stop the app: a listener
-// that can't start returns at once, one with bad highlight colors runs
-// without highlighting, and one that receives a bad packet, fails to store
-// a QSO or fails to highlight a call keeps running.
+// add toward DXCC. Problems are logged to logger and never stop the app:
+// a listener that can't start returns at once, one with bad highlight
+// colors runs without highlighting, and one that receives a bad packet,
+// fails to store a QSO or fails to highlight a call keeps running.
 func runListener(ctx context.Context, name string, cfg config.Listener, store logbook.Store, info callinfo.Looker, logger *slog.Logger, send func(tea.Msg)) {
 	logger = logger.With("listener", name)
 	dec, err := listener.NewDecoder(cfg.Protocol)
