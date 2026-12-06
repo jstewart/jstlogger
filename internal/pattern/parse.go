@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -217,7 +218,7 @@ func (p *parser) parseTerm() (logbook.Expr, error) {
 		return logbook.All{}, nil
 	case 'Q', 'S':
 		return p.parseQSLTerm(start, letter)
-	case 'c', 'b', 'm', 'y', 'd', 'C', 's', 'o':
+	case 'c', 'b', 'm', 'y', 'd', 'C', 'D', 's', 'o':
 	default:
 		return nil, p.errorf(start, "unknown term %s", name)
 	}
@@ -241,6 +242,13 @@ func (p *parser) parseTerm() (logbook.Expr, error) {
 		return logbook.Filter{Tags: []string{value}}, nil
 	case 'C':
 		return logbook.Filter{Countries: []string{value}}, nil
+	case 'D':
+		// A mistyped code would quietly match nothing, so reject it.
+		code, err := strconv.Atoi(value)
+		if err != nil || code <= 0 {
+			return nil, p.errorf(start, "%s: want a DXCC entity code such as 291, got %q", name, value)
+		}
+		return logbook.Filter{DXCC: []int{code}}, nil
 	case 's':
 		return logbook.Filter{States: []string{value}}, nil
 	case 'o':

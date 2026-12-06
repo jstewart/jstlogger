@@ -32,6 +32,7 @@ For more control, use a term: `~`, a letter, and usually a value.
 | `~b BAND`  | On a band, such as `~b 20m`                                |
 | `~m MODE`  | In a mode or submode, such as `~m FT4`                     |
 | `~C NAME`  | With a country, such as `~C Canada` (any capitalization)   |
+| `~D CODE`  | In a DXCC entity, by its number, such as `~D 291` for the USA |
 | `~s STATE` | With a state or province, such as `~s MA`                  |
 | `~o CONT`  | On a continent: `AF`, `AN`, `AS`, `EU`, `NA`, `OC` or `SA`  |
 | `~y TAG`   | With a tag                                                 |
@@ -41,7 +42,8 @@ For more control, use a term: `~`, a letter, and usually a value.
 | `~S`       | That you've sent a QSL for, through any service            |
 | `~S SVC`   | That you've sent a QSL for through one service, such as `~S card` |
 
-The letters are case-sensitive: `~c` is call, `~C` is country.
+The letters are case-sensitive: `~c` is call, `~C` is country, `~d` is dates
+and `~D` is DXCC entity.
 
 ### QSL status
 
