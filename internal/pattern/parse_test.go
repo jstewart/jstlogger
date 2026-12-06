@@ -68,6 +68,30 @@ func TestParse(t *testing.T) {
 			logbook.CallContains{Call: "W1"}, logbook.CallContains{Call: "K1"},
 		}},
 		{"not group", "!(~b 20m | ~b 40m)", logbook.Not{X: logbook.Or{band("20m"), band("40m")}}},
+		{"qsl received any service", "~Q", logbook.QSLRcvd{}},
+		{"qsl sent any service", "~S", logbook.QSLSent{}},
+		{"qsl received service", "~Q lotw", logbook.QSLRcvd{Service: logbook.ServiceLoTW}},
+		{"qsl service ignores case", "~Q LoTW", logbook.QSLRcvd{Service: logbook.ServiceLoTW}},
+		{"qsl service without space", "~Qeqsl", logbook.QSLRcvd{Service: logbook.ServiceEQSL}},
+		{"qsl quoted service", `~Q "card"`, logbook.QSLRcvd{Service: logbook.ServiceCard}},
+		{"qsl sent service", "~S clublog", logbook.QSLSent{Service: logbook.ServiceClubLog}},
+		{"not qsl received", "!~Q", logbook.Not{X: logbook.QSLRcvd{}}},
+		{"not qsl sent", "!~S", logbook.Not{X: logbook.QSLSent{}}},
+		{"not qsl received then term", "!~Q ~b 20m", logbook.And{
+			logbook.Not{X: logbook.QSLRcvd{}}, band("20m"),
+		}},
+		{"qsl or", "(~Q | ~S)", logbook.Or{logbook.QSLRcvd{}, logbook.QSLSent{}}},
+		{"qsl in parens", "(~Q)", logbook.QSLRcvd{}},
+		{"qsl services and not", "~Q eqsl !~Q lotw", logbook.And{
+			logbook.QSLRcvd{Service: logbook.ServiceEQSL},
+			logbook.Not{X: logbook.QSLRcvd{Service: logbook.ServiceLoTW}},
+		}},
+		{"qsl sent not received with date", "~S lotw !~Q lotw ~d 2026-01-01-", logbook.And{
+			logbook.QSLSent{Service: logbook.ServiceLoTW},
+			logbook.Not{X: logbook.QSLRcvd{Service: logbook.ServiceLoTW}},
+			logbook.Filter{From: day(2026, 1, 1)},
+		}},
+		{"qsl does not swallow next term", "~Q ~b 20m", logbook.And{logbook.QSLRcvd{}, band("20m")}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -144,6 +168,9 @@ func TestParseErrors(t *testing.T) {
 		{"unknown continent", "~b 20m ~o EUR", []string{"~o", "column 8", "EUR", "AF, AN, AS, EU, NA, OC, SA"}},
 		{"missing state", "~s", []string{"~s needs a value", "column 1"}},
 		{"bad date", "~d 2024-13-01", []string{"~d", "column 1", "2024-13-01"}},
+		{"unknown qsl received service", "~Q foo", []string{"~Q", "column 1", "unknown service", `"foo"`, "card, eqsl, lotw, clublog"}},
+		{"unknown qsl sent service", "~S W1AW", []string{"~S", "column 1", "unknown service", "card, eqsl, lotw, clublog"}},
+		{"empty quoted qsl service", `~Q ""`, []string{"~Q", "unknown service", "card, eqsl, lotw, clublog"}},
 		{"reversed range", "~b 20m ~d 2024-03-05-2024-03-01", []string{"~d", "column 8"}},
 	}
 	for _, tt := range tests {
@@ -161,6 +188,7 @@ func TestParseErrors(t *testing.T) {
 func FuzzParse(f *testing.F) {
 	for _, s := range []string{
 		"~A", "~c W1 (~b 20m | ~b 40m)", `!~y "a \" b"`, "~d 2024-01-01-", "((", "~", `'`,
+		"~Q", "~S lotw", "!~Q ~b 20m", `~Q "card"`, "(~Q|~S)", "~Qeqsl",
 	} {
 		f.Add(s)
 	}
