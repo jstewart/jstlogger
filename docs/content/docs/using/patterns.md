@@ -36,8 +36,27 @@ For more control, use a term: `~`, a letter, and usually a value.
 | `~o CONT`  | On a continent: `AF`, `AN`, `AS`, `EU`, `NA`, `OC` or `SA`  |
 | `~y TAG`   | With a tag                                                 |
 | `~d DATES` | Made on certain dates (see below)                          |
+| `~Q`       | Confirmed: you've received a QSL through any service       |
+| `~Q SVC`   | Confirmed through one service, such as `~Q lotw`           |
+| `~S`       | That you've sent a QSL for, through any service            |
+| `~S SVC`   | That you've sent a QSL for through one service, such as `~S card` |
 
 The letters are case-sensitive: `~c` is call, `~C` is country.
+
+### QSL status
+
+`~Q` and `~S` work with or without a service. The services are `card`,
+`eqsl`, `lotw` and `clublog`, in any capitalization.
+
+| Pattern                 | Finds QSOs…                               |
+| ----------------------- | ----------------------------------------- |
+| `!~Q`                   | Not confirmed by any means                |
+| `!~S`                   | You haven't sent a QSL for at all         |
+| `~Q eqsl !~Q lotw`      | Confirmed on eQSL but not on LoTW         |
+| `~S lotw !~Q lotw`      | Uploaded to LoTW but not confirmed there  |
+
+A QSL counts as sent once it has actually gone out. One that's only
+requested or queued doesn't count yet.
 
 ### Dates
 
