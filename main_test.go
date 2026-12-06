@@ -173,6 +173,7 @@ func TestRunModeFlagsExclusive(t *testing.T) {
 		{"--sync-lotw"},
 		{"--sync-eqsl"},
 		{"--sync-dxcc"},
+		{"--backup"},
 	}
 	for i, a := range modes {
 		for _, b := range modes[i+1:] {
