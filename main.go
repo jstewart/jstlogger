@@ -407,6 +407,12 @@ func parseFlags(args []string, stderr io.Writer) (opts options, code int, ok boo
 	args = fs.Args()
 	if opts.backup && len(args) > 0 {
 		opts.backupPath, args = args[0], args[1:]
+		// For --export-adif, - means standard output; a SQLite copy can
+		// only be written to a file, so refuse rather than create "-".
+		if opts.backupPath == "-" {
+			printStderr(stderr, "jstlogger: --backup can't write to standard output; give a file or directory\nRun 'jstlogger --help' for usage.\n")
+			return opts, exitUsage, false
+		}
 	}
 	if len(args) > 0 {
 		printStderr(stderr, "jstlogger: unexpected argument %q\nRun 'jstlogger --help' for usage.\n", args[0])

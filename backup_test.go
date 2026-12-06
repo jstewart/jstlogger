@@ -113,6 +113,7 @@ func TestBackupArgumentErrors(t *testing.T) {
 	}{
 		{name: "two paths", args: []string{"--backup", "a.db", "b.db"}, wantStderr: `unexpected argument "b.db"`},
 		{name: "path without backup", args: []string{"a.db"}, wantStderr: `unexpected argument "a.db"`},
+		{name: "standard output", args: []string{"--backup", "-"}, wantStderr: "--backup can't write to standard output"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
