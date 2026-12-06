@@ -77,6 +77,7 @@ Keys are case-sensitive: `t` and `T` do different things.
 
 | Key            | Does                                                      |
 | -------------- | --------------------------------------------------------- |
+| `D`            | Show your [DXCC awards]({{< relref "/docs/using/awards.md" >}}) progress |
 | `W`            | Sync the logbook with [LoTW]({{< relref "/docs/integrations/lotw-eqsl.md" >}}) (when set up) |
 | `r`            | Open the [rig window]({{< relref "/docs/integrations/rig-control.md" >}}) (when rig control is on) |
 | `ctrl+l`       | Reload the index and redraw the screen                    |

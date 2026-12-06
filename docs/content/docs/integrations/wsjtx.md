@@ -91,6 +91,13 @@ highlight = true
 | Worked, but not on this band and mode | Yellow background    |
 | Worked on this band and mode     | Grey text                 |
 | Never worked                     | Not highlighted (WSJT-X can mark these itself under **Settings → Colors**) |
+| In a DXCC entity you've never worked (ATNO) | Pink background |
+| In a DXCC entity you haven't worked on this band | Orange background |
+| In a DXCC entity you haven't worked in this mode class (phone, CW or digital) | Cyan background |
+
+The DXCC colors win over the others: a call in an entity new on this band is
+orange even if you've worked the call before. See [Awards]({{< relref "/docs/using/awards.md" >}})
+for what counts.
 
 To change the colors, use `"#rrggbb"`, or `""` to keep WSJT-X's own:
 
@@ -104,7 +111,19 @@ foreground = "#9e9e9e"
 [listeners.wsjtx.colors.new]               # never worked
 background = ""
 foreground = ""
+
+[listeners.wsjtx.colors.new_entity]        # DXCC entity never worked
+background = "#f48fb1"
+
+[listeners.wsjtx.colors.new_entity_band]   # DXCC entity not worked on this band
+background = "#ffcc80"
+
+[listeners.wsjtx.colors.new_entity_mode]   # DXCC entity not worked in this mode class
+background = "#80deea"
 ```
+
+To turn a DXCC color off, set both its `background` and `foreground` to
+`""`; the call then gets its worked-before color instead.
 
 Good to know:
 
