@@ -181,9 +181,15 @@ func (m Model) listEntity() (Model, tea.Cmd) {
 	return m, cmd
 }
 
+// awardsSummaryLines is the number of lines awardsSummary renders above
+// the entity list besides one per band: the totals and a blank line, the
+// table's heading and its all-bands row, and a blank line and the list's
+// heading.
+const awardsSummaryLines = 6
+
 // awardsListHeight is the number of entity rows the Awards screen shows.
 func (m Model) awardsListHeight() int {
-	return m.bodyHeight() - len(m.awardsSummary(m.bodyWidth()))
+	return m.bodyHeight() - awardsSummaryLines - len(m.awards.dxcc.Bands())
 }
 
 // awardsView renders the Awards screen in width by height cells: the
