@@ -82,7 +82,7 @@ kept.
 To sync from a script or a cron job, run:
 
 ```sh
-jstlogger --sync-lotw-qsos
+jstlogger --sync-lotw
 ```
 
 ### Why a QSO is skipped
@@ -133,6 +133,6 @@ logbook. The badges appear once the first download finishes.
 To update them right away:
 
 ```sh
-jstlogger --sync-lotw   # LoTW users
-jstlogger --sync-eqsl   # eQSL AG members
+jstlogger --sync-lotw-users   # LoTW users
+jstlogger --sync-eqsl-ag      # eQSL AG members
 ```

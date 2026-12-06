@@ -74,15 +74,15 @@ func TestRunSyncEQSL(t *testing.T) {
 	p := writeConfig(t, validConfig)
 	vars := map[string]string{"XDG_CONFIG_HOME": t.TempDir(), "XDG_DATA_HOME": t.TempDir()}
 
-	r := invoke(t, vars, nil, "-c", p, "--sync-eqsl")
+	r := invoke(t, vars, nil, "-c", p, "--sync-eqsl-ag")
 	require.Equal(t, 0, r.code, r.stderr)
 	assert.False(t, r.tuiCalled)
 	assert.Equal(t, "eQSL: 2 AG members (1 row skipped)\n", r.stdout)
 
-	r = invoke(t, vars, nil, "-c", p, "--sync-eqsl")
+	r = invoke(t, vars, nil, "-c", p, "--sync-eqsl-ag")
 	require.Equal(t, 0, r.code, r.stderr)
 	assert.Equal(t, "eQSL: AG list unchanged\n", r.stdout, "a second sync is conditional")
-	assert.Equal(t, 2, f.requestCount(), "--sync-eqsl syncs even when the list is fresh")
+	assert.Equal(t, 2, f.requestCount(), "--sync-eqsl-ag syncs even when the list is fresh")
 	assert.Equal(t, []string{useragent.String(version), useragent.String(version)}, f.agents, "requests name jstlogger")
 
 	// The members are stored in the logbook.
@@ -98,7 +98,7 @@ func TestRunSyncEQSLError(t *testing.T) {
 	serveEQSLList(t, &eqslList{status: http.StatusInternalServerError})
 	p := writeConfig(t, validConfig)
 
-	r := invoke(t, nil, nil, "-c", p, "--sync-eqsl")
+	r := invoke(t, nil, nil, "-c", p, "--sync-eqsl-ag")
 	assert.Equal(t, 1, r.code)
 	assert.Empty(t, r.stdout)
 	assert.Contains(t, r.stderr, "syncing eQSL")
@@ -109,7 +109,7 @@ func TestRunSyncEQSLError(t *testing.T) {
 func TestRunHelpDescribesSyncEQSL(t *testing.T) {
 	r := invoke(t, nil, nil, "--help")
 	assert.Equal(t, 0, r.code)
-	assert.Contains(t, r.stderr, "--sync-eqsl")
+	assert.Contains(t, r.stderr, "--sync-eqsl-ag")
 }
 
 func TestEQSLSummary(t *testing.T) {

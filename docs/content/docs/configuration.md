@@ -72,9 +72,9 @@ These do one job and exit, without opening the app:
 | `--import-adif path`     | [Import an ADIF file]({{< relref "/docs/integrations/adif.md#importing" >}}) |
 | `--export-adif path`     | [Export your logbook]({{< relref "/docs/integrations/adif.md#exporting" >}}) (`-` for standard output) |
 | `--tag tags`             | With import or export: [tag or pick QSOs]({{< relref "/docs/integrations/adif.md#using-tags" >}}) |
-| `--sync-lotw-qsos`       | [Sync with LoTW]({{< relref "/docs/integrations/lotw-eqsl.md#syncing" >}}) |
-| `--sync-lotw`            | Update the [LoTW user list]({{< relref "/docs/integrations/lotw-eqsl.md#lotw-and-eqsl-user-lists" >}}) |
-| `--sync-eqsl`            | Update the [eQSL AG member list]({{< relref "/docs/integrations/lotw-eqsl.md#lotw-and-eqsl-user-lists" >}}) |
+| `--sync-lotw`            | [Sync with LoTW]({{< relref "/docs/integrations/lotw-eqsl.md#syncing" >}}) |
+| `--sync-lotw-users`      | Update the [LoTW user list]({{< relref "/docs/integrations/lotw-eqsl.md#lotw-and-eqsl-user-lists" >}}) |
+| `--sync-eqsl-ag`         | Update the [eQSL AG member list]({{< relref "/docs/integrations/lotw-eqsl.md#lotw-and-eqsl-user-lists" >}}) |
 | `--sync-dxcc`            | Update the [country file]({{< relref "/docs/using/logbook.md#the-country-file" >}}) |
 | `--backup [path]`        | [Back up your logbook]({{< relref "/docs/using/logbook.md#backing-up-your-logbook" >}}) |
 | `--check-config`         | Check the config for mistakes                                       |

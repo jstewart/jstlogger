@@ -284,8 +284,8 @@ type options struct {
 	exportADIF         string
 	tags               []string
 	syncLoTW           bool
-	syncLoTWQSOs       bool
-	syncEQSL           bool
+	syncLoTWUsers      bool
+	syncEQSLAG         bool
 	syncDXCC           bool
 	backup             bool
 	// backupPath is where --backup writes the copy; empty means next to
@@ -341,10 +341,10 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	case opts.importADIF != "" || opts.exportADIF != "":
 		return report(stderr, runADIF(ctx, session, opts, stdout, stderr))
 	case opts.syncLoTW:
-		return report(stderr, runLoTWSync(ctx, session, stdout, stderr))
-	case opts.syncLoTWQSOs:
 		return report(stderr, runLoTWQSOSync(ctx, session, getenv, stdout, stderr))
-	case opts.syncEQSL:
+	case opts.syncLoTWUsers:
+		return report(stderr, runLoTWSync(ctx, session, stdout, stderr))
+	case opts.syncEQSLAG:
 		return report(stderr, runEQSLSync(ctx, session, stdout, stderr))
 	case opts.syncDXCC:
 		return report(stderr, runDXCCSync(ctx, session, stdout, stderr))
@@ -399,10 +399,10 @@ func newFlagSet(opts *options, stderr io.Writer) *pflag.FlagSet {
 	fs.StringSliceVar(&opts.tags, "tag", nil, "`tags` for --import-adif or --export-adif; repeatable or comma-separated. "+
 		"On import, tags newly imported QSOs (duplicates are skipped and not tagged); "+
 		"on export, exports only QSOs carrying all of these tags")
-	fs.BoolVar(&opts.syncLoTW, "sync-lotw", false, "download the LoTW user activity feed into the logbook now, then exit "+
+	fs.BoolVar(&opts.syncLoTW, "sync-lotw", false, "upload pending QSOs to LoTW and download confirmations now, then exit")
+	fs.BoolVar(&opts.syncLoTWUsers, "sync-lotw-users", false, "download the LoTW user activity feed into the logbook now, then exit "+
 		"(the TUI refreshes it in the background when it is over a week old)")
-	fs.BoolVar(&opts.syncLoTWQSOs, "sync-lotw-qsos", false, "upload pending QSOs to LoTW and download confirmations now, then exit")
-	fs.BoolVar(&opts.syncEQSL, "sync-eqsl", false, "download the eQSL Authenticity Guaranteed member list into the logbook now, then exit "+
+	fs.BoolVar(&opts.syncEQSLAG, "sync-eqsl-ag", false, "download the eQSL Authenticity Guaranteed member list into the logbook now, then exit "+
 		"(the TUI refreshes it in the background when it is over a week old)")
 	fs.BoolVar(&opts.syncDXCC, "sync-dxcc", false, "download AD1C's Big CTY DXCC country file into the logbook now, then exit "+
 		"(the TUI refreshes it in the background when it is over a week old)")
@@ -441,7 +441,7 @@ func parseFlags(args []string, stderr io.Writer) (opts options, code int, ok boo
 	opts.overrides.OperatorSet = fs.Changed("operator")
 
 	var modes []string
-	for _, name := range []string{"check-config", "print-config", "print-default-config", "version", "import-adif", "export-adif", "sync-lotw", "sync-lotw-qsos", "sync-eqsl", "sync-dxcc", "backup"} {
+	for _, name := range []string{"check-config", "print-config", "print-default-config", "version", "import-adif", "export-adif", "sync-lotw", "sync-lotw-users", "sync-eqsl-ag", "sync-dxcc", "backup"} {
 		if fs.Changed(name) {
 			modes = append(modes, "--"+name)
 		}
