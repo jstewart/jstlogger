@@ -160,7 +160,9 @@ type indexKeyMap struct {
 	// FLE opens the editor to enter QSOs as Fast Log Entry text.
 	FLE key.Binding
 	// Edit opens the QSO under the cursor in the QSO form.
-	Edit           key.Binding
+	Edit key.Binding
+	// Awards opens the Awards screen.
+	Awards         key.Binding
 	Mark           key.Binding
 	MarkPattern    key.Binding
 	UnmarkPattern  key.Binding
@@ -266,6 +268,10 @@ func defaultIndexKeys(enabled bool) indexKeyMap {
 			key.WithKeys("e"),
 			key.WithHelp("e", "edit"),
 		),
+		Awards: key.NewBinding(
+			key.WithKeys("D"),
+			key.WithHelp("D", "DXCC awards"),
+		),
 		Mark: key.NewBinding(
 			key.WithKeys("t"),
 			key.WithHelp("t", "mark"),
@@ -355,7 +361,7 @@ func defaultIndexKeys(enabled bool) indexKeyMap {
 	for _, b := range []*key.Binding{
 		&k.Next, &k.Prev, &k.NextPage, &k.PrevPage, &k.HalfDown, &k.HalfUp,
 		&k.NextLine, &k.PrevLine, &k.TopPage, &k.MiddlePage, &k.BottomPage,
-		&k.First, &k.Last, &k.Jump, &k.Open, &k.NewQSO, &k.FLE, &k.Edit, &k.Mark, &k.MarkPattern, &k.UnmarkPattern,
+		&k.First, &k.Last, &k.Jump, &k.Open, &k.NewQSO, &k.FLE, &k.Edit, &k.Awards, &k.Mark, &k.MarkPattern, &k.UnmarkPattern,
 		&k.Limit, &k.Sort, &k.SortReverse, &k.Reload, &k.Search, &k.SearchReverse, &k.SearchNext,
 		&k.SearchOpposite, &k.Delete, &k.SyncLoTW, &k.MarkPrefix, &k.PrefixCancel,
 		&k.BulkDelete, &k.BulkSave, &k.BulkTag, &k.BulkUntag, &k.BulkSync, &k.BulkSyncLoTW,
@@ -380,7 +386,7 @@ func (k indexKeyMap) sections() []helpSection {
 			k.TopPage, k.MiddlePage, k.BottomPage, k.First, k.Last, k.Jump,
 		}},
 		{"QSOs", []key.Binding{k.Open, k.NewQSO, k.FLE, k.Edit, k.Delete, k.SyncLoTW}},
-		{"view", []key.Binding{k.Limit, k.Sort, k.SortReverse, k.Reload}},
+		{"view", []key.Binding{k.Limit, k.Sort, k.SortReverse, k.Reload, k.Awards}},
 		{"search", []key.Binding{k.Search, k.SearchReverse, k.SearchNext, k.SearchOpposite}},
 		{"marks", []key.Binding{
 			k.Mark, k.MarkPattern, k.UnmarkPattern, k.MarkPrefix,

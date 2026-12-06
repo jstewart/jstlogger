@@ -36,7 +36,7 @@ func (m Model) bodyCell(mouse tea.Mouse) (x, y int, ok bool) {
 // modal or the FLE dialog is open or a prefix is armed.
 func (m Model) click(mouse tea.Mouse) (Model, tea.Cmd) {
 	if mouse.Button != tea.MouseLeft || m.logbook == nil || m.promptOpen() ||
-		m.idx.prefix || m.pager.lookupPrefix || m.helpModal.open || m.rigModal.open || m.fle.open {
+		m.idx.prefix || m.pager.lookupPrefix || m.helpModal.open || m.rigModal.open || m.fle.open || m.awards.open {
 		return m, nil
 	}
 	x, y, ok := m.bodyCell(mouse)
@@ -124,6 +124,9 @@ func (m Model) wheel(mouse tea.Mouse) Model {
 		// Nothing behind a prompt or the rig modal scrolls.
 	case m.entry.open:
 		m.wheelEntry(step)
+	case m.awards.open:
+		m.awards.moveTo(m.awards.cursor + step)
+		m.awards.top = m.awards.scrolled(max(m.awardsListHeight(), 1))
 	case m.pager.open:
 		bottom := m.pagerBottom()
 		m.pager.scroll = min(max(min(m.pager.scroll, bottom)+step, 0), bottom)

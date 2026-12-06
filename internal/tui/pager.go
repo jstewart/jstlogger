@@ -313,7 +313,10 @@ func (k pagerKeyMap) sections() []helpSection {
 // open, q closes it, so only ctrl+c quits.
 func (m Model) globalKeys() keyMap {
 	k := m.keys
-	if m.pager.open {
+	switch {
+	case m.awards.open:
+		k.Quit = m.awardsKeys.Quit
+	case m.pager.open:
 		k.Quit = m.pagerKeys.Quit
 	}
 	return k
