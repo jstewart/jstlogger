@@ -390,9 +390,6 @@ func (m Model) contextKeys() helpKeyMap {
 		}
 		return ek
 	}
-	if m.awards.open {
-		return m.awardsKeys
-	}
 	// The global keys come first so a narrow window still shows them.
 	if m.pager.open {
 		return joinedKeyMap{m.globalKeys(), m.pagerKeys}

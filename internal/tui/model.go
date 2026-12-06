@@ -28,7 +28,6 @@ type Model struct {
 	pagerKeys  pagerKeyMap
 	promptKeys promptKeyMap
 	entryKeys  entryKeyMap
-	awardsKeys awardsKeyMap
 	help       help.Model
 	styles     styles
 	// fixedBackground reports whether WithBackground fixed the styles for
@@ -116,9 +115,6 @@ type Model struct {
 	// entry is the New QSO screen, shown in the body in place of the index
 	// while open.
 	entry entry
-	// awards is the Awards screen, shown in the body in place of the index
-	// while open.
-	awards awardsScreen
 	// fle is the dialog, drawn over the body while open, that shows the
 	// QSOs entered as Fast Log Entry text. fleSaving is true while those
 	// QSOs are being saved.
@@ -152,7 +148,6 @@ func New(opts ...Option) Model {
 	m := Model{
 		promptKeys: defaultPromptKeys(),
 		entryKeys:  defaultEntryKeys(),
-		awardsKeys: defaultAwardsKeys(),
 		help:       help.New(),
 		styles:     defaultStyles(true),
 		input:      newInput(true),
@@ -276,8 +271,6 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 			return m.openHelp(), nil
 		case key.Matches(msg, keys.Rig):
 			return m.openRigModal()
-		case m.awards.open:
-			return m.updateAwards(msg)
 		case m.pager.open:
 			return m.updatePager(msg)
 		default:
@@ -397,16 +390,7 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		return m, m.applyLoTWSynced(msg)
 
 	case LogbookChanged:
-		m, cmd := m.refreshIndex()
-		if m.awards.open {
-			var reload tea.Cmd
-			m, reload = m.reloadAwards()
-			cmd = tea.Batch(cmd, reload)
-		}
-		return m, cmd
-
-	case awardsLoadedMsg:
-		m.awards.apply(msg)
+		return m.refreshIndex()
 
 	case eqslLookupMsg:
 		q, _ := m.idx.current()
@@ -480,8 +464,6 @@ func (m Model) View() tea.View {
 	switch {
 	case m.logbook != nil && m.entry.open:
 		content = m.entryView(m.bodyWidth(), bodyHeight)
-	case m.logbook != nil && m.awards.open:
-		content = m.awardsView(m.bodyWidth(), bodyHeight)
 	case m.logbook != nil && m.pager.open:
 		content = m.pagerView(m.bodyWidth(), bodyHeight)
 	case m.logbook != nil:
@@ -630,8 +612,6 @@ func (m Model) updateIndex(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 		return m.openPager(), nil
 	case key.Matches(msg, k.NewQSO):
 		return m.openEntry()
-	case key.Matches(msg, k.Awards):
-		return m.openAwards()
 	case key.Matches(msg, k.FLE):
 		return m.startFLE()
 	case key.Matches(msg, k.Edit):
