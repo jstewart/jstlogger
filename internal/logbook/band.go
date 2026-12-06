@@ -1,7 +1,6 @@
 package logbook
 
 import (
-	"cmp"
 	"slices"
 	"strings"
 )
@@ -66,25 +65,4 @@ func BandForFreq(hz int64) (string, bool) {
 // enumeration that BandForFreq knows.
 func IsBand(name string) bool {
 	return slices.ContainsFunc(bands, func(b band) bool { return strings.EqualFold(b.name, name) })
-}
-
-// CompareBands orders the band names a and b, ignoring case, by frequency,
-// lowest first, as slices.SortFunc wants. Names that are not bands
-// BandForFreq knows, such as "", follow the bands, in name order.
-func CompareBands(a, b string) int {
-	ia, ib := bandIndex(a), bandIndex(b)
-	if c := cmp.Compare(ia, ib); c != 0 || ia < len(bands) {
-		return c
-	}
-	return cmp.Compare(strings.ToLower(a), strings.ToLower(b))
-}
-
-// bandIndex returns the index of the band name in bands, ignoring case, or
-// len(bands) when it is not there.
-func bandIndex(name string) int {
-	i := slices.IndexFunc(bands, func(b band) bool { return strings.EqualFold(b.name, name) })
-	if i < 0 {
-		return len(bands)
-	}
-	return i
 }

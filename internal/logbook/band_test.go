@@ -56,13 +56,3 @@ func TestIsBand(t *testing.T) {
 		assert.False(t, IsBand(b), b)
 	}
 }
-
-func TestCompareBands(t *testing.T) {
-	assert.Negative(t, CompareBands("160m", "20m"))
-	assert.Positive(t, CompareBands("2m", "10m"))
-	assert.Zero(t, CompareBands("20m", "20M"))
-	// Unknown bands follow the known ones, by name.
-	assert.Negative(t, CompareBands("1mm", "foo"))
-	assert.Negative(t, CompareBands("bar", "foo"))
-	assert.Positive(t, CompareBands("", "20m"))
-}
