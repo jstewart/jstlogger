@@ -230,3 +230,83 @@ func TestSQLiteStoreIDs(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, want, got, "newest first, ties by ID descending")
 }
+
+func TestSQLiteStoreQSLStatus(t *testing.T) {
+	s := newTestStore(t)
+	added := seed(t, s,
+		QSO{StartUTC: queryT0, Call: "NONE"},
+		QSO{
+			StartUTC: queryT0.Add(time.Hour), Call: "LOTW",
+			Confirmations: []Confirmation{{Service: ServiceLoTW, Sent: "Y", Rcvd: "Y"}},
+		},
+		QSO{
+			StartUTC: queryT0.Add(2 * time.Hour), Call: "EQSL",
+			Confirmations: []Confirmation{
+				{Service: ServiceEQSL, Rcvd: "Y"},
+				{Service: ServiceLoTW, Sent: "Y", Rcvd: "N"},
+			},
+		},
+		QSO{
+			StartUTC: queryT0.Add(3 * time.Hour), Call: "CARD",
+			Confirmations: []Confirmation{{Service: ServiceCard, Sent: "Y", Rcvd: "N"}},
+		},
+		QSO{
+			StartUTC: queryT0.Add(4 * time.Hour), Call: "REQ",
+			Confirmations: []Confirmation{{Service: ServiceCard, Sent: "R", Rcvd: "N"}},
+		},
+		QSO{
+			StartUTC: queryT0.Add(5 * time.Hour), Call: "QUEUED",
+			Confirmations: []Confirmation{{Service: ServiceLoTW, Sent: "Q"}},
+		},
+		QSO{
+			StartUTC: queryT0.Add(6 * time.Hour), Call: "RCVDN",
+			Confirmations: []Confirmation{{Service: ServiceLoTW, Rcvd: "N"}},
+		},
+	)
+	byCall := make(map[string]int64, len(added))
+	for _, q := range added {
+		byCall[q.Call] = q.ID
+	}
+
+	tests := []struct {
+		name string
+		e    Expr
+		want []string // newest first
+	}{
+		{"rcvd any service", QSLRcvd{}, []string{"EQSL", "LOTW"}},
+		{"rcvd lotw", QSLRcvd{ServiceLoTW}, []string{"LOTW"}},
+		{"rcvd service ignores case and space", QSLRcvd{" LoTW "}, []string{"LOTW"}},
+		{"rcvd eqsl", QSLRcvd{ServiceEQSL}, []string{"EQSL"}},
+		{"rcvd card", QSLRcvd{ServiceCard}, nil},
+		{"sent any service", QSLSent{}, []string{"CARD", "EQSL", "LOTW"}},
+		{"sent card excludes requested", QSLSent{ServiceCard}, []string{"CARD"}},
+		{"sent lotw excludes queued", QSLSent{" LOTW "}, []string{"EQSL", "LOTW"}},
+		{"sent eqsl", QSLSent{ServiceEQSL}, nil},
+		{
+			"not rcvd includes no confirmations",
+			Not{X: QSLRcvd{}},
+			[]string{"RCVDN", "QUEUED", "REQ", "CARD", "NONE"},
+		},
+		{
+			"not sent includes no confirmations",
+			Not{X: QSLSent{}},
+			[]string{"RCVDN", "QUEUED", "REQ", "NONE"},
+		},
+		{
+			"rcvd eqsl but not lotw",
+			And{QSLRcvd{ServiceEQSL}, Not{X: QSLRcvd{ServiceLoTW}}},
+			[]string{"EQSL"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := s.IDs(t.Context(), tt.e)
+			require.NoError(t, err)
+			if tt.want == nil {
+				assert.Nil(t, got)
+				return
+			}
+			assert.Equal(t, idsOf(byCall, tt.want...), got)
+		})
+	}
+}

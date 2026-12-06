@@ -21,6 +21,8 @@ var (
 	_ Expr = CallContains{}
 	_ Expr = ModeIs{}
 	_ Expr = CallBaseIs{}
+	_ Expr = QSLRcvd{}
+	_ Expr = QSLSent{}
 	_ Expr = Filter{}
 )
 
@@ -150,6 +152,47 @@ func (m ModeIs) sql() (string, []any, error) {
 		return sqlTrue, nil, nil
 	}
 	return "(mode = ? OR submode = ?)", []any{mode, mode}, nil
+}
+
+// QSLRcvd matches QSOs with a QSL received through Service, or through any
+// service when Service is empty. Service ignores case and surrounding space,
+// so QSLRcvd{" LoTW "} matches ServiceLoTW.
+type QSLRcvd struct {
+	// Service is the confirmation service, such as ServiceLoTW.
+	Service string
+}
+
+// sql implements Expr.
+func (q QSLRcvd) sql() (string, []any, error) {
+	return qslStatusSQL("rcvd", q.Service)
+}
+
+// QSLSent matches QSOs with a QSL sent through Service, or through any
+// service when Service is empty. Only a sent status of "Y" counts: a QSL
+// that is requested ("R") or queued ("Q") has not been sent. Service ignores
+// case and surrounding space.
+type QSLSent struct {
+	// Service is the confirmation service, such as ServiceCard.
+	Service string
+}
+
+// sql implements Expr.
+func (q QSLSent) sql() (string, []any, error) {
+	return qslStatusSQL("sent", q.Service)
+}
+
+// qslStatusSQL returns a condition matching QSOs with a confirmation whose
+// column is 'Y', limited to service unless it is blank. column is always a
+// constant from this package, never user input. EXISTS is never NULL, so
+// negating the condition matches QSOs with no confirmations.
+func qslStatusSQL(column, service string) (string, []any, error) {
+	clause := "EXISTS (SELECT 1 FROM qso_confirmation c WHERE c.qso_id = qso.id AND c." + column + " = 'Y'"
+	var args []any
+	if svc := normalizeService(service); svc != "" {
+		clause += " AND c.service = ?"
+		args = append(args, svc)
+	}
+	return clause + ")", args, nil
 }
 
 // sql implements Expr. The zero Filter matches every QSO.
