@@ -10,7 +10,6 @@
 //	~m MODE       mode or submode is MODE
 //	~y TAG        carries tag TAG
 //	~C COUNTRY    country is COUNTRY, ignoring case
-//	~D CODE       DXCC entity is CODE, a number such as 291
 //	~s STATE      state or province is STATE (ADIF code, e.g. MA)
 //	~o CONT       on continent CONT: AF, AN, AS, EU, NA, OC or SA
 //	~d RANGE      started within RANGE (UTC dates, YYYY-MM-DD):
