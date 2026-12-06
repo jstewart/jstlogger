@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -23,7 +24,7 @@ const roundTripFixture = "testdata/roundtrip.adi"
 func logbookConfig(t *testing.T) string {
 	t.Helper()
 	db := filepath.Join(t.TempDir(), "logbook.db")
-	return writeConfig(t, validConfig+"\n[logbook]\npath = \""+db+"\"\n")
+	return writeConfig(t, validConfig+logbookSection(db))
 }
 
 // runMode invokes jstlogger with the config at cfg and args, and checks
@@ -146,6 +147,9 @@ func TestExportOverwritesExistingFile(t *testing.T) {
 }
 
 func TestExportFileMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("file modes are not meaningful on Windows")
+	}
 	cfg := logbookConfig(t)
 	require.Equal(t, 0, runMode(t, cfg, "--import-adif", roundTripFixture).code)
 	dir := t.TempDir()

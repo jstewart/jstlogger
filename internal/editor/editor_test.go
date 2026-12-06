@@ -10,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/jstewart/jstlogger/internal/testenv"
 )
 
 func TestSplit(t *testing.T) {
@@ -126,7 +128,7 @@ func TestMultiLine(t *testing.T) {
 
 func TestPrepareReadBack(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("TMPDIR", dir)
+	testenv.SetTempDir(t, dir)
 
 	value := "first line\nsecond line"
 	cmd, path, err := Prepare([]string{"code", "--wait"}, value)
@@ -153,7 +155,7 @@ func TestPrepareReadBack(t *testing.T) {
 
 func TestPrepareNoCommand(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("TMPDIR", dir)
+	testenv.SetTempDir(t, dir)
 
 	cmd, path, err := Prepare(nil, "x")
 	require.Error(t, err)
@@ -166,7 +168,7 @@ func TestPrepareNoCommand(t *testing.T) {
 }
 
 func TestPrepareTempDirMissing(t *testing.T) {
-	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
+	testenv.SetTempDir(t, filepath.Join(t.TempDir(), "missing"))
 
 	cmd, path, err := Prepare([]string{"vi"}, "x")
 	require.Error(t, err)

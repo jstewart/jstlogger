@@ -1,6 +1,7 @@
 package config
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -38,14 +39,21 @@ func TestLoTWCertificatePaths(t *testing.T) {
 	got, err := l.CertificatePaths(fakeEnv(map[string]string{"HOME": "/home/me"}))
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{
-		"W1AW":    "/home/me/.config/jstlogger/lotw/W1AW.p12",
+		"W1AW":    filepath.FromSlash("/home/me/.config/jstlogger/lotw/W1AW.p12"),
 		"W1AW/4":  "/path/to/W1AW-4.p12",
 		"K7ABC":   "relative/K7ABC.p12",
 		"N0CALL":  "~other/N0CALL.p12",
 		"VE3ABC":  "~",
 		"KC1XYZ":  "",
-		"AA1AA/M": "/home/me/AA1AA.p12",
+		"AA1AA/M": filepath.FromSlash("/home/me/AA1AA.p12"),
 	}, got)
+}
+
+func TestLoTWCertificatePathsUserProfile(t *testing.T) {
+	l := LoTW{Certificates: map[string]string{"W1AW": "~/W1AW.p12"}}
+	got, err := l.CertificatePaths(fakeEnv(map[string]string{"USERPROFILE": "/users/me"}))
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"W1AW": filepath.FromSlash("/users/me/W1AW.p12")}, got)
 }
 
 func TestLoTWCertificatePathsEmpty(t *testing.T) {

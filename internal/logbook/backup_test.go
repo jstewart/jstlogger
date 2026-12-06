@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 	"time"
@@ -91,6 +92,9 @@ func TestBackupDBCopiesContents(t *testing.T) {
 }
 
 func TestBackupDBIsOwnerOnly(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("file modes are not meaningful on Windows")
+	}
 	path := filepath.Join(t.TempDir(), "logbook.db")
 	db := seedBackupDB(t, path)
 

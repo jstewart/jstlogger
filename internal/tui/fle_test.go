@@ -18,6 +18,7 @@ import (
 	"github.com/jstewart/jstlogger/internal/callinfo"
 	"github.com/jstewart/jstlogger/internal/logbook"
 	"github.com/jstewart/jstlogger/internal/qsoentry"
+	"github.com/jstewart/jstlogger/internal/testenv"
 )
 
 var (
@@ -40,7 +41,7 @@ const fleText = "date 2026-11-27\n20m cw\n1000 K1ABC 599 579\n1001 ???\n40m ft4\
 func newFLEModel(t *testing.T, n int, visual string, opts ...Option) (Model, *logbook.SQLiteStore, string) {
 	t.Helper()
 	dir := t.TempDir()
-	t.Setenv("TMPDIR", dir)
+	testenv.SetTempDir(t, dir)
 	s := newPatternStore(t, n)
 	m := New(append([]Option{WithLogbook(s), WithClock(func() time.Time { return fleNow })}, opts...)...)
 	m.getenv = func(k string) string {

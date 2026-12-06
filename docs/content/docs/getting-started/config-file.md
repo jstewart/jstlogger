@@ -10,8 +10,17 @@ it, jstlogger creates a short, commented config for you at:
 ~/.config/jstlogger/config.toml
 ```
 
-(or `$XDG_CONFIG_HOME/jstlogger/config.toml` if you set that variable). To
-use a different file, start jstlogger with `-c path/to/config.toml`.
+(or `$XDG_CONFIG_HOME/jstlogger/config.toml` if you set that variable). On
+Windows, `~` is your user folder, so the file is
+`C:\Users\<you>\.config\jstlogger\config.toml`. To use a different file,
+start jstlogger with `-c path/to/config.toml`.
+
+{{< callout type="info" >}}
+**Windows paths:** put a path in single quotes in the config, such as
+`path = 'C:\Users\me\logbook.db'`. In double quotes a backslash starts an
+escape, so `"C:\Users\me"` is an error. Forward slashes also work:
+`"C:/Users/me/logbook.db"`.
+{{< /callout >}}
 
 ## Set up your station
 
@@ -44,7 +53,8 @@ Copy the parts you need into your own config.
 
 The config can hold your QRZ.com, HamQTH and LoTW passwords, so jstlogger
 creates it readable only by you, and warns at startup if other users can
-read it. If you created the file yourself, make it private with:
+read it. If you created the file yourself, make it private with (on macOS
+and Linux):
 
 ```sh
 chmod 700 ~/.config/jstlogger

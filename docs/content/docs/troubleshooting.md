@@ -32,7 +32,8 @@ and, in another terminal, watch the log as you use the app:
 tail -f ~/.local/state/jstlogger/debug.log
 ```
 
-(or `$XDG_STATE_HOME/jstlogger/debug.log` if you set that variable). It
+(or `$XDG_STATE_HOME/jstlogger/debug.log` if you set that variable). On
+Windows it's `C:\Users\<you>\.local\state\jstlogger\debug.log`. It
 records rig activity, the background LoTW, eQSL and country file
 downloads, and every QSO and error from WSJT-X.
 

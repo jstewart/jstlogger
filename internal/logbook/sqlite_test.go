@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -416,7 +417,13 @@ func TestSQLiteStoreAddRejectsPromotedField(t *testing.T) {
 }
 
 func TestSQLiteStoreReopenKeepsData(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "dir with space?#", "logbook.db")
+	// Characters that are special in a SQLite URI. Windows doesn't allow ?
+	// in a file name.
+	name := "dir with space#%?"
+	if runtime.GOOS == "windows" {
+		name = "dir with space#%"
+	}
+	path := filepath.Join(t.TempDir(), name, "logbook.db")
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
 	ctx := t.Context()
 
@@ -513,7 +520,9 @@ func TestOpenBacksUpBeforeMigrating(t *testing.T) {
 	require.Equal(t, []Backup{{Path: want}}, got)
 	info, err := os.Stat(want)
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	if runtime.GOOS != "windows" {
+		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm(), "the backup is owner-only")
+	}
 
 	backup := openDBAt(t, want)
 	assert.Equal(t, 2, userVersion(t, backup), "backup holds the pre-migration schema")

@@ -3,6 +3,7 @@ package tui
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -12,6 +13,7 @@ import (
 	"github.com/jstewart/jstlogger/internal/adif"
 	"github.com/jstewart/jstlogger/internal/logbook"
 	"github.com/jstewart/jstlogger/internal/pattern"
+	"github.com/jstewart/jstlogger/internal/testenv"
 )
 
 var (
@@ -314,7 +316,7 @@ func TestBulkSaveVersion(t *testing.T) {
 
 func TestBulkSaveHome(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	m, _ := newBulkModel(t, 5)
 
 	m = press(t, m, prefixKey, bulkSaveKey)
@@ -416,8 +418,13 @@ func TestBulkSaveBadPath(t *testing.T) {
 	t.Cleanup(func() { assert.NoError(t, os.Chmod(filepath.Join(dir, "locked"), 0o755)) })
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if tt.want == "permission denied" && os.Geteuid() == 0 {
-				t.Skip("root can read any directory")
+			if tt.want == "permission denied" {
+				if runtime.GOOS == "windows" {
+					t.Skip("file modes do not lock a directory on Windows")
+				}
+				if os.Geteuid() == 0 {
+					t.Skip("root can read any directory")
+				}
 			}
 			m, _ := newBulkModel(t, 5)
 			m = press(t, m, prefixKey, bulkSaveKey)

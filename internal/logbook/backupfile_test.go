@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -75,6 +76,9 @@ func TestBackupFileIncludesWALWhileOpen(t *testing.T) {
 }
 
 func TestBackupFileIsOwnerOnly(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("file modes are not meaningful on Windows")
+	}
 	dir := t.TempDir()
 	path := filepath.Join(dir, "logbook.db")
 	seedBackupDB(t, path)

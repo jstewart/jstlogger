@@ -1,6 +1,7 @@
 package config
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -33,12 +34,22 @@ func TestDefaultPath(t *testing.T) {
 			env:  map[string]string{"XDG_CONFIG_HOME": "", "HOME": "/home/me"},
 			want: "/home/me/.config/jstlogger/config.toml",
 		},
+		{
+			name: "HOME unset falls back to USERPROFILE",
+			env:  map[string]string{"USERPROFILE": "/users/me"},
+			want: "/users/me/.config/jstlogger/config.toml",
+		},
+		{
+			name: "HOME wins over USERPROFILE",
+			env:  map[string]string{"HOME": "/home/me", "USERPROFILE": "/users/me"},
+			want: "/home/me/.config/jstlogger/config.toml",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := DefaultPath(fakeEnv(tt.env))
 			require.NoError(t, err)
-			assert.Equal(t, tt.want, got)
+			assert.Equal(t, filepath.FromSlash(tt.want), got)
 		})
 	}
 }
@@ -69,12 +80,22 @@ func TestDebugLogPath(t *testing.T) {
 			env:  map[string]string{"XDG_STATE_HOME": "", "HOME": "/home/me"},
 			want: "/home/me/.local/state/jstlogger/debug.log",
 		},
+		{
+			name: "HOME unset falls back to USERPROFILE",
+			env:  map[string]string{"USERPROFILE": "/users/me"},
+			want: "/users/me/.local/state/jstlogger/debug.log",
+		},
+		{
+			name: "HOME wins over USERPROFILE",
+			env:  map[string]string{"HOME": "/home/me", "USERPROFILE": "/users/me"},
+			want: "/home/me/.local/state/jstlogger/debug.log",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := DebugLogPath(fakeEnv(tt.env))
 			require.NoError(t, err)
-			assert.Equal(t, tt.want, got)
+			assert.Equal(t, filepath.FromSlash(tt.want), got)
 		})
 	}
 }
@@ -105,12 +126,22 @@ func TestLogbookPath(t *testing.T) {
 			env:  map[string]string{"XDG_DATA_HOME": "", "HOME": "/home/me"},
 			want: "/home/me/.local/share/jstlogger/logbook.db",
 		},
+		{
+			name: "HOME unset falls back to USERPROFILE",
+			env:  map[string]string{"USERPROFILE": "/users/me"},
+			want: "/users/me/.local/share/jstlogger/logbook.db",
+		},
+		{
+			name: "HOME wins over USERPROFILE",
+			env:  map[string]string{"HOME": "/home/me", "USERPROFILE": "/users/me"},
+			want: "/home/me/.local/share/jstlogger/logbook.db",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := LogbookPath(fakeEnv(tt.env))
 			require.NoError(t, err)
-			assert.Equal(t, tt.want, got)
+			assert.Equal(t, filepath.FromSlash(tt.want), got)
 		})
 	}
 }
@@ -141,12 +172,22 @@ func TestDefaultLoTWCertDir(t *testing.T) {
 			env:  map[string]string{"XDG_CONFIG_HOME": "", "HOME": "/home/me"},
 			want: "/home/me/.config/jstlogger/lotw",
 		},
+		{
+			name: "HOME unset falls back to USERPROFILE",
+			env:  map[string]string{"USERPROFILE": "/users/me"},
+			want: "/users/me/.config/jstlogger/lotw",
+		},
+		{
+			name: "HOME wins over USERPROFILE",
+			env:  map[string]string{"HOME": "/home/me", "USERPROFILE": "/users/me"},
+			want: "/home/me/.config/jstlogger/lotw",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := DefaultLoTWCertDir(fakeEnv(tt.env))
 			require.NoError(t, err)
-			assert.Equal(t, tt.want, got)
+			assert.Equal(t, filepath.FromSlash(tt.want), got)
 		})
 	}
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -30,16 +31,19 @@ func backupConfig(t *testing.T) (cfg, db string) {
 	old := backupNow
 	backupNow = func() time.Time { return backupTestTime }
 	t.Cleanup(func() { backupNow = old })
-	return writeConfig(t, validConfig+"\n[logbook]\npath = \""+db+"\"\n"), db
+	return writeConfig(t, validConfig+logbookSection(db)), db
 }
 
 // requireBackupOf checks that path is an owner-only copy of the logbook
-// backupConfig made.
+// backupConfig made. Windows has no Unix file modes, so there it checks
+// only the copy.
 func requireBackupOf(t *testing.T, path string) {
 	t.Helper()
 	info, err := os.Stat(path)
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	if runtime.GOOS != "windows" {
+		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	}
 	store, err := logbook.Open(t.Context(), path, logbook.Options{})
 	require.NoError(t, err)
 	defer func() { require.NoError(t, store.Close()) }()
@@ -102,7 +106,17 @@ func TestBackupMissingLogbook(t *testing.T) {
 	r := runMode(t, cfg, "--backup")
 
 	assert.Equal(t, 1, r.code)
-	assert.Contains(t, r.stderr, "no such file or directory")
+	assert.Contains(t, r.stderr, notExistMessage(t))
+}
+
+// notExistMessage returns how the operating system words a missing file,
+// such as "no such file or directory".
+func notExistMessage(t *testing.T) string {
+	t.Helper()
+	_, err := os.Open(filepath.Join(t.TempDir(), "missing"))
+	var pathErr *os.PathError
+	require.ErrorAs(t, err, &pathErr)
+	return pathErr.Err.Error()
 }
 
 func TestBackupArgumentErrors(t *testing.T) {
