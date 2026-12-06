@@ -14,6 +14,13 @@
 //	~o CONT       on continent CONT: AF, AN, AS, EU, NA, OC or SA
 //	~d RANGE      started within RANGE (UTC dates, YYYY-MM-DD):
 //	              D (that day), D- (from D), -D (through D), D1-D2 (D1 through D2)
+//	~Q [SERVICE]  QSL received (QSL_RCVD Y) through SERVICE, or through any service
+//	~S [SERVICE]  QSL sent (QSL_SENT Y) through SERVICE, or through any service;
+//	              a requested or queued QSL has not been sent
+//
+// SERVICE is card, eqsl, lotw or clublog, ignoring case. It is optional: a
+// following term, '!', '|', a parenthesis or the end of the pattern means any
+// service, so ~Q lotw !~S finds QSOs confirmed on LoTW that have no QSL sent.
 //
 // Terms combine with '!' (not), juxtaposition (and) and '|' (or), in that
 // order of precedence, and parentheses group:

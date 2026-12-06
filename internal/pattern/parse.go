@@ -56,6 +56,9 @@ func defaultFields(v string) logbook.Expr {
 // continents are the ADIF continent codes ~o accepts.
 var continents = []string{"AF", "AN", "AS", "EU", "NA", "OC", "SA"}
 
+// qslServices are the confirmation services ~Q and ~S accept.
+var qslServices = []string{logbook.ServiceCard, logbook.ServiceEQSL, logbook.ServiceLoTW, logbook.ServiceClubLog}
+
 // eof is returned by peek at the end of the input.
 const eof rune = -1
 
@@ -212,6 +215,8 @@ func (p *parser) parseTerm() (logbook.Expr, error) {
 	switch letter {
 	case 'A':
 		return logbook.All{}, nil
+	case 'Q', 'S':
+		return p.parseQSLTerm(start, letter)
 	case 'c', 'b', 'm', 'y', 'd', 'C', 's', 'o':
 	default:
 		return nil, p.errorf(start, "unknown term %s", name)
@@ -252,6 +257,32 @@ func (p *parser) parseTerm() (logbook.Expr, error) {
 		}
 		return f, nil
 	}
+}
+
+// parseQSLTerm parses the optional service after ~Q or ~S, which starts at
+// start. A following term, operator, parenthesis or the end of the input
+// means any service.
+func (p *parser) parseQSLTerm(start int, letter rune) (logbook.Expr, error) {
+	name := "~" + string(letter)
+	var service string
+	switch p.peek() {
+	case eof, '|', '(', ')', '~', '!':
+	default:
+		value, err := p.parseValue()
+		if err != nil {
+			return nil, err
+		}
+		// A mistyped service would quietly match nothing, so reject it.
+		service = strings.ToLower(strings.TrimSpace(value))
+		if !slices.Contains(qslServices, service) {
+			return nil, p.errorf(start, "%s: unknown service %q, want one of %s",
+				name, value, strings.Join(qslServices, ", "))
+		}
+	}
+	if letter == 'Q' {
+		return logbook.QSLRcvd{Service: service}, nil
+	}
+	return logbook.QSLSent{Service: service}, nil
 }
 
 // parseValue parses an optional term value after optional whitespace: a
