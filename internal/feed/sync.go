@@ -19,7 +19,8 @@ type Syncer[T any] struct {
 	MaxBytes int64
 	// Now returns the current time.
 	Now func() time.Time
-	// LastSync returns the stored copy's Meta, and false if there is none.
+	// LastSync returns the stored copy's Meta, and false if there is none;
+	// the Meta must then be zero, so the request is unconditional.
 	LastSync func(ctx context.Context) (Meta, bool, error)
 	// Parse reads a downloaded body. An error, such as for a body with no
 	// valid entries, leaves the stored copy and its Meta as they were.
