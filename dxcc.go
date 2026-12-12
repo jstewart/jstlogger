@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"errors"
+	"database/sql"
 	"fmt"
 	"io"
 	"log/slog"
@@ -48,20 +48,10 @@ func loadDXCCTable(ctx context.Context, store *dxcc.Store, logger *slog.Logger) 
 // file into it whether or not the stored copy is fresh, prints a summary to
 // stdout, and closes the logbook. This is the --sync-dxcc mode.
 func runDXCCSync(ctx context.Context, session config.Session, stdout, stderr io.Writer) error {
-	store, err := openLogbook(ctx, session, stderr)
-	if err != nil {
-		return err
-	}
-	res, err := newDXCCSyncer(dxcc.NewStore(store.DB()), newTransport()).Sync(ctx)
-	if err != nil {
-		err = fmt.Errorf("syncing DXCC: %w", err)
-	} else if _, werr := fmt.Fprintln(stdout, dxccSummary(res)); werr != nil {
-		err = fmt.Errorf("syncing DXCC: %w", werr)
-	}
-	if cerr := store.Close(); cerr != nil {
-		err = errors.Join(err, fmt.Errorf("closing logbook: %w", cerr))
-	}
-	return err
+	return runFeedSync(ctx, session, stdout, stderr, "DXCC",
+		func(ctx context.Context, db *sql.DB) (dxcc.Result, error) {
+			return newDXCCSyncer(dxcc.NewStore(db), newTransport()).Sync(ctx)
+		}, dxccSummary)
 }
 
 // dxccSummary describes a completed sync in one line.
@@ -78,15 +68,10 @@ func dxccSummary(res dxcc.Result) string {
 // to the UI: it keeps the table loaded at startup, and a newly synced copy
 // is used from the next launch.
 func syncDXCCInBackground(ctx context.Context, s *dxcc.Syncer, logger *slog.Logger) {
-	res, synced, err := s.SyncIfStale(ctx, dxcc.MaxAge)
-	switch {
-	case err != nil && ctx.Err() != nil && errors.Is(err, context.Canceled):
-		logger.Info("dxcc sync canceled")
-	case err != nil:
-		logger.Error("dxcc sync", "err", err)
-	case !synced:
-		logger.Debug("dxcc sync not needed")
-	default:
-		logger.Info("dxcc sync", "prefixes", res.Prefixes, "calls", res.Calls, "not_modified", res.NotModified)
-	}
+	// The outcome is only logged, so whether to report it doesn't matter.
+	_, _ = syncInBackground(ctx, logger, "dxcc", func(ctx context.Context) (dxcc.Result, bool, error) {
+		return s.SyncIfStale(ctx, dxcc.MaxAge)
+	}, func(res dxcc.Result) []any {
+		return []any{"prefixes", res.Prefixes, "calls", res.Calls, "not_modified", res.NotModified}
+	})
 }
