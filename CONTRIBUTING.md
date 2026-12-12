@@ -22,7 +22,7 @@ air, not only the change you have in mind.
 
 ## Building
 
-You need Go 1.27.4 (pinned in `go.mod` and `.tool-versions`) and,
+You need Go 1.27.5 (pinned in `go.mod` and `.tool-versions`) and,
 optionally, [just](https://github.com/casey/just) to run the project
 recipes. See
 [Building from source](https://jstewart.github.io/jstlogger/docs/getting-started/building/)
