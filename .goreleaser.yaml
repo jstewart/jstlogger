@@ -37,6 +37,7 @@ archives:
     files:
       - LICENSE
       - README.md
+      - THIRD_PARTY_LICENSES
       - internal/dxcc/cty-copyright.txt
 
 checksum:
