@@ -138,42 +138,30 @@ func (s *Store) lastUploads(ctx context.Context, calls []string, found map[strin
 	return nil
 }
 
+// syncTable holds the feed's sync metadata.
+var syncTable = feed.NewMetaTable("lotw_sync")
+
 // LastSync returns the metadata of the last successful sync, and false if
 // the feed has never been synced.
 func (s *Store) LastSync(ctx context.Context) (Meta, bool, error) {
-	var m Meta
-	var syncedAt string
-	err := s.db.QueryRowContext(ctx,
-		"SELECT etag, last_modified, synced_at FROM lotw_sync WHERE id = 1").
-		Scan(&m.ETag, &m.LastModified, &syncedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Meta{}, false, nil
-	}
+	m, ok, err := syncTable.Load(ctx, s.db)
 	if err != nil {
 		return Meta{}, false, fmt.Errorf("lotw: last sync: %w", err)
 	}
-	if m.SyncedAt, err = feed.ParseTime(syncedAt); err != nil {
-		return Meta{}, false, fmt.Errorf("lotw: last sync: %w", err)
-	}
-	return m, true, nil
+	return m, ok, nil
 }
-
-// upsertMeta writes the single lotw_sync row.
-const upsertMeta = `INSERT INTO lotw_sync (id, etag, last_modified, synced_at) VALUES (1, ?, ?, ?)
-	ON CONFLICT (id) DO UPDATE SET
-		etag = excluded.etag, last_modified = excluded.last_modified, synced_at = excluded.synced_at`
 
 // replace swaps the stored users for users and records meta, all in one
 // transaction, so readers see either the old feed or the new one.
 func (s *Store) replace(ctx context.Context, users []User, meta Meta) error {
-	err := s.inTx(ctx, func(tx *sql.Tx) error {
+	err := feed.InTx(ctx, s.db, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM lotw_user"); err != nil {
 			return fmt.Errorf("clear users: %w", err)
 		}
 		if err := insertUsers(ctx, tx, users); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, upsertMeta, meta.ETag, meta.LastModified, feed.FormatTime(meta.SyncedAt)); err != nil {
+		if err := syncTable.Save(ctx, tx, meta); err != nil {
 			return fmt.Errorf("write meta: %w", err)
 		}
 		return nil
@@ -208,32 +196,8 @@ func insertUsers(ctx context.Context, tx *sql.Tx, users []User) (err error) {
 // touch records meta without changing the stored users, for a feed the
 // server reports unchanged.
 func (s *Store) touch(ctx context.Context, meta Meta) error {
-	if _, err := s.db.ExecContext(ctx, upsertMeta, meta.ETag, meta.LastModified, feed.FormatTime(meta.SyncedAt)); err != nil {
+	if err := syncTable.Save(ctx, s.db, meta); err != nil {
 		return fmt.Errorf("lotw: touch sync time: %w", err)
-	}
-	return nil
-}
-
-// inTx runs fn in a transaction, committing if it succeeds and rolling back
-// otherwise.
-func (s *Store) inTx(ctx context.Context, fn func(tx *sql.Tx) error) (err error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin: %w", err)
-	}
-	defer func() {
-		if err != nil {
-			// A cancelled context has already rolled the transaction back.
-			if rerr := tx.Rollback(); rerr != nil && !errors.Is(rerr, sql.ErrTxDone) {
-				err = errors.Join(err, fmt.Errorf("rollback: %w", rerr))
-			}
-		}
-	}()
-	if err := fn(tx); err != nil {
-		return err
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit: %w", err)
 	}
 	return nil
 }

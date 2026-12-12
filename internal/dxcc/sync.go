@@ -90,52 +90,58 @@ func (s *Syncer) now() time.Time {
 	return s.Now()
 }
 
+// countryFile is a downloaded cty.csv and the table parsed from it.
+type countryFile struct {
+	cty   []byte
+	table *Table
+}
+
+// parseArchive reads a Big CTY archive and parses the cty.csv inside it,
+// failing with ErrTooLarge if that is longer than maxBytes.
+func parseArchive(r io.Reader, maxBytes int64) (countryFile, error) {
+	cty, err := extractCTY(r, maxBytes)
+	if err != nil {
+		return countryFile{}, err
+	}
+	table, err := Parse(bytes.NewReader(cty))
+	if err != nil {
+		return countryFile{}, err
+	}
+	return countryFile{cty: cty, table: table}, nil
+}
+
+// syncer returns the shared syncer configured for the Big CTY archive.
+func (s *Syncer) syncer() feed.Syncer[countryFile] {
+	return feed.Syncer[countryFile]{
+		Client:   s.client(),
+		URL:      s.url(),
+		MaxBytes: s.maxBytes(),
+		Now:      s.now,
+		LastSync: s.Store.LastSync,
+		Parse: func(r io.Reader) (countryFile, error) {
+			return parseArchive(r, s.maxBytes())
+		},
+		Touch: s.Store.touch,
+		Replace: func(ctx context.Context, f countryFile, meta Meta) error {
+			return s.Store.replace(ctx, f.cty, meta)
+		},
+	}
+}
+
 // Sync downloads the Big CTY archive, sending the stored ETag and
 // Last-Modified so an unchanged file costs no download, and stores the
 // cty.csv inside it. A failed download, or an archive whose cty.csv is
 // missing or does not parse, leaves the stored file and sync metadata as
 // they were.
 func (s *Syncer) Sync(ctx context.Context) (Result, error) {
-	res, err := s.sync(ctx)
+	f, replaced, err := s.syncer().Sync(ctx)
 	if err != nil {
 		return Result{}, fmt.Errorf("dxcc: sync: %w", err)
 	}
-	return res, nil
-}
-
-// sync does the work of Sync, returning unprefixed errors.
-func (s *Syncer) sync(ctx context.Context) (Result, error) {
-	// LastSync returns the zero Meta when there is no stored file, which
-	// makes the request unconditional.
-	prev, _, err := s.Store.LastSync(ctx)
-	if err != nil {
-		return Result{}, err
-	}
-	var cty []byte
-	var table *Table
-	resp, err := feed.Fetch(ctx, s.client(), s.url(), prev, s.maxBytes(), func(r io.Reader) error {
-		var err error
-		if cty, err = extractCTY(r, s.maxBytes()); err != nil {
-			return err
-		}
-		table, err = Parse(bytes.NewReader(cty))
-		return err
-	})
-	if err != nil {
-		return Result{}, err
-	}
-	if resp.NotModified {
-		prev.SyncedAt = s.now().UTC()
-		if err := s.Store.touch(ctx, prev); err != nil {
-			return Result{}, err
-		}
+	if !replaced {
 		return Result{NotModified: true}, nil
 	}
-	meta := Meta{ETag: resp.ETag, LastModified: resp.LastModified, SyncedAt: s.now().UTC()}
-	if err := s.Store.replace(ctx, cty, meta); err != nil {
-		return Result{}, err
-	}
-	return Result{Prefixes: len(table.prefixes), Calls: len(table.exact)}, nil
+	return Result{Prefixes: len(f.table.prefixes), Calls: len(f.table.exact)}, nil
 }
 
 // SyncIfStale syncs when the country file has never been synced or was
@@ -143,11 +149,11 @@ func (s *Syncer) sync(ctx context.Context) (Result, error) {
 // attempted; when it is false, res is zero and err is nil unless reading
 // the sync time failed.
 func (s *Syncer) SyncIfStale(ctx context.Context, maxAge time.Duration) (res Result, synced bool, err error) {
-	meta, _, err := s.Store.LastSync(ctx)
+	stale, err := s.syncer().Stale(ctx, maxAge)
 	if err != nil {
 		return Result{}, false, fmt.Errorf("dxcc: sync: %w", err)
 	}
-	if !meta.Stale(s.now(), maxAge) {
+	if !stale {
 		return Result{}, false, nil
 	}
 	res, err = s.Sync(ctx)

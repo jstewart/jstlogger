@@ -43,24 +43,17 @@ func (s *Store) Table(ctx context.Context) (*Table, error) {
 	return t, nil
 }
 
+// syncTable reads the sync metadata kept beside the country file.
+var syncTable = feed.NewMetaTable("dxcc_cty")
+
 // LastSync returns the metadata of the last successful sync, and false if
 // the country file has never been synced.
 func (s *Store) LastSync(ctx context.Context) (Meta, bool, error) {
-	var m Meta
-	var syncedAt string
-	err := s.db.QueryRowContext(ctx,
-		"SELECT etag, last_modified, synced_at FROM dxcc_cty WHERE id = 1").
-		Scan(&m.ETag, &m.LastModified, &syncedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Meta{}, false, nil
-	}
+	m, ok, err := syncTable.Load(ctx, s.db)
 	if err != nil {
 		return Meta{}, false, fmt.Errorf("dxcc: last sync: %w", err)
 	}
-	if m.SyncedAt, err = feed.ParseTime(syncedAt); err != nil {
-		return Meta{}, false, fmt.Errorf("dxcc: last sync: %w", err)
-	}
-	return m, true, nil
+	return m, ok, nil
 }
 
 // replace stores cty, a valid cty.csv, and records meta.
