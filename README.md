@@ -52,3 +52,11 @@ The DXCC country data is AD1C's
 [Big CTY](https://www.country-files.com/big-cty/) file, distributed under
 the terms in
 [`internal/dxcc/cty-copyright.txt`](internal/dxcc/cty-copyright.txt).
+
+Lists of bands, modes, DXCC entities and other values come from the
+[ADIF specification](https://adif.org.uk/) by the ADIF Development Group.
+
+jstlogger is built from open-source Go libraries under permissive
+licenses such as MIT, BSD-3-Clause and Apache-2.0. Their license texts
+are in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES), which ships in every
+release archive alongside the Big CTY notice.
