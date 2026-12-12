@@ -81,53 +81,54 @@ func (s *Syncer) now() time.Time {
 	return s.Now()
 }
 
+// activity is a parsed user activity feed.
+type activity struct {
+	users   []User
+	skipped int
+}
+
+// parseActivity parses a user activity feed, rejecting one with no valid
+// rows (such as an HTML error page).
+func parseActivity(r io.Reader) (activity, error) {
+	users, skipped, err := Parse(r)
+	if err != nil {
+		return activity{}, err
+	}
+	if len(users) == 0 {
+		return activity{}, fmt.Errorf("feed has no valid rows (%d skipped)", skipped)
+	}
+	return activity{users: users, skipped: skipped}, nil
+}
+
+// syncer returns the shared syncer configured for the activity feed.
+func (s *Syncer) syncer() feed.Syncer[activity] {
+	return feed.Syncer[activity]{
+		Client:   s.client(),
+		URL:      s.url(),
+		MaxBytes: s.maxBytes(),
+		Now:      s.now,
+		LastSync: s.Store.LastSync,
+		Parse:    parseActivity,
+		Touch:    s.Store.touch,
+		Replace: func(ctx context.Context, a activity, meta Meta) error {
+			return s.Store.replace(ctx, a.users, meta)
+		},
+	}
+}
+
 // Sync downloads the feed, sending the stored ETag and Last-Modified so an
 // unchanged feed costs no download, and replaces the stored users with it.
 // A failed download, or a response with no valid rows (such as an HTML
 // error page), leaves the stored users and sync metadata as they were.
 func (s *Syncer) Sync(ctx context.Context) (Result, error) {
-	res, err := s.sync(ctx)
+	a, replaced, err := s.syncer().Sync(ctx)
 	if err != nil {
 		return Result{}, fmt.Errorf("lotw: sync: %w", err)
 	}
-	return res, nil
-}
-
-// sync does the work of Sync, returning unprefixed errors.
-func (s *Syncer) sync(ctx context.Context) (Result, error) {
-	// LastSync returns the zero Meta when there is no stored feed, which
-	// makes the request unconditional.
-	prev, _, err := s.Store.LastSync(ctx)
-	if err != nil {
-		return Result{}, err
-	}
-	// Parse the whole body before writing, so the database write lock is
-	// held only for the insert, not for the download.
-	var users []User
-	var skipped int
-	resp, err := feed.Fetch(ctx, s.client(), s.url(), prev, s.maxBytes(), func(r io.Reader) error {
-		var err error
-		users, skipped, err = Parse(r)
-		return err
-	})
-	if err != nil {
-		return Result{}, err
-	}
-	if resp.NotModified {
-		prev.SyncedAt = s.now().UTC()
-		if err := s.Store.touch(ctx, prev); err != nil {
-			return Result{}, err
-		}
+	if !replaced {
 		return Result{NotModified: true}, nil
 	}
-	if len(users) == 0 {
-		return Result{}, fmt.Errorf("feed has no valid rows (%d skipped)", skipped)
-	}
-	meta := Meta{ETag: resp.ETag, LastModified: resp.LastModified, SyncedAt: s.now().UTC()}
-	if err := s.Store.replace(ctx, users, meta); err != nil {
-		return Result{}, err
-	}
-	return Result{Users: len(users), Skipped: skipped}, nil
+	return Result{Users: len(a.users), Skipped: a.skipped}, nil
 }
 
 // SyncIfStale syncs when the feed has never been synced or was last synced
@@ -135,11 +136,11 @@ func (s *Syncer) sync(ctx context.Context) (Result, error) {
 // it is false, res is zero and err is nil unless reading the sync time
 // failed.
 func (s *Syncer) SyncIfStale(ctx context.Context, maxAge time.Duration) (res Result, synced bool, err error) {
-	meta, _, err := s.Store.LastSync(ctx)
+	stale, err := s.syncer().Stale(ctx, maxAge)
 	if err != nil {
 		return Result{}, false, fmt.Errorf("lotw: sync: %w", err)
 	}
-	if !meta.Stale(s.now(), maxAge) {
+	if !stale {
 		return Result{}, false, nil
 	}
 	res, err = s.Sync(ctx)
