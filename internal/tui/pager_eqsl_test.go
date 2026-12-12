@@ -50,7 +50,7 @@ func (f *fakeEQSL) lookedUp() []string {
 func newEQSLModel(t *testing.T, f *fakeEQSL, qsos []logbook.QSO, opts ...Option) Model {
 	t.Helper()
 	s := &fakeIndexStore{qsos: qsos}
-	m := New(append([]Option{WithLogbook(s), WithEQSL(f), WithClock(func() time.Time { return lotwNow })}, opts...)...)
+	m := New(t.Context(), append([]Option{WithLogbook(s), WithEQSL(f), WithClock(func() time.Time { return lotwNow })}, opts...)...)
 	m = runIndex(t, m, m.Init())
 	m, cmd := update(t, m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	m = runIndex(t, m, cmd)
@@ -135,7 +135,7 @@ func TestEQSLWithoutLookup(t *testing.T) {
 func TestEQSLPendingShowsTodaysBadge(t *testing.T) {
 	f := &fakeEQSL{members: map[string]bool{"W1AW": true}}
 	s := &fakeIndexStore{qsos: []logbook.QSO{lotwQSO(1, "W1AW")}}
-	m := New(WithLogbook(s), WithEQSL(f))
+	m := New(t.Context(), WithLogbook(s), WithEQSL(f))
 	m = runIndex(t, m, m.Init())
 	m, cmd := update(t, m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	m = runIndex(t, m, cmd)
@@ -193,7 +193,7 @@ func TestEQSLNoLookupWithoutBaseCall(t *testing.T) {
 func TestEQSLStaleReplyDropped(t *testing.T) {
 	f := &fakeEQSL{members: map[string]bool{"W1AW": true}}
 	s := &fakeIndexStore{qsos: []logbook.QSO{lotwQSO(2, "W1AW"), lotwQSO(1, "K1ABC")}}
-	m := New(WithLogbook(s), WithEQSL(f))
+	m := New(t.Context(), WithLogbook(s), WithEQSL(f))
 	m = runIndex(t, m, m.Init())
 	m, cmd := update(t, m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	m = runIndex(t, m, cmd)

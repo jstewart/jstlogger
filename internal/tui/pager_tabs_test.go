@@ -286,7 +286,7 @@ func TestPagerLoadsWholeQSO(t *testing.T) {
 	assert.Contains(t, body, "Loading…")
 	assert.NotContains(t, body, "Station callsign")
 
-	m = runPager(t, m, fetchQSOCmd(m.logbook, s.qsos[0].ID))
+	m = runPager(t, m, fetchQSOCmd(t.Context(), m.logbook, s.qsos[0].ID))
 	body = plain(m.pagerBody(t))
 	assert.NotContains(t, body, "Loading…")
 	assert.Contains(t, body, "MY_RIG")

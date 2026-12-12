@@ -65,7 +65,7 @@ func TestCursorBar(t *testing.T) {
 func TestCursorWithoutColors(t *testing.T) {
 	for _, p := range []colorprofile.Profile{colorprofile.ASCII, colorprofile.NoTTY} {
 		t.Run(p.String(), func(t *testing.T) {
-			m := New()
+			m := New(t.Context())
 			m, _ = update(t, m, tea.ColorProfileMsg{Profile: p})
 			assert.True(t, m.styles.cursor.GetReverse(), "the cursor stays visible without colors")
 
@@ -78,7 +78,7 @@ func TestCursorWithoutColors(t *testing.T) {
 		})
 	}
 
-	m := New(WithBackground(false))
+	m := New(t.Context(), WithBackground(false))
 	m, _ = update(t, m, tea.ColorProfileMsg{Profile: colorprofile.ASCII})
 	assert.True(t, m.styles.cursor.GetReverse())
 	assert.False(t, m.styles.dark, "a fixed background stays fixed")
@@ -114,7 +114,7 @@ func assertFooterHelpStyles(t *testing.T, hs help.Styles, st styles) {
 }
 
 func TestFooterHelpStyles(t *testing.T) {
-	m := New()
+	m := New(t.Context())
 	assertFooterHelpStyles(t, m.help.Styles, m.styles)
 
 	m, _ = update(t, m, tea.BackgroundColorMsg{Color: white})
@@ -148,7 +148,7 @@ func requestsBackground(cmd tea.Cmd) bool {
 }
 
 func TestBackgroundDetected(t *testing.T) {
-	m := New()
+	m := New(t.Context())
 	assert.True(t, requestsBackground(m.Init()), "the terminal is asked for its background")
 	assertBackground(t, m, true)
 
@@ -160,14 +160,14 @@ func TestBackgroundDetected(t *testing.T) {
 }
 
 func TestBackgroundDetectedWithALogbook(t *testing.T) {
-	m := New(WithLogbook(&fakeIndexStore{}))
+	m := New(t.Context(), WithLogbook(&fakeIndexStore{}))
 	assert.True(t, requestsBackground(m.Init()))
 }
 
 func TestBackgroundFixed(t *testing.T) {
 	for _, dark := range []bool{true, false} {
 		t.Run(fmt.Sprintf("dark=%t", dark), func(t *testing.T) {
-			m := New(WithBackground(dark))
+			m := New(t.Context(), WithBackground(dark))
 			assert.False(t, requestsBackground(m.Init()), "a fixed background is not asked for")
 			assertBackground(t, m, dark)
 

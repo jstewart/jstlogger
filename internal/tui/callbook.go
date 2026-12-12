@@ -195,7 +195,7 @@ func (m Model) tickCallbook(msg entryCallbookTickMsg) (Model, tea.Cmd) {
 // cancel it.
 func (m *Model) startCallbook() tea.Cmd {
 	c := &m.entry.callbook
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(m.ctx)
 	c.cancel, c.waiting = cancel, false
 	return callbookCmd(ctx, cancel, m.callbook, m.logbook, m.entry.gen, c.seq, c.wanted)
 }

@@ -119,7 +119,7 @@ func (failingCountStore) Count(context.Context, logbook.Expr) (int, error) {
 func newWorkedModel(t *testing.T, s logbook.Store) (Model, *[]entryWorkedTickMsg) {
 	t.Helper()
 	ticks := new([]entryWorkedTickMsg)
-	m := New(WithLogbook(s))
+	m := New(t.Context(), WithLogbook(s))
 	m.now = func() time.Time { return entryNow }
 	m.tick = func(d time.Duration, fn func(time.Time) tea.Msg) tea.Cmd {
 		if msg, ok := fn(time.Time{}).(entryWorkedTickMsg); ok {
@@ -367,7 +367,7 @@ func TestWorkedBadgesEditedATNO(t *testing.T) {
 func TestEntryWorkedPanelDXCC(t *testing.T) {
 	s := newWorkedStore(t, dxccQSOs...)
 	ticks := new([]entryWorkedTickMsg)
-	m := New(WithLogbook(s), WithDXCC(dxcc.Default()))
+	m := New(t.Context(), WithLogbook(s), WithDXCC(dxcc.Default()))
 	m.now = func() time.Time { return entryNow }
 	m.tick = func(_ time.Duration, fn func(time.Time) tea.Msg) tea.Cmd {
 		if msg, ok := fn(time.Time{}).(entryWorkedTickMsg); ok {

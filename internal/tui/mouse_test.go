@@ -305,7 +305,7 @@ func TestMouseMode(t *testing.T) {
 	require.False(t, e.entry.open)
 	assert.Equal(t, tea.MouseModeCellMotion, e.View().MouseMode, "index after New QSO")
 
-	assert.Equal(t, tea.MouseModeNone, New().View().MouseMode, "no logbook")
+	assert.Equal(t, tea.MouseModeNone, New(t.Context()).View().MouseMode, "no logbook")
 }
 
 // indexRowY is the screen line of row i of the index, counting from the

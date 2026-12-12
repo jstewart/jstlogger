@@ -128,14 +128,14 @@ func (m Model) tickWorked(msg entryWorkedTickMsg) tea.Cmd {
 	if e.editing {
 		exclude = e.orig.ID
 	}
-	return workedCmd(m.logbook, msg.gen, msg.key, exclude)
+	return workedCmd(m.ctx, m.logbook, msg.gen, msg.key, exclude)
 }
 
 // workedCmd returns a command that looks up k in s for the New QSO
 // screen's opening gen, leaving out the QSO with ID exclude, if not 0.
-func workedCmd(s logbook.Store, gen int, k workedKey, exclude int64) tea.Cmd {
+func workedCmd(ctx context.Context, s logbook.Store, gen int, k workedKey, exclude int64) tea.Cmd {
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), logbookTimeout)
+		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
 		defer cancel()
 		res, err := lookupWorked(ctx, s, k, exclude)
 		if err != nil {

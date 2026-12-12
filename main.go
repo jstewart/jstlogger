@@ -74,9 +74,11 @@ func newTransport() http.RoundTripper {
 // all but the DXCC sync's outcome and listener errors are also sent to the
 // UI.
 //
-// The UI quits when parent is cancelled. Before it returns, the background
-// work stops and the logbook writes the UI and the listeners started finish,
-// committing or rolling back, so the caller can close store safely; a quit
+// The UI quits when parent is cancelled. Its commands run under the same
+// context, so quitting cancels the lookups and logbook work still pending.
+// Before it returns, the background work stops and the logbook writes the
+// UI and the listeners started finish, committing or rolling back, so the
+// caller can close store safely; a quit
 // caused by an interrupt or by parent's cancellation returns nil.
 // Tests replace it so the TUI never starts.
 var runTUI = func(parent context.Context, session config.Session, store logbook.Store, logger *slog.Logger) error {
@@ -143,7 +145,7 @@ var runTUI = func(parent context.Context, session config.Session, store logbook.
 		tuiOpts = append(tuiOpts, tui.WithRig(rigName(session), r))
 	}
 
-	p := tea.NewProgram(tui.New(tuiOpts...), tea.WithContext(ctx))
+	p := tea.NewProgram(tui.New(ctx, tuiOpts...), tea.WithContext(ctx))
 	// The background work stops, and is waited for, before the caller
 	// closes the store.
 	var wg sync.WaitGroup

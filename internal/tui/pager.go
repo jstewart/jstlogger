@@ -72,9 +72,9 @@ type pagerQSOMsg struct {
 
 // fetchQSOCmd returns a command that fetches the whole QSO with the given
 // ID.
-func fetchQSOCmd(s logbook.Store, id int64) tea.Cmd {
+func fetchQSOCmd(ctx context.Context, s logbook.Store, id int64) tea.Cmd {
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), logbookTimeout)
+		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
 		defer cancel()
 		q, err := s.Get(ctx, id)
 		if err != nil {
@@ -92,7 +92,7 @@ func (m *Model) fetch() tea.Cmd {
 		return nil
 	}
 	m.pager.pending = q.ID
-	return fetchQSOCmd(m.logbook, q.ID)
+	return fetchQSOCmd(m.ctx, m.logbook, q.ID)
 }
 
 // applyQSO keeps a fetched QSO for the pager. A QSO the cursor has moved
@@ -578,9 +578,9 @@ func notLookupMsg(k string) string {
 // openURLCmd returns a command that opens url with open, with a timeout,
 // and reports the result as a lookupResultMsg. desc describes the page in
 // the error.
-func openURLCmd(open func(ctx context.Context, url string) error, desc, url string) tea.Cmd {
+func openURLCmd(ctx context.Context, open func(ctx context.Context, url string) error, desc, url string) tea.Cmd {
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
+		ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
 		defer cancel()
 		if err := open(ctx, url); err != nil {
 			return lookupResultMsg{err: fmt.Errorf("open %s: %w", desc, err)}
@@ -623,5 +623,5 @@ func (m Model) updateLookup(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 		m.idx.msg = msgNoLookupCall
 		return m, nil
 	}
-	return m, openURLCmd(m.openURL, desc, url)
+	return m, openURLCmd(m.ctx, m.openURL, desc, url)
 }

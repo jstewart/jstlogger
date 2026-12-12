@@ -57,7 +57,7 @@ func newCallbookModel(t *testing.T, s logbook.Store, l callbook.Looker) (Model, 
 	if l != nil {
 		opts = append(opts, WithCallbook(l))
 	}
-	m := New(opts...)
+	m := New(t.Context(), opts...)
 	ticks := new([]entryCallbookTickMsg)
 	m.now = func() time.Time { return entryNow }
 	m.tick = callbookTicks(t, ticks)

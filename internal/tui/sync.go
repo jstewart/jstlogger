@@ -74,7 +74,7 @@ func (m Model) startSync(ids []int64) (Model, tea.Cmd) {
 		return m, nil
 	}
 	m.syncGen++
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(m.ctx)
 	m.sync = &callbookSync{
 		gen: m.syncGen,
 		ids: ids,

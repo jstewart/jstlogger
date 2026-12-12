@@ -43,7 +43,7 @@ func newFLEModel(t *testing.T, n int, visual string, opts ...Option) (Model, *lo
 	dir := t.TempDir()
 	testenv.SetTempDir(t, dir)
 	s := newPatternStore(t, n)
-	m := New(append([]Option{WithLogbook(s), WithClock(func() time.Time { return fleNow })}, opts...)...)
+	m := New(t.Context(), append([]Option{WithLogbook(s), WithClock(func() time.Time { return fleNow })}, opts...)...)
 	m.getenv = func(k string) string {
 		if k == "VISUAL" {
 			return visual
@@ -114,7 +114,7 @@ func storedCount(t *testing.T, s logbook.Store) int {
 }
 
 func TestFLEKeyNeedsLogbook(t *testing.T) {
-	m := New()
+	m := New(t.Context())
 	assert.NotContains(t, helpText(m), "enter QSOs as FLE")
 	m, cmd := update(t, m, fleKey)
 	assert.Nil(t, cmd)

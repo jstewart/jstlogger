@@ -92,7 +92,7 @@ func daysBefore(n int) time.Time {
 func newLoTWModel(t *testing.T, f *fakeLoTW, qsos ...logbook.QSO) Model {
 	t.Helper()
 	s := &fakeIndexStore{qsos: qsos}
-	m := New(WithLogbook(s), WithLoTW(f), WithClock(func() time.Time { return lotwNow }))
+	m := New(t.Context(), WithLogbook(s), WithLoTW(f), WithClock(func() time.Time { return lotwNow }))
 	m = runIndex(t, m, m.Init())
 	m, cmd := update(t, m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	m = runIndex(t, m, cmd)
@@ -215,7 +215,7 @@ func TestLoTWNoLookupWithoutBaseCall(t *testing.T) {
 func TestLoTWStaleReplyDropped(t *testing.T) {
 	f := &fakeLoTW{users: map[string]lotwUser{"W1AW": {last: daysBefore(3)}, "K1ABC": {last: daysBefore(400)}}}
 	s := &fakeIndexStore{qsos: []logbook.QSO{lotwQSO(2, "W1AW"), lotwQSO(1, "K1ABC")}}
-	m := New(WithLogbook(s), WithLoTW(f), WithClock(func() time.Time { return lotwNow }))
+	m := New(t.Context(), WithLogbook(s), WithLoTW(f), WithClock(func() time.Time { return lotwNow }))
 	m = runIndex(t, m, m.Init())
 	m, cmd := update(t, m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	m = runIndex(t, m, cmd)

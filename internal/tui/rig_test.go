@@ -52,7 +52,7 @@ var (
 func newRigModel(t *testing.T) (Model, *fakeRig) {
 	t.Helper()
 	f := &fakeRig{}
-	m, _ := update(t, New(WithRig("ic7300", f)), tea.WindowSizeMsg{Width: 80, Height: 24})
+	m, _ := update(t, New(t.Context(), WithRig("ic7300", f)), tea.WindowSizeMsg{Width: 80, Height: 24})
 	return m, f
 }
 
@@ -232,7 +232,7 @@ func TestRigApplyCmd(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := &fakeRig{err: tt.err}
-			msg := rigApplyCmd(f, 7, tt.change)()
+			msg := rigApplyCmd(t.Context(), f, 7, tt.change)()
 			res, ok := msg.(rigResultMsg)
 			require.True(t, ok, "got %T", msg)
 			assert.Equal(t, 7, res.gen)
@@ -355,7 +355,7 @@ func TestRigStatusStaleStyle(t *testing.T) {
 }
 
 func TestNoRigHeader(t *testing.T) {
-	m, _ := update(t, New(), tea.WindowSizeMsg{Width: 80, Height: 24})
+	m, _ := update(t, New(t.Context()), tea.WindowSizeMsg{Width: 80, Height: 24})
 	m, _ = update(t, m, rig.StateChanged{State: rig.State{Freq: 14074000, Mode: "USB"}})
 	assert.NotContains(t, m.View().Content, "14.074.000")
 	assert.NotContains(t, m.View().Content, "—")
@@ -438,7 +438,7 @@ func TestConnectionErrorHidden(t *testing.T) {
 }
 
 func TestNoControllerRigKeysDisabled(t *testing.T) {
-	m, _ := update(t, New(), tea.WindowSizeMsg{Width: 80, Height: 24})
+	m, _ := update(t, New(t.Context()), tea.WindowSizeMsg{Width: 80, Height: 24})
 	for _, r := range []rune{'f', 'm'} {
 		next, cmd := update(t, m, keyPress(r, 0))
 		assert.False(t, next.promptOpen(), "%c should not open a prompt", r)
@@ -472,7 +472,7 @@ func TestWindowSizeWithRig(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m := New(WithRig("ic7300", &fakeRig{}))
+			m := New(t.Context(), WithRig("ic7300", &fakeRig{}))
 			if tt.showAll {
 				m = m.openHelp()
 			}

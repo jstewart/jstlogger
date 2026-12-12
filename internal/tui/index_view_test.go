@@ -229,7 +229,7 @@ func TestIndexViewCustomFormat(t *testing.T) {
 		{indexfmt.Mi, "JA1ABC  |  20m 6214"},
 	} {
 		t.Run(string(tt.unit), func(t *testing.T) {
-			m := New(WithIndexFormat(f, tt.unit))
+			m := New(t.Context(), WithIndexFormat(f, tt.unit))
 			x := m.idx
 			x.applyLoad(indexLoadedMsg{total: 1, rows: []logbook.QSO{q}})
 			x.setHeight(1)
@@ -463,7 +463,7 @@ func TestIndexViewTagsColumn(t *testing.T) {
 			f, err := indexfmt.Parse(tt.format)
 			require.NoError(t, err)
 			q := logbook.QSO{ID: 1, Call: "W1AW", Tags: tt.tags}
-			m := New(WithIndexFormat(f, indexfmt.Km))
+			m := New(t.Context(), WithIndexFormat(f, indexfmt.Km))
 			x := m.idx
 			x.applyLoad(indexLoadedMsg{total: 1, rows: []logbook.QSO{q}})
 			x.setHeight(1)
@@ -482,7 +482,7 @@ func TestIndexViewTagsColumnNumbered(t *testing.T) {
 	f, err := indexfmt.Parse("%-*T|%c")
 	require.NoError(t, err)
 	q := logbook.QSO{ID: 1, Call: "W1AW", Tags: []string{"sota", "POTA", "wwff", "iota"}}
-	m := New(WithIndexFormat(f, indexfmt.Km))
+	m := New(t.Context(), WithIndexFormat(f, indexfmt.Km))
 	x := m.idx
 	x.applyLoad(indexLoadedMsg{total: 1, rows: []logbook.QSO{q}})
 	x.setHeight(1)

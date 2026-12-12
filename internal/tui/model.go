@@ -23,6 +23,10 @@ import (
 // Model is the root model. It owns the screen layout (header, body, footer)
 // and global keybindings; the QSO index fills the body.
 type Model struct {
+	// ctx is the program's context, which the commands the model returns
+	// derive theirs from, so quitting the program cancels them.
+	ctx context.Context
+
 	keys       keyMap
 	indexKeys  indexKeyMap
 	pagerKeys  pagerKeyMap
@@ -143,9 +147,11 @@ type Model struct {
 	height int
 }
 
-// New returns the root model configured by opts.
-func New(opts ...Option) Model {
+// New returns the root model configured by opts. The commands it returns
+// run under ctx, the program's context, and stop when it is cancelled.
+func New(ctx context.Context, opts ...Option) Model {
 	m := Model{
+		ctx:        ctx,
 		promptKeys: defaultPromptKeys(),
 		entryKeys:  defaultEntryKeys(),
 		help:       help.New(),
@@ -195,7 +201,7 @@ func (m Model) Init() tea.Cmd {
 		cmds = append(cmds, tea.RequestBackgroundColor)
 	}
 	if m.logbook != nil {
-		cmds = append(cmds, loadIndexCmd(m.logbook, m.idx.gen, m.idx.limit.expr, m.idx.sort, 0, 0, m.idx.wantsTags()))
+		cmds = append(cmds, loadIndexCmd(m.ctx, m.logbook, m.idx.gen, m.idx.limit.expr, m.idx.sort, 0, 0, m.idx.wantsTags()))
 	}
 	return tea.Batch(cmds...)
 }
@@ -573,7 +579,7 @@ func (m *Model) layout() tea.Cmd {
 	}
 	var cmds []tea.Cmd
 	for _, b := range m.idx.missing() {
-		cmds = append(cmds, loadBlockCmd(m.logbook, m.idx.gen, m.idx.limit.expr, m.idx.sort, b, m.idx.wantsTags()))
+		cmds = append(cmds, loadBlockCmd(m.ctx, m.logbook, m.idx.gen, m.idx.limit.expr, m.idx.sort, b, m.idx.wantsTags()))
 	}
 	return tea.Batch(append(cmds, m.fetch(), m.fetchLoTW(), m.fetchEQSL(), m.fetchEntryLoTW(), m.fetchWorked(), m.fetchCallbook())...)
 }
@@ -661,5 +667,5 @@ func (m Model) updateIndex(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 // dropped. The redraw repairs a screen the terminal has drawn wrong.
 func (m Model) reloadIndex() (Model, tea.Cmd) {
 	id := m.idx.restart()
-	return m, tea.Batch(tea.ClearScreen, loadIndexCmd(m.logbook, m.idx.gen, m.idx.limit.expr, m.idx.sort, id, m.idx.cursor, m.idx.wantsTags()))
+	return m, tea.Batch(tea.ClearScreen, loadIndexCmd(m.ctx, m.logbook, m.idx.gen, m.idx.limit.expr, m.idx.sort, id, m.idx.cursor, m.idx.wantsTags()))
 }

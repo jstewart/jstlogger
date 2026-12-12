@@ -294,7 +294,7 @@ func TestBulkSave(t *testing.T) {
 
 func TestBulkSaveVersion(t *testing.T) {
 	s := newPatternStore(t, 3)
-	m := New(WithLogbook(s), WithVersion("1.2.3"))
+	m := New(t.Context(), WithLogbook(s), WithVersion("1.2.3"))
 	m = runIndex(t, m, m.Init())
 	m, cmd := update(t, m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	m = runIndex(t, m, cmd)
@@ -524,7 +524,7 @@ func TestBulkHelp(t *testing.T) {
 }
 
 func TestBulkHelpWithoutLogbook(t *testing.T) {
-	m, _ := update(t, New(), tea.WindowSizeMsg{Width: 200, Height: 30})
+	m, _ := update(t, New(t.Context()), tea.WindowSizeMsg{Width: 200, Height: 30})
 
 	full := helpText(m)
 
@@ -534,5 +534,5 @@ func TestBulkHelpWithoutLogbook(t *testing.T) {
 }
 
 func TestWithVersion(t *testing.T) {
-	assert.Equal(t, "1.2.3", New(WithVersion("1.2.3")).version)
+	assert.Equal(t, "1.2.3", New(t.Context(), WithVersion("1.2.3")).version)
 }

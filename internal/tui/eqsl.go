@@ -50,9 +50,9 @@ type eqslLookupMsg struct {
 
 // eqslLookupCmd returns a command that looks up the base callsign call in
 // l.
-func eqslLookupCmd(l EQSLLookup, call string) tea.Cmd {
+func eqslLookupCmd(ctx context.Context, l EQSLLookup, call string) tea.Cmd {
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), logbookTimeout)
+		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
 		defer cancel()
 		ag, err := l.IsAG(ctx, call)
 		if err != nil {
@@ -74,7 +74,7 @@ func (m *Model) fetchEQSL() tea.Cmd {
 		return nil
 	}
 	c.pending = base
-	return eqslLookupCmd(m.eqsl, base)
+	return eqslLookupCmd(m.ctx, m.eqsl, base)
 }
 
 // applyEQSL keeps an eQSL lookup for the pager. A lookup for a callsign the
