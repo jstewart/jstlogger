@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"errors"
+	"database/sql"
 	"fmt"
 	"io"
 	"log/slog"
@@ -37,20 +37,10 @@ func newEQSLSyncer(store *eqsl.Store, transport http.RoundTripper) *eqsl.Syncer 
 // into it whether or not the stored copy is fresh, prints a summary to
 // stdout, and closes the logbook. This is the --sync-eqsl-ag mode.
 func runEQSLSync(ctx context.Context, session config.Session, stdout, stderr io.Writer) error {
-	store, err := openLogbook(ctx, session, stderr)
-	if err != nil {
-		return err
-	}
-	res, err := newEQSLSyncer(eqsl.NewStore(store.DB()), newTransport()).Sync(ctx)
-	if err != nil {
-		err = fmt.Errorf("syncing eQSL: %w", err)
-	} else if _, werr := fmt.Fprintln(stdout, eqslSummary(res)); werr != nil {
-		err = fmt.Errorf("syncing eQSL: %w", werr)
-	}
-	if cerr := store.Close(); cerr != nil {
-		err = errors.Join(err, fmt.Errorf("closing logbook: %w", cerr))
-	}
-	return err
+	return runFeedSync(ctx, session, stdout, stderr, "eQSL",
+		func(ctx context.Context, db *sql.DB) (eqsl.Result, error) {
+			return newEQSLSyncer(eqsl.NewStore(db), newTransport()).Sync(ctx)
+		}, eqslSummary)
 }
 
 // eqslSummary describes a completed sync in one line.
@@ -70,18 +60,12 @@ func eqslSummary(res eqsl.Result) string {
 // with send. Nothing is sent when no sync was needed, or when ctx was
 // canceled because the UI exited.
 func syncEQSLInBackground(ctx context.Context, s *eqsl.Syncer, logger *slog.Logger, send func(tea.Msg)) {
-	res, synced, err := s.SyncIfStale(ctx, eqsl.MaxAge)
-	switch {
-	case err != nil && ctx.Err() != nil && errors.Is(err, context.Canceled):
-		logger.Info("eqsl sync canceled")
-		return
-	case err != nil:
-		logger.Error("eqsl sync", "err", err)
-	case !synced:
-		logger.Debug("eqsl sync not needed")
-		return
-	default:
-		logger.Info("eqsl sync", "members", res.Members, "skipped", res.Skipped, "not_modified", res.NotModified)
+	report, err := syncInBackground(ctx, logger, "eqsl", func(ctx context.Context) (eqsl.Result, bool, error) {
+		return s.SyncIfStale(ctx, eqsl.MaxAge)
+	}, func(res eqsl.Result) []any {
+		return []any{"members", res.Members, "skipped", res.Skipped, "not_modified", res.NotModified}
+	})
+	if report {
+		send(tui.EQSLSynced{Err: err})
 	}
-	send(tui.EQSLSynced{Err: err})
 }

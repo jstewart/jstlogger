@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -42,20 +43,10 @@ func newLoTWSyncer(store *lotw.Store, transport http.RoundTripper) *lotw.Syncer 
 // into it whether or not the stored copy is fresh, prints a summary to
 // stdout, and closes the logbook. This is the --sync-lotw-users mode.
 func runLoTWSync(ctx context.Context, session config.Session, stdout, stderr io.Writer) error {
-	store, err := openLogbook(ctx, session, stderr)
-	if err != nil {
-		return err
-	}
-	res, err := newLoTWSyncer(lotw.NewStore(store.DB()), newTransport()).Sync(ctx)
-	if err != nil {
-		err = fmt.Errorf("syncing LoTW: %w", err)
-	} else if _, werr := fmt.Fprintln(stdout, lotwSummary(res)); werr != nil {
-		err = fmt.Errorf("syncing LoTW: %w", werr)
-	}
-	if cerr := store.Close(); cerr != nil {
-		err = errors.Join(err, fmt.Errorf("closing logbook: %w", cerr))
-	}
-	return err
+	return runFeedSync(ctx, session, stdout, stderr, "LoTW",
+		func(ctx context.Context, db *sql.DB) (lotw.Result, error) {
+			return newLoTWSyncer(lotw.NewStore(db), newTransport()).Sync(ctx)
+		}, lotwSummary)
 }
 
 // lotwSummary describes a completed sync in one line.
@@ -83,20 +74,14 @@ func plural(n int, one, many string) string {
 // with send. Nothing is sent when no sync was needed, or when ctx was
 // canceled because the UI exited.
 func syncLoTWInBackground(ctx context.Context, s *lotw.Syncer, logger *slog.Logger, send func(tea.Msg)) {
-	res, synced, err := s.SyncIfStale(ctx, lotw.MaxAge)
-	switch {
-	case err != nil && ctx.Err() != nil && errors.Is(err, context.Canceled):
-		logger.Info("lotw sync canceled")
-		return
-	case err != nil:
-		logger.Error("lotw sync", "err", err)
-	case !synced:
-		logger.Debug("lotw sync not needed")
-		return
-	default:
-		logger.Info("lotw sync", "users", res.Users, "skipped", res.Skipped, "not_modified", res.NotModified)
+	report, err := syncInBackground(ctx, logger, "lotw", func(ctx context.Context) (lotw.Result, bool, error) {
+		return s.SyncIfStale(ctx, lotw.MaxAge)
+	}, func(res lotw.Result) []any {
+		return []any{"users", res.Users, "skipped", res.Skipped, "not_modified", res.NotModified}
+	})
+	if report {
+		send(tui.LoTWSynced{Err: err})
 	}
-	send(tui.LoTWSynced{Err: err})
 }
 
 // lotwUploadURL and lotwReportURL are where the QSO sync uploads QSOs and
