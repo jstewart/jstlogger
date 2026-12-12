@@ -121,7 +121,7 @@ func TestPagerStripHeight(t *testing.T) {
 }
 
 func TestWithPagerIndexLinesNegative(t *testing.T) {
-	m := New(WithPagerIndexLines(-3))
+	m := New(t.Context(), WithPagerIndexLines(-3))
 	assert.Equal(t, 0, m.pager.indexLines, "a negative count shows no strip")
 }
 
@@ -195,7 +195,7 @@ func TestPagerResizeStripLastsTheSession(t *testing.T) {
 }
 
 func TestPagerResizeKeysInHelp(t *testing.T) {
-	m := New(WithLogbook(&fakeIndexStore{}))
+	m := New(t.Context(), WithLogbook(&fakeIndexStore{}))
 	var keys []string
 	for _, s := range m.pagerKeys.sections() {
 		for _, b := range s.keys {
@@ -326,7 +326,7 @@ func TestPagerNeedsAQSO(t *testing.T) {
 	m = press(t, m, enter())
 	assert.False(t, m.pager.open, "there is no QSO to show")
 
-	m, _ = update(t, New(), tea.WindowSizeMsg{Width: 80, Height: 24})
+	m, _ = update(t, New(t.Context()), tea.WindowSizeMsg{Width: 80, Height: 24})
 	m = press(t, m, enter())
 	assert.False(t, m.pager.open, "there is no logbook")
 }

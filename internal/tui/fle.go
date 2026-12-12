@@ -251,7 +251,7 @@ func (m Model) saveFLE() (Model, tea.Cmd) {
 		CallbookTimeout: callbookTimeout,
 		LogbookTimeout:  logbookTimeout,
 	}
-	return m, saveFLECmd(context.Background(), looker, m.logbook, qsos)
+	return m, saveFLECmd(m.ctx, looker, m.logbook, qsos)
 }
 
 // saveFLECmd returns a command that fills in each QSO with l, one at a

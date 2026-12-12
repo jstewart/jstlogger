@@ -88,7 +88,7 @@ func newLoTWSyncModel(t *testing.T, s LoTWSyncer) Model {
 	if s != nil {
 		opts = append(opts, WithLoTWSync(s))
 	}
-	m := New(opts...)
+	m := New(t.Context(), opts...)
 	m.now = func() time.Time { return lotwTestNow }
 	m = runIndex(t, m, m.Init())
 	m, cmd := update(t, m, tea.WindowSizeMsg{Width: 120, Height: 24})

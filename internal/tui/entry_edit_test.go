@@ -174,7 +174,7 @@ func pressEdit(t *testing.T, m Model, keys ...tea.KeyPressMsg) Model {
 // index with the cursor on the edited QSO, the oldest.
 func newEditIndexModel(t *testing.T, s logbook.Store, opts ...Option) Model {
 	t.Helper()
-	m := New(append([]Option{WithLogbook(s)}, opts...)...)
+	m := New(t.Context(), append([]Option{WithLogbook(s)}, opts...)...)
 	m.now = func() time.Time { return entryNow }
 	m.tick = noTick
 	m = runIndex(t, m, m.Init())
@@ -355,7 +355,7 @@ func TestEditEsc(t *testing.T) {
 func TestEditNeverAppliesTheRig(t *testing.T) {
 	stored := editedQSO(t)
 	s := newEditStore(t, stored)
-	m := New(WithLogbook(s), WithRig("ic7300", &fakeRig{}))
+	m := New(t.Context(), WithLogbook(s), WithRig("ic7300", &fakeRig{}))
 	m.now = func() time.Time { return entryNow }
 	m.tick = noTick
 	m = runIndex(t, m, m.Init())

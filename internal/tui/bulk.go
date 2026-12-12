@@ -113,7 +113,7 @@ func (m Model) withMarks(fn func(ids []int64) tea.Cmd) (Model, tea.Cmd) {
 func (m Model) askDelete(ids []int64) (Model, tea.Cmd) {
 	q := fmt.Sprintf("Delete %s? [y/N]", countQSOs(len(ids)))
 	return m.askConfirm(q, func(m Model) (Model, tea.Cmd) {
-		return m, deleteQSOsCmd(m.logbook, ids)
+		return m, deleteQSOsCmd(m.ctx, m.logbook, ids)
 	}), nil
 }
 
@@ -127,7 +127,7 @@ func (m Model) askDeleteCurrent() Model {
 	}
 	name := describeQSO(q)
 	return m.askConfirm("Delete "+name+"? [y/N]", func(m Model) (Model, tea.Cmd) {
-		return m, deleteQSOCmd(m.logbook, q.ID, name)
+		return m, deleteQSOCmd(m.ctx, m.logbook, q.ID, name)
 	})
 }
 
@@ -145,7 +145,7 @@ func (m Model) submitTag(s string, add bool) (Model, tea.Cmd) {
 		return m, nil
 	}
 	return m.withMarks(func(ids []int64) tea.Cmd {
-		return tagQSOsCmd(m.logbook, ids, tag, add)
+		return tagQSOsCmd(m.ctx, m.logbook, ids, tag, add)
 	})
 }
 
@@ -164,7 +164,7 @@ func (m Model) submitSave(s string) (Model, tea.Cmd, error) {
 	}
 	save := func(m Model) (Model, tea.Cmd) {
 		return m.withMarks(func(ids []int64) tea.Cmd {
-			return saveQSOsCmd(m.logbook, ids, path, m.version)
+			return saveQSOsCmd(m.ctx, m.logbook, ids, path, m.version)
 		})
 	}
 	fi, err := os.Stat(path)
@@ -183,9 +183,9 @@ func (m Model) submitSave(s string) (Model, tea.Cmd, error) {
 
 // deleteQSOsCmd returns a command that deletes the QSOs with the given IDs,
 // all of them or none.
-func deleteQSOsCmd(s logbook.Store, ids []int64) tea.Cmd {
+func deleteQSOsCmd(ctx context.Context, s logbook.Store, ids []int64) tea.Cmd {
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), logbookTimeout)
+		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
 		defer cancel()
 		if err := s.DeleteMany(ctx, ids); err != nil {
 			return indexBulkMsg{err: fmt.Errorf("delete QSOs: %w", err)}
@@ -200,9 +200,9 @@ func deleteQSOsCmd(s logbook.Store, ids []int64) tea.Cmd {
 
 // deleteQSOCmd returns a command that deletes the QSO with the given ID,
 // which name describes.
-func deleteQSOCmd(s logbook.Store, id int64, name string) tea.Cmd {
+func deleteQSOCmd(ctx context.Context, s logbook.Store, id int64, name string) tea.Cmd {
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), logbookTimeout)
+		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
 		defer cancel()
 		if err := s.Delete(ctx, id); err != nil {
 			return indexBulkMsg{err: fmt.Errorf("delete %s: %w", name, err)}
@@ -217,9 +217,9 @@ func deleteQSOCmd(s logbook.Store, id int64, name string) tea.Cmd {
 
 // tagQSOsCmd returns a command that adds tag to, when add is true, or
 // removes it from the QSOs with the given IDs.
-func tagQSOsCmd(s logbook.Store, ids []int64, tag string, add bool) tea.Cmd {
+func tagQSOsCmd(ctx context.Context, s logbook.Store, ids []int64, tag string, add bool) tea.Cmd {
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), logbookTimeout)
+		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
 		defer cancel()
 		verb, done, op := "untag", "Untagged", s.Untag
 		if add {
@@ -238,9 +238,9 @@ func tagQSOsCmd(s logbook.Store, ids []int64, tag string, add bool) tea.Cmd {
 
 // saveQSOsCmd returns a command that exports the QSOs with the given IDs
 // to the ADIF file at path, replacing any file there.
-func saveQSOsCmd(s logbook.Store, ids []int64, path, version string) tea.Cmd {
+func saveQSOsCmd(ctx context.Context, s logbook.Store, ids []int64, path, version string) tea.Cmd {
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), exportTimeout)
+		ctx, cancel := context.WithTimeout(ctx, exportTimeout)
 		defer cancel()
 		n, err := adifexport.WriteFile(ctx, s, path, adifexport.Options{
 			Filter:  logbook.Filter{IDs: ids},
@@ -282,7 +282,7 @@ func (m Model) applyBulk(msg indexBulkMsg) (Model, tea.Cmd) {
 		// QSO the cursor moves to anyway.
 		m.pager.fetched, m.pager.pending = 0, 0
 	}
-	return m, loadIndexCmd(m.logbook, m.idx.gen, m.idx.limit.expr, m.idx.sort, id, m.idx.cursor, m.idx.wantsTags())
+	return m, loadIndexCmd(m.ctx, m.logbook, m.idx.gen, m.idx.limit.expr, m.idx.sort, id, m.idx.cursor, m.idx.wantsTags())
 }
 
 // nextKept returns the ID of the first cached QSO below the cursor whose ID

@@ -722,7 +722,7 @@ func (m Model) openEntry() (Model, tea.Cmd) {
 	e.defaultDate()
 	cmd := e.focusField(focus)
 	m.entry = e
-	return m, tea.Batch(cmd, loadTagsCmd(m.logbook), m.entryTickCmd())
+	return m, tea.Batch(cmd, loadTagsCmd(m.ctx, m.logbook), m.entryTickCmd())
 }
 
 // closeEntry closes the New QSO screen, discarding the form and canceling
@@ -745,14 +745,14 @@ func (m Model) editCurrent() tea.Cmd {
 	if !ok || m.logbook == nil {
 		return nil
 	}
-	return loadEditCmd(m.logbook, q.ID)
+	return loadEditCmd(m.ctx, m.logbook, q.ID)
 }
 
 // loadEditCmd returns a command that loads the stored QSO with the given ID
 // for editing.
-func loadEditCmd(s logbook.Store, id int64) tea.Cmd {
+func loadEditCmd(ctx context.Context, s logbook.Store, id int64) tea.Cmd {
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), logbookTimeout)
+		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
 		defer cancel()
 		q, err := s.Get(ctx, id)
 		if err != nil {
@@ -795,7 +795,7 @@ func (m Model) openEdit(q logbook.QSO) (Model, tea.Cmd) {
 	e.dataMode, e.dataSubmode = m.entry.dataMode, m.entry.dataSubmode
 	cmd := e.focusField(qsoentry.Date)
 	m.entry = e
-	return m, tea.Batch(cmd, loadTagsCmd(m.logbook))
+	return m, tea.Batch(cmd, loadTagsCmd(m.ctx, m.logbook))
 }
 
 // applyRigState fills in the New QSO screen's rig fields from the rig's
@@ -864,9 +864,9 @@ func (m Model) toggleLive() (Model, tea.Cmd) {
 }
 
 // loadTagsCmd returns a command that loads the logbook's tag names.
-func loadTagsCmd(s logbook.Store) tea.Cmd {
+func loadTagsCmd(ctx context.Context, s logbook.Store) tea.Cmd {
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), logbookTimeout)
+		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
 		defer cancel()
 		tags, err := s.Tags(ctx)
 		if err != nil {
@@ -1253,17 +1253,17 @@ func (m Model) saveEntry(close bool) (Model, tea.Cmd) {
 	}
 	e.errs, e.err, e.saving = nil, nil, true
 	if e.editing {
-		return m, updateQSOCmd(m.logbook, q, close)
+		return m, updateQSOCmd(m.ctx, m.logbook, q, close)
 	}
-	return m, addQSOCmd(m.logbook, e.callbook.tagPending(q), close)
+	return m, addQSOCmd(m.ctx, m.logbook, e.callbook.tagPending(q), close)
 }
 
 // updateQSOCmd returns a command that saves q over the stored QSO with its
 // ID, then reads it back, so the screen has the stored copy, with its
 // derived fields worked out again.
-func updateQSOCmd(s logbook.Store, q logbook.QSO, close bool) tea.Cmd {
+func updateQSOCmd(ctx context.Context, s logbook.Store, q logbook.QSO, close bool) tea.Cmd {
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), logbookTimeout)
+		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
 		defer cancel()
 		if err := s.Update(ctx, q); err != nil {
 			return entrySavedMsg{close: close, err: fmt.Errorf("save QSO %d with %s: %w", q.ID, q.Call, err)}
@@ -1277,9 +1277,9 @@ func updateQSOCmd(s logbook.Store, q logbook.QSO, close bool) tea.Cmd {
 }
 
 // addQSOCmd returns a command that adds q to the logbook.
-func addQSOCmd(s logbook.Store, q logbook.QSO, close bool) tea.Cmd {
+func addQSOCmd(ctx context.Context, s logbook.Store, q logbook.QSO, close bool) tea.Cmd {
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), logbookTimeout)
+		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
 		defer cancel()
 		saved, err := s.Add(ctx, q)
 		if err != nil {
@@ -1312,7 +1312,7 @@ func (m Model) applySaved(msg entrySavedMsg) (Model, tea.Cmd) {
 	// The saved QSO is now an earlier QSO with its call.
 	e.worked = workedBefore{}
 	m.idx.restart()
-	reload := loadIndexCmd(m.logbook, m.idx.gen, m.idx.limit.expr, m.idx.sort, msg.qso.ID, m.idx.cursor, m.idx.wantsTags())
+	reload := loadIndexCmd(m.ctx, m.logbook, m.idx.gen, m.idx.limit.expr, m.idx.sort, msg.qso.ID, m.idx.cursor, m.idx.wantsTags())
 	if e.editing && m.pager.open {
 		// The pager shows the saved QSO, as stored, rather than the copy it
 		// fetched before.

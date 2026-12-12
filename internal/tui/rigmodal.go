@@ -328,7 +328,7 @@ func (m Model) applyRigModal() (Model, tea.Cmd) {
 	}
 	m.rigGen++
 	r.gen, r.pending, r.applying, r.err = m.rigGen, true, ch, nil
-	return m, rigApplyCmd(m.rig, m.rigGen, ch)
+	return m, rigApplyCmd(m.ctx, m.rig, m.rigGen, ch)
 }
 
 // applyRigResult handles the result of a change sent to the rig. The rig

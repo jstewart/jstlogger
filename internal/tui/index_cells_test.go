@@ -157,7 +157,7 @@ func TestIndexCellStylesLightBackground(t *testing.T) {
 	assert.Equal(t, lipgloss.Color("136"), st.indexMark.GetForeground(), "the mark uses the darker yellow")
 	assert.Equal(t, lipgloss.Color("244"), st.indexDim.GetForeground())
 
-	m := New(WithBackground(false))
+	m := New(t.Context(), WithBackground(false))
 	m, _ = update(t, m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	assert.Equal(t, st.bands["40m"], m.styles.bands["40m"])
 }

@@ -96,7 +96,7 @@ func (s *entryStore) expectGet() {
 // screen open.
 func newEntryModel(t *testing.T, s logbook.Store, opts ...Option) Model {
 	t.Helper()
-	m := New(append([]Option{WithLogbook(s)}, opts...)...)
+	m := New(t.Context(), append([]Option{WithLogbook(s)}, opts...)...)
 	m.now = func() time.Time { return entryNow }
 	m.tick = noTick
 	m = runIndex(t, m, m.Init())

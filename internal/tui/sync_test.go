@@ -39,7 +39,7 @@ func newSyncModel(t *testing.T, n int, l callbook.Looker) (Model, *logbook.SQLit
 	if l != nil {
 		opts = append(opts, WithCallbook(l))
 	}
-	m := New(opts...)
+	m := New(t.Context(), opts...)
 	m = runIndex(t, m, m.Init())
 	m, cmd := update(t, m, tea.WindowSizeMsg{Width: 100, Height: 24})
 	m = runIndex(t, m, cmd)

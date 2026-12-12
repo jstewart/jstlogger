@@ -28,7 +28,7 @@ func noTick(time.Duration, func(time.Time) tea.Msg) tea.Cmd { return nil }
 // sent before the screen opens.
 func newLiveEntryModel(t *testing.T, s logbook.Store, msgs ...tea.Msg) Model {
 	t.Helper()
-	m := New(WithLogbook(s), WithRig("ic7300", &fakeRig{}))
+	m := New(t.Context(), WithLogbook(s), WithRig("ic7300", &fakeRig{}))
 	m.now = func() time.Time { return entryNow }
 	m.tick = noTick
 	m = runIndex(t, m, m.Init())
@@ -68,7 +68,7 @@ func TestEntryIsPostWithoutRig(t *testing.T) {
 }
 
 func TestEntryOpenStartsTheClock(t *testing.T) {
-	m := New(WithLogbook(newEntryStore(t, nil)))
+	m := New(t.Context(), WithLogbook(newEntryStore(t, nil)))
 	m.now = func() time.Time { return entryNow.Add(250 * time.Millisecond) }
 	var ticks []time.Duration
 	m.tick = func(d time.Duration, fn func(time.Time) tea.Msg) tea.Cmd {

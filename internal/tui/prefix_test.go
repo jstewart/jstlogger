@@ -145,7 +145,7 @@ func TestPrefixKeyWithoutPrefixDoesNotRunMarkedFunc(t *testing.T) {
 }
 
 func TestPrefixBeforeLoadDoesNothing(t *testing.T) {
-	m, _ := update(t, New(WithLogbook(&fakeIndexStore{qsos: testQSOs(10)})), tea.WindowSizeMsg{Width: 80, Height: 24})
+	m, _ := update(t, New(t.Context(), WithLogbook(&fakeIndexStore{qsos: testQSOs(10)})), tea.WindowSizeMsg{Width: 80, Height: 24})
 	m.idx.marks[1] = true
 
 	m, _ = update(t, m, prefixKey)
@@ -163,7 +163,7 @@ func TestPrefixSurvivesLoads(t *testing.T) {
 	m = runIndex(t, m, cmd)
 
 	m = press(t, m, prefixKey)
-	m = runIndex(t, m, loadIndexCmd(m.logbook, m.idx.gen, nil, logbook.DefaultSort, 0, 0, false))
+	m = runIndex(t, m, loadIndexCmd(t.Context(), m.logbook, m.idx.gen, nil, logbook.DefaultSort, 0, 0, false))
 
 	assert.True(t, m.idx.prefix, "a reload arriving while armed keeps the prefix")
 }
@@ -177,7 +177,7 @@ func TestPrefixHelp(t *testing.T) {
 }
 
 func TestPrefixHelpWithoutLogbook(t *testing.T) {
-	m, _ := update(t, New(), tea.WindowSizeMsg{Width: 200, Height: 30})
+	m, _ := update(t, New(t.Context()), tea.WindowSizeMsg{Width: 200, Height: 30})
 
 	assert.NotContains(t, helpText(m), "mark-prefix")
 }

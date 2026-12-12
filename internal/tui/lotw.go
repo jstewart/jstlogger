@@ -72,9 +72,9 @@ type lotwLookupMsg struct {
 
 // lotwLookupCmd returns a command that looks up the base callsign call in
 // l.
-func lotwLookupCmd(l LoTWLookup, call string) tea.Cmd {
+func lotwLookupCmd(ctx context.Context, l LoTWLookup, call string) tea.Cmd {
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), logbookTimeout)
+		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
 		defer cancel()
 		last, found, err := l.LastUpload(ctx, call)
 		if err != nil {
@@ -96,7 +96,7 @@ func (m *Model) fetchLoTW() tea.Cmd {
 		return nil
 	}
 	c.pending = base
-	return lotwLookupCmd(m.lotw, base)
+	return lotwLookupCmd(m.ctx, m.lotw, base)
 }
 
 // apply keeps a LoTW lookup for the base callsign current, shown on a
@@ -126,8 +126,8 @@ type entryLoTWMsg lotwLookupMsg
 
 // entryLoTWCmd returns a command that looks up the base callsign call in l
 // for the New QSO screen.
-func entryLoTWCmd(l LoTWLookup, call string) tea.Cmd {
-	lookup := lotwLookupCmd(l, call)
+func entryLoTWCmd(ctx context.Context, l LoTWLookup, call string) tea.Cmd {
+	lookup := lotwLookupCmd(ctx, l, call)
 	return func() tea.Msg {
 		return entryLoTWMsg(lookup().(lotwLookupMsg))
 	}
@@ -145,7 +145,7 @@ func (m *Model) fetchEntryLoTW() tea.Cmd {
 		return nil
 	}
 	c.pending = base
-	return entryLoTWCmd(m.lotw, base)
+	return entryLoTWCmd(m.ctx, m.lotw, base)
 }
 
 // applyEntryLoTW keeps a LoTW lookup for the New QSO screen. A lookup for a
@@ -249,9 +249,9 @@ type lotwUsersMsg struct {
 
 // lotwUsersCmd returns a command that looks up the base callsigns calls in
 // l in one batch.
-func lotwUsersCmd(l LoTWLookup, gen int, calls []string) tea.Cmd {
+func lotwUsersCmd(ctx context.Context, l LoTWLookup, gen int, calls []string) tea.Cmd {
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), logbookTimeout)
+		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
 		defer cancel()
 		last, err := l.LastUploads(ctx, calls)
 		if err != nil {
@@ -284,7 +284,7 @@ func (m *Model) lookupIndexLoTW(rows []logbook.QSO) tea.Cmd {
 	for _, call := range calls {
 		c.pending[call] = true
 	}
-	return lotwUsersCmd(m.lotw, c.gen, calls)
+	return lotwUsersCmd(m.ctx, m.lotw, c.gen, calls)
 }
 
 // apply caches a batch lookup. A lookup started before the latest sync is

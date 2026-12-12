@@ -16,11 +16,11 @@ type fakeLogbook struct {
 func TestWithLogbook(t *testing.T) {
 	s := &fakeLogbook{}
 
-	m := New(WithLogbook(s))
+	m := New(t.Context(), WithLogbook(s))
 
 	assert.Same(t, s, m.logbook)
 }
 
 func TestNewWithoutLogbook(t *testing.T) {
-	assert.Nil(t, New().logbook)
+	assert.Nil(t, New(t.Context()).logbook)
 }

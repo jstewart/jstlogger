@@ -153,7 +153,7 @@ func runIndex(t *testing.T, m Model, cmd tea.Cmd) Model {
 func newIndexModel(t *testing.T, n, width, height int, opts ...Option) (Model, *fakeIndexStore) {
 	t.Helper()
 	s := &fakeIndexStore{qsos: testQSOs(n)}
-	m := New(append([]Option{WithLogbook(s)}, opts...)...)
+	m := New(t.Context(), append([]Option{WithLogbook(s)}, opts...)...)
 	m = runIndex(t, m, m.Init())
 	m, cmd := update(t, m, tea.WindowSizeMsg{Width: width, Height: height})
 	return runIndex(t, m, cmd), s
@@ -210,7 +210,7 @@ func TestIndexEmptyLogbook(t *testing.T) {
 
 func TestIndexLoadErrorIsShown(t *testing.T) {
 	s := &fakeIndexStore{err: assert.AnError}
-	m := New(WithLogbook(s))
+	m := New(t.Context(), WithLogbook(s))
 	m = runIndex(t, m, m.Init())
 	m, _ = update(t, m, tea.WindowSizeMsg{Width: 120, Height: 24})
 
@@ -560,7 +560,7 @@ func TestIndexHelpNarrowWindowKeepsGlobalKeys(t *testing.T) {
 }
 
 func TestHelpWithoutLogbook(t *testing.T) {
-	m, _ := update(t, New(), tea.WindowSizeMsg{Width: 200, Height: 30})
+	m, _ := update(t, New(t.Context()), tea.WindowSizeMsg{Width: 200, Height: 30})
 
 	full := helpText(m)
 
@@ -609,7 +609,7 @@ func addPatternQSO(t *testing.T, s logbook.Store, i int) {
 // with the initial load done.
 func newPatternModel(t *testing.T, s logbook.Store) Model {
 	t.Helper()
-	m := New(WithLogbook(s))
+	m := New(t.Context(), WithLogbook(s))
 	m = runIndex(t, m, m.Init())
 	m, cmd := update(t, m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	return runIndex(t, m, cmd)
@@ -1113,7 +1113,7 @@ func TestIndexSearchEmptyInputCloses(t *testing.T) {
 }
 
 func TestIndexSearchBeforeLoadDoesNothing(t *testing.T) {
-	m, _ := update(t, New(WithLogbook(newPatternStore(t, 10))), tea.WindowSizeMsg{Width: 80, Height: 24})
+	m, _ := update(t, New(t.Context(), WithLogbook(newPatternStore(t, 10))), tea.WindowSizeMsg{Width: 80, Height: 24})
 	m.idx.search = indexSearch{expr: logbook.All{}, text: "~A"}
 
 	for _, k := range []tea.KeyPressMsg{searchKey, searchReverseKey, searchNextKey, searchOppositeKey} {
@@ -1150,7 +1150,7 @@ func newTaggedIndexModel(t *testing.T, n int, format string) (Model, *fakeIndexS
 			s.tags[q.ID] = []string{"sota", fmt.Sprintf("t%d", q.ID)}
 		}
 	}
-	m := New(WithLogbook(s), WithIndexFormat(parsed, indexfmt.Km))
+	m := New(t.Context(), WithLogbook(s), WithIndexFormat(parsed, indexfmt.Km))
 	m = runIndex(t, m, m.Init())
 	m, cmd := update(t, m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	return runIndex(t, m, cmd), s
@@ -1200,7 +1200,7 @@ func TestIndexTagsLoadErrorIsShown(t *testing.T) {
 	parsed, err := indexfmt.Parse("%-10c %T")
 	require.NoError(t, err)
 	s := &tagsFailingStore{fakeIndexStore: &fakeIndexStore{qsos: testQSOs(3)}}
-	m := New(WithLogbook(s), WithIndexFormat(parsed, indexfmt.Km))
+	m := New(t.Context(), WithLogbook(s), WithIndexFormat(parsed, indexfmt.Km))
 	m = runIndex(t, m, m.Init())
 	m, _ = update(t, m, tea.WindowSizeMsg{Width: 120, Height: 24})
 

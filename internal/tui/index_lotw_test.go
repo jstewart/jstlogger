@@ -35,7 +35,7 @@ func newIndexLoTWModel(t *testing.T, f *fakeLoTW, format string, qsos ...logbook
 	if f != nil {
 		opts = append(opts, WithLoTW(f))
 	}
-	m := New(opts...)
+	m := New(t.Context(), opts...)
 	m = runPager(t, m, m.Init())
 	m, cmd := update(t, m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	return runPager(t, m, cmd)
@@ -262,7 +262,7 @@ func TestIndexLoTWStaleReplyDropped(t *testing.T) {
 	parsed, err := indexfmt.Parse(lotwIndexFormat)
 	require.NoError(t, err)
 	s := &fakeIndexStore{qsos: []logbook.QSO{lotwQSO(1, "W1AW")}}
-	m := New(WithLogbook(s), WithLoTW(f), WithClock(func() time.Time { return lotwNow }), WithIndexFormat(parsed, indexfmt.Km))
+	m := New(t.Context(), WithLogbook(s), WithLoTW(f), WithClock(func() time.Time { return lotwNow }), WithIndexFormat(parsed, indexfmt.Km))
 
 	// Load the index, holding back the LoTW reply.
 	var held []lotwUsersMsg

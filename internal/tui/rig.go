@@ -281,11 +281,11 @@ func (m Model) submitPrompt() (Model, tea.Cmd) {
 // rigApplyCmd returns a command that applies ch to the rig through c, the
 // frequency and then the mode, stopping at the first error, and reports the
 // result as a rigResultMsg numbered gen.
-func rigApplyCmd(c RigController, gen int, ch rigChange) tea.Cmd {
+func rigApplyCmd(ctx context.Context, c RigController, gen int, ch rigChange) tea.Cmd {
 	return func() tea.Msg {
 		if ch.setFreq {
 			desc := "set frequency " + formatFreq(ch.hz)
-			if err := rigCall(desc, func(ctx context.Context) error { return c.SetFreq(ctx, ch.hz) }); err != nil {
+			if err := rigCall(ctx, desc, func(ctx context.Context) error { return c.SetFreq(ctx, ch.hz) }); err != nil {
 				return rigResultMsg{gen: gen, err: err}
 			}
 		}
@@ -294,7 +294,7 @@ func rigApplyCmd(c RigController, gen int, ch rigChange) tea.Cmd {
 			if ch.passband > 0 {
 				desc += " " + strconv.Itoa(ch.passband)
 			}
-			if err := rigCall(desc, func(ctx context.Context) error { return c.SetMode(ctx, ch.mode, ch.passband) }); err != nil {
+			if err := rigCall(ctx, desc, func(ctx context.Context) error { return c.SetMode(ctx, ch.mode, ch.passband) }); err != nil {
 				return rigResultMsg{gen: gen, err: err}
 			}
 		}
@@ -302,9 +302,9 @@ func rigApplyCmd(c RigController, gen int, ch rigChange) tea.Cmd {
 	}
 }
 
-// rigCall runs fn with a timeout. desc describes the command in the error.
-func rigCall(desc string, fn func(ctx context.Context) error) error {
-	ctx, cancel := context.WithTimeout(context.Background(), rigTimeout)
+// rigCall runs fn with a timeout derived from ctx. desc describes the command in the error.
+func rigCall(ctx context.Context, desc string, fn func(ctx context.Context) error) error {
+	ctx, cancel := context.WithTimeout(ctx, rigTimeout)
 	defer cancel()
 	if err := fn(ctx); err != nil {
 		return fmt.Errorf("%s: %w", desc, err)

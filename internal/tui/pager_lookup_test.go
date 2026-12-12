@@ -34,7 +34,7 @@ func newLookupModel(t *testing.T, call string, width int, opts ...Option) Model 
 	t.Helper()
 	q := logbook.QSO{ID: 1, StartUTC: time.Date(2026, 10, 31, 13, 34, 56, 0, time.UTC), Call: call}
 	s := &fakeIndexStore{qsos: []logbook.QSO{q}}
-	m := New(append([]Option{WithLogbook(s)}, opts...)...)
+	m := New(t.Context(), append([]Option{WithLogbook(s)}, opts...)...)
 	m = runIndex(t, m, m.Init())
 	m, cmd := update(t, m, tea.WindowSizeMsg{Width: width, Height: 24})
 	m = runIndex(t, m, cmd)

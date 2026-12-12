@@ -74,7 +74,7 @@ func TestLogbookChangedDoesNotRedrawScreen(t *testing.T) {
 }
 
 func TestLogbookChangedWithoutLogbook(t *testing.T) {
-	m := New()
+	m := New(t.Context())
 
 	got, cmd := m.update(LogbookChanged{})
 

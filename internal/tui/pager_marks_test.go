@@ -19,7 +19,7 @@ func newPagerBulkModel(t *testing.T, n int, opts ...Option) (Model, *logbook.SQL
 	t.Helper()
 	require.GreaterOrEqual(t, n, 3)
 	s := newPatternStore(t, n)
-	m := New(append([]Option{WithLogbook(s)}, opts...)...)
+	m := New(t.Context(), append([]Option{WithLogbook(s)}, opts...)...)
 	m = runIndex(t, m, m.Init())
 	m, cmd := update(t, m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	m = runIndex(t, m, cmd)

@@ -92,14 +92,14 @@ func (m Model) askLoTWSync(ids []int64) (Model, tea.Cmd) {
 		m.idx.msg = busy
 		return m, nil
 	}
-	return m, lotwSyncAskCmd(m.lotwSyncer, ids)
+	return m, lotwSyncAskCmd(m.ctx, m.lotwSyncer, ids)
 }
 
 // lotwSyncAskCmd returns a command that counts the pending QSOs among ids
 // and looks up the time of the last sync.
-func lotwSyncAskCmd(s LoTWSyncer, ids []int64) tea.Cmd {
+func lotwSyncAskCmd(ctx context.Context, s LoTWSyncer, ids []int64) tea.Cmd {
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), logbookTimeout)
+		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
 		defer cancel()
 		msg := lotwSyncAskMsg{ids: ids}
 		var err error
@@ -183,7 +183,7 @@ func (m Model) startLoTWSync(ids []int64) (Model, tea.Cmd) {
 		return m, nil
 	}
 	m.lotwSyncGen++
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(m.ctx)
 	r := &lotwSyncRun{
 		gen:      m.lotwSyncGen,
 		marked:   ids != nil,

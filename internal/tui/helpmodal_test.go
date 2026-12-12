@@ -410,7 +410,7 @@ func TestHelpFooterWhileOpen(t *testing.T) {
 }
 
 func TestHelpModalWithoutLogbook(t *testing.T) {
-	m, _ := update(t, New(), tea.WindowSizeMsg{Width: 80, Height: 24})
+	m, _ := update(t, New(t.Context()), tea.WindowSizeMsg{Width: 80, Height: 24})
 	m = press(t, m, keyPress('?', 0))
 
 	got := modalText(t, m)

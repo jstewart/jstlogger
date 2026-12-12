@@ -215,9 +215,9 @@ type indexSearchMsg struct {
 // to the QSO with the given ID if it still matches, and otherwise to row
 // fallback. A nil limit matches every QSO. When tags is true the rows carry
 // their tags.
-func loadIndexCmd(s logbook.Store, gen int, limit logbook.Expr, sort logbook.Sort, id int64, fallback int, tags bool) tea.Cmd {
+func loadIndexCmd(ctx context.Context, s logbook.Store, gen int, limit logbook.Expr, sort logbook.Sort, id int64, fallback int, tags bool) tea.Cmd {
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), logbookTimeout)
+		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
 		defer cancel()
 		msg := indexLoadedMsg{gen: gen}
 		msg.err = func() error {
@@ -252,8 +252,8 @@ func loadIndexCmd(s logbook.Store, gen int, limit logbook.Expr, sort logbook.Sor
 // order of sort, as loadIndexCmd does, and reports it as an indexLimitMsg.
 // The cursor stays on the QSO with the given ID if it matches, and
 // otherwise goes to row 0.
-func limitIndexCmd(s logbook.Store, gen int, limit indexLimit, sort logbook.Sort, id int64, tags bool) tea.Cmd {
-	load := loadIndexCmd(s, gen, limit.expr, sort, id, 0, tags)
+func limitIndexCmd(ctx context.Context, s logbook.Store, gen int, limit indexLimit, sort logbook.Sort, id int64, tags bool) tea.Cmd {
+	load := loadIndexCmd(ctx, s, gen, limit.expr, sort, id, 0, tags)
 	return func() tea.Msg {
 		msg, _ := load().(indexLoadedMsg)
 		return indexLimitMsg{indexLoadedMsg: msg, limit: limit}
@@ -263,9 +263,9 @@ func limitIndexCmd(s logbook.Store, gen int, limit indexLimit, sort logbook.Sort
 // loadBlockCmd returns a command that loads one block of the rows matching
 // limit, in the order of sort. A nil limit matches every QSO. When tags is
 // true the rows carry their tags.
-func loadBlockCmd(s logbook.Store, gen int, limit logbook.Expr, sort logbook.Sort, block int, tags bool) tea.Cmd {
+func loadBlockCmd(ctx context.Context, s logbook.Store, gen int, limit logbook.Expr, sort logbook.Sort, block int, tags bool) tea.Cmd {
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), logbookTimeout)
+		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
 		defer cancel()
 		rows, err := indexRows(ctx, s, limit, sort, block*indexBlockSize, indexBlockSize, tags)
 		if err != nil {
@@ -642,9 +642,9 @@ func countQSOs(n int) string {
 
 // markPatternCmd returns a command that looks up the QSOs matching e, to
 // mark when add is true and to unmark otherwise.
-func markPatternCmd(s logbook.Store, e logbook.Expr, add bool) tea.Cmd {
+func markPatternCmd(ctx context.Context, s logbook.Store, e logbook.Expr, add bool) tea.Cmd {
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), logbookTimeout)
+		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
 		defer cancel()
 		ids, err := s.IDs(ctx, e)
 		if err != nil {
@@ -663,9 +663,9 @@ func markPatternCmd(s logbook.Store, e logbook.Expr, add bool) tea.Cmd {
 // or before it when backward is true. As in mutt, a search that reaches
 // the end of the total rows wraps around to the other end. A nil limit
 // matches every QSO.
-func searchIndexCmd(s logbook.Store, gen int, limit, match logbook.Expr, sort logbook.Sort, from, total int, backward bool) tea.Cmd {
+func searchIndexCmd(ctx context.Context, s logbook.Store, gen int, limit, match logbook.Expr, sort logbook.Sort, from, total int, backward bool) tea.Cmd {
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), logbookTimeout)
+		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
 		defer cancel()
 		msg := indexSearchMsg{gen: gen, backward: backward}
 		row, err := s.Search(ctx, limit, match, sort, from, backward)
@@ -760,7 +760,7 @@ func (m *Model) limitIndex(s string) (tea.Cmd, error) {
 	}
 	id := m.idx.restart()
 	m.idx.settling = true
-	return limitIndexCmd(m.logbook, m.idx.gen, limit, m.idx.sort, id, m.idx.wantsTags()), nil
+	return limitIndexCmd(m.ctx, m.logbook, m.idx.gen, limit, m.idx.sort, id, m.idx.wantsTags()), nil
 }
 
 // markPattern returns a command that marks, when add is true, or unmarks the
@@ -779,7 +779,7 @@ func (m *Model) markPattern(s string, add bool) (tea.Cmd, error) {
 		m.idx.unmarkAll()
 		return nil, nil
 	}
-	return markPatternCmd(m.logbook, e, add), nil
+	return markPatternCmd(m.ctx, m.logbook, e, add), nil
 }
 
 // search saves s as the index's search, in the given direction, and
@@ -811,7 +811,7 @@ func (m *Model) searchAgain(opposite bool) tea.Cmd {
 // within the limit.
 func (m *Model) runSearch(backward bool) tea.Cmd {
 	x := &m.idx
-	return searchIndexCmd(m.logbook, x.gen, x.limit.expr, x.search.expr, x.sort, x.cursor, x.total, backward)
+	return searchIndexCmd(m.ctx, m.logbook, x.gen, x.limit.expr, x.search.expr, x.sort, x.cursor, x.total, backward)
 }
 
 // jump moves the index cursor to the row number typed in the jump prompt.
