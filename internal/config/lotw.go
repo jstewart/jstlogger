@@ -1,9 +1,11 @@
 package config
 
 import (
+	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
+
+	"github.com/jstewart/jstlogger/internal/homepath"
 )
 
 // Configured reports whether l is set up for syncing with LoTW, which
@@ -13,21 +15,25 @@ func (l LoTW) Configured() bool {
 }
 
 // CertificatePaths returns l.Certificates with each callsign trimmed and
-// upper-cased, and a leading "~/" in each path replaced with $HOME (or
-// %USERPROFILE% when HOME is unset), read through getenv. Other paths are
-// returned unchanged. It returns an error when a path starts with "~/" and
-// neither is set.
+// upper-cased, and a leading "~/" in each path, or "~\" on Windows,
+// replaced with $HOME (or %USERPROFILE% when HOME is unset), read through
+// getenv. A bare "~" is the home directory itself. Other paths are returned
+// unchanged. It returns an error naming the path when a path starts with ~
+// and neither is set.
 func (l LoTW) CertificatePaths(getenv func(string) string) (map[string]string, error) {
+	home := func() (string, error) {
+		if dir := homeDir(getenv); dir != "" {
+			return dir, nil
+		}
+		return "", errors.New("neither $HOME nor %USERPROFILE% is set")
+	}
 	paths := make(map[string]string, len(l.Certificates))
 	for call, path := range l.Certificates {
-		if rest, ok := strings.CutPrefix(path, "~/"); ok {
-			home := homeDir(getenv)
-			if home == "" {
-				return nil, fmt.Errorf("expanding %s: neither $HOME nor %%USERPROFILE%% is set", path)
-			}
-			path = filepath.Join(home, rest)
+		expanded, err := homepath.Expand(path, home)
+		if err != nil {
+			return nil, fmt.Errorf("lotw certificate for %s: %w", normalizeCallsign(call), err)
 		}
-		paths[normalizeCallsign(call)] = path
+		paths[normalizeCallsign(call)] = expanded
 	}
 	return paths, nil
 }

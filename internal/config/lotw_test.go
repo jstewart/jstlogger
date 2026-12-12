@@ -2,6 +2,7 @@ package config
 
 import (
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -27,6 +28,11 @@ func TestLoTWConfigured(t *testing.T) {
 }
 
 func TestLoTWCertificatePaths(t *testing.T) {
+	// A backslash after ~ is a separator only on Windows.
+	backslash := `~\N1BS.p12`
+	if runtime.GOOS == "windows" {
+		backslash = filepath.FromSlash("/home/me/N1BS.p12")
+	}
 	l := LoTW{Certificates: map[string]string{
 		" w1aw ":  "~/.config/jstlogger/lotw/W1AW.p12",
 		"w1aw/4":  "/path/to/W1AW-4.p12",
@@ -34,6 +40,7 @@ func TestLoTWCertificatePaths(t *testing.T) {
 		"N0CALL":  "~other/N0CALL.p12",
 		"VE3ABC":  "~",
 		"KC1XYZ":  "",
+		"N1BS":    `~\N1BS.p12`,
 		"AA1AA/M": "~/AA1AA.p12",
 	}}
 	got, err := l.CertificatePaths(fakeEnv(map[string]string{"HOME": "/home/me"}))
@@ -43,8 +50,9 @@ func TestLoTWCertificatePaths(t *testing.T) {
 		"W1AW/4":  "/path/to/W1AW-4.p12",
 		"K7ABC":   "relative/K7ABC.p12",
 		"N0CALL":  "~other/N0CALL.p12",
-		"VE3ABC":  "~",
+		"VE3ABC":  filepath.FromSlash("/home/me"),
 		"KC1XYZ":  "",
+		"N1BS":    backslash,
 		"AA1AA/M": filepath.FromSlash("/home/me/AA1AA.p12"),
 	}, got)
 }

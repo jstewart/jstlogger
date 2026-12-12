@@ -61,6 +61,8 @@ Keeping certificates somewhere else? List them in the config instead:
 W1AW     = "~/certs/W1AW.p12"
 "W1AW/4" = "~/certs/W1AW-4.p12"
 ```
+
+`~/` stands for your home folder. On Windows, `~\` works too.
 {{< /callout >}}
 
 ## Syncing

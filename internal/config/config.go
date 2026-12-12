@@ -221,7 +221,8 @@ type LoTW struct {
 	// Certificates maps each station callsign to the .p12 file that signs
 	// its QSOs. The file must be exported from TQSL with no password. Load
 	// upper-cases the callsigns, as viper lower-cases map keys. Use
-	// CertificatePaths to expand a leading "~/" in the paths.
+	// CertificatePaths to expand a leading "~/" in the paths, or "~\" on
+	// Windows.
 	Certificates map[string]string `mapstructure:"certificates" toml:"certificates"`
 }
 

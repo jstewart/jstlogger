@@ -166,13 +166,22 @@ func TestLoadCerts(t *testing.T) {
 	})
 
 	t.Run("tilde expansion", func(t *testing.T) {
-		home := t.TempDir()
-		testenv.SetHome(t, home)
-		p := writeP12(t, home, "home.p12", defaultSpec("W1AW"), "", 0o600)
-		certs, err := LoadCerts(map[string]string{"W1AW": "~/home.p12"}, "")
-		require.NoError(t, err)
-		require.Len(t, certs, 1)
-		assert.Equal(t, p, certs[0].Path)
+		paths := []string{"~/home.p12"}
+		// A backslash after ~ is a separator only on Windows.
+		if runtime.GOOS == "windows" {
+			paths = append(paths, `~\home.p12`)
+		}
+		for _, path := range paths {
+			t.Run(path, func(t *testing.T) {
+				home := t.TempDir()
+				testenv.SetHome(t, home)
+				p := writeP12(t, home, "home.p12", defaultSpec("W1AW"), "", 0o600)
+				certs, err := LoadCerts(map[string]string{"W1AW": path}, "")
+				require.NoError(t, err)
+				require.Len(t, certs, 1)
+				assert.Equal(t, p, certs[0].Path)
+			})
+		}
 	})
 }
 

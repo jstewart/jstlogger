@@ -315,17 +315,27 @@ func TestBulkSaveVersion(t *testing.T) {
 }
 
 func TestBulkSaveHome(t *testing.T) {
-	home := t.TempDir()
-	testenv.SetHome(t, home)
-	m, _ := newBulkModel(t, 5)
+	prefixes := []string{"~/"}
+	// Windows users type ~\ too. Elsewhere a backslash is part of a file
+	// name, so ~\marked.adi would be saved in the working directory.
+	if runtime.GOOS == "windows" {
+		prefixes = append(prefixes, `~\`)
+	}
+	for _, prefix := range prefixes {
+		t.Run(prefix, func(t *testing.T) {
+			home := t.TempDir()
+			testenv.SetHome(t, home)
+			m, _ := newBulkModel(t, 5)
 
-	m = press(t, m, prefixKey, bulkSaveKey)
-	m = typeText(t, m, "~/marked.adi")
-	m = press(t, m, enterKey)
+			m = press(t, m, prefixKey, bulkSaveKey)
+			m = typeText(t, m, prefix+"marked.adi")
+			m = press(t, m, enterKey)
 
-	path := filepath.Join(home, "marked.adi")
-	assert.Equal(t, []string{"K4A", "K5A"}, savedCalls(t, path))
-	assert.Equal(t, "Saved 2 QSOs to "+path+".", m.idx.msg)
+			path := filepath.Join(home, "marked.adi")
+			assert.Equal(t, []string{"K4A", "K5A"}, savedCalls(t, path))
+			assert.Equal(t, "Saved 2 QSOs to "+path+".", m.idx.msg)
+		})
+	}
 }
 
 func TestBulkSaveEmptyDoesNothing(t *testing.T) {
