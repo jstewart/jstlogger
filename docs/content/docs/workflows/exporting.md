@@ -39,8 +39,9 @@ jstlogger asks where to save them:
 Save marked QSOs to: ~/Desktop/contest.adi
 ```
 
-Type a file name and press `enter`. `~/` stands for your home folder; a
-name on its own is saved in the folder you started jstlogger from.
+Type a file name and press `enter`. `~/` stands for your home folder (on
+Windows, `~\` works too); a name on its own is saved in the folder you
+started jstlogger from.
 
 If the file already exists, jstlogger asks before replacing it.
 
