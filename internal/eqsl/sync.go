@@ -81,54 +81,55 @@ func (s *Syncer) now() time.Time {
 	return s.Now()
 }
 
+// members is a parsed AG member list.
+type members struct {
+	calls   []string
+	skipped int
+}
+
+// parseMembers parses an AG member list, rejecting one with no valid
+// callsigns (such as an HTML error page).
+func parseMembers(r io.Reader) (members, error) {
+	calls, skipped, err := Parse(r)
+	if err != nil {
+		return members{}, err
+	}
+	if len(calls) == 0 {
+		return members{}, fmt.Errorf("list has no valid callsigns (%d skipped)", skipped)
+	}
+	return members{calls: calls, skipped: skipped}, nil
+}
+
+// syncer returns the shared syncer configured for the AG member list.
+func (s *Syncer) syncer() feed.Syncer[members] {
+	return feed.Syncer[members]{
+		Client:   s.client(),
+		URL:      s.url(),
+		MaxBytes: s.maxBytes(),
+		Now:      s.now,
+		LastSync: s.Store.LastSync,
+		Parse:    parseMembers,
+		Touch:    s.Store.touch,
+		Replace: func(ctx context.Context, m members, meta Meta) error {
+			return s.Store.replace(ctx, m.calls, meta)
+		},
+	}
+}
+
 // Sync downloads the list, sending the stored ETag and Last-Modified so an
 // unchanged list costs no download, and replaces the stored members with
 // it. A failed download, or a response with no valid callsigns (such as an
 // HTML error page), leaves the stored members and sync metadata as they
 // were.
 func (s *Syncer) Sync(ctx context.Context) (Result, error) {
-	res, err := s.sync(ctx)
+	m, replaced, err := s.syncer().Sync(ctx)
 	if err != nil {
 		return Result{}, fmt.Errorf("eqsl: sync: %w", err)
 	}
-	return res, nil
-}
-
-// sync does the work of Sync, returning unprefixed errors.
-func (s *Syncer) sync(ctx context.Context) (Result, error) {
-	// LastSync returns the zero Meta when there is no stored list, which
-	// makes the request unconditional.
-	prev, _, err := s.Store.LastSync(ctx)
-	if err != nil {
-		return Result{}, err
-	}
-	// Parse the whole body before writing, so the database write lock is
-	// held only for the insert, not for the download.
-	var calls []string
-	var skipped int
-	resp, err := feed.Fetch(ctx, s.client(), s.url(), prev, s.maxBytes(), func(r io.Reader) error {
-		var err error
-		calls, skipped, err = Parse(r)
-		return err
-	})
-	if err != nil {
-		return Result{}, err
-	}
-	if resp.NotModified {
-		prev.SyncedAt = s.now().UTC()
-		if err := s.Store.touch(ctx, prev); err != nil {
-			return Result{}, err
-		}
+	if !replaced {
 		return Result{NotModified: true}, nil
 	}
-	if len(calls) == 0 {
-		return Result{}, fmt.Errorf("list has no valid callsigns (%d skipped)", skipped)
-	}
-	meta := Meta{ETag: resp.ETag, LastModified: resp.LastModified, SyncedAt: s.now().UTC()}
-	if err := s.Store.replace(ctx, calls, meta); err != nil {
-		return Result{}, err
-	}
-	return Result{Members: len(calls), Skipped: skipped}, nil
+	return Result{Members: len(m.calls), Skipped: m.skipped}, nil
 }
 
 // SyncIfStale syncs when the list has never been synced or was last synced
@@ -136,11 +137,11 @@ func (s *Syncer) sync(ctx context.Context) (Result, error) {
 // it is false, res is zero and err is nil unless reading the sync time
 // failed.
 func (s *Syncer) SyncIfStale(ctx context.Context, maxAge time.Duration) (res Result, synced bool, err error) {
-	meta, _, err := s.Store.LastSync(ctx)
+	stale, err := s.syncer().Stale(ctx, maxAge)
 	if err != nil {
 		return Result{}, false, fmt.Errorf("eqsl: sync: %w", err)
 	}
-	if !meta.Stale(s.now(), maxAge) {
+	if !stale {
 		return Result{}, false, nil
 	}
 	res, err = s.Sync(ctx)
