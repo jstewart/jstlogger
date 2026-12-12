@@ -17,6 +17,8 @@ import (
 	"time"
 
 	pkcs12 "software.sslmate.com/src/go-pkcs12"
+
+	"github.com/jstewart/jstlogger/internal/homepath"
 )
 
 // ARRL object identifiers in LoTW certificates.
@@ -169,12 +171,13 @@ func extensionDate(cert *x509.Certificate, id asn1.ObjectIdentifier) (time.Time,
 }
 
 // LoadCerts loads the certificates named in explicit, a map from callsign
-// to .p12 path, and every .p12 file in defaultDir. A leading ~ in an
-// explicit path is the home directory. An explicit certificate must be for
-// the callsign it is listed under, and replaces the default-directory
-// certificates for that callsign. A missing or empty defaultDir is not an
-// error, but any certificate that fails to load is. Explicit certificates
-// come first, ordered by callsign, then the others in file name order.
+// to .p12 path, and every .p12 file in defaultDir. A leading ~/ in an
+// explicit path, or ~\ on Windows, stands for the home directory, as does
+// a bare ~. An explicit certificate must be for the callsign it is listed
+// under, and replaces the default-directory certificates for that
+// callsign. A missing or empty defaultDir is not an error, but any
+// certificate that fails to load is. Explicit certificates come first,
+// ordered by callsign, then the others in file name order.
 func LoadCerts(explicit map[string]string, defaultDir string) ([]Cert, error) {
 	var certs []Cert
 	replaced := map[string]bool{}
@@ -184,9 +187,9 @@ func LoadCerts(explicit map[string]string, defaultDir string) ([]Cert, error) {
 	}
 	slices.Sort(calls)
 	for _, call := range calls {
-		path, err := expandHome(explicit[call])
+		path, err := homepath.Expand(explicit[call], os.UserHomeDir)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("lotw: certificate path: %w", err)
 		}
 		c, err := LoadCert(path)
 		if err != nil {
@@ -223,18 +226,6 @@ func LoadCerts(explicit map[string]string, defaultDir string) ([]Cert, error) {
 		}
 	}
 	return certs, nil
-}
-
-// expandHome replaces a leading ~ in path with the home directory.
-func expandHome(path string) (string, error) {
-	if path != "~" && !strings.HasPrefix(path, "~/") {
-		return path, nil
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("lotw: certificate path %s: %w", path, err)
-	}
-	return filepath.Join(home, strings.TrimPrefix(path, "~")), nil
 }
 
 // SkipReason says why a QSO cannot be uploaded to LoTW.

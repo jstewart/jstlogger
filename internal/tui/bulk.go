@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -16,6 +15,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/jstewart/jstlogger/internal/adifexport"
+	"github.com/jstewart/jstlogger/internal/homepath"
 	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
@@ -152,10 +152,10 @@ func (m Model) submitTag(s string, add bool) (Model, tea.Cmd) {
 // submitSave closes the prompt and saves the marked QSOs to the ADIF file
 // whose path is typed in it, asking first whether to overwrite an existing
 // file. An empty path does nothing. A leading ~/ stands for the home
-// directory. An error finding it, a directory, or a path that cannot be
-// checked leaves the prompt open with the error.
+// directory, as does ~\ on Windows. An error finding it, a directory, or a
+// path that cannot be checked leaves the prompt open with the error.
 func (m Model) submitSave(s string) (Model, tea.Cmd, error) {
-	path, err := expandHome(strings.TrimSpace(s))
+	path, err := homepath.Expand(strings.TrimSpace(s), os.UserHomeDir)
 	switch {
 	case err != nil:
 		return m, nil, err
@@ -179,19 +179,6 @@ func (m Model) submitSave(s string) (Model, tea.Cmd, error) {
 	m = m.closePrompt()
 	m, cmd := save(m)
 	return m, cmd, nil
-}
-
-// expandHome replaces a leading ~/ in path with the home directory.
-func expandHome(path string) (string, error) {
-	rest, ok := strings.CutPrefix(path, "~/")
-	if !ok {
-		return path, nil
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("expand %s: %w", path, err)
-	}
-	return filepath.Join(home, rest), nil
 }
 
 // deleteQSOsCmd returns a command that deletes the QSOs with the given IDs,
