@@ -59,6 +59,11 @@ cty:
     unzip -p "$tmp/bigcty.zip" cty.csv > internal/dxcc/cty.csv
     unzip -p "$tmp/bigcty.zip" copyright.txt > internal/dxcc/cty-copyright.txt
 
+# Regenerate THIRD_PARTY_LICENSES from the module cache. Run it after
+# changing dependencies; CI fails if the committed file is out of date.
+licenses:
+    scripts/third-party-licenses.sh
+
 # Install the pinned lint, vulnerability and release tools into $GOBIN.
 tools:
     go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{golangci_lint_version}}
