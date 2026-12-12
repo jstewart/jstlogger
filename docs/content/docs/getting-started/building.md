@@ -10,7 +10,7 @@ work on jstlogger.
 
 ## Requirements
 
-- **Go 1.27.4.** The version is pinned in `.tool-versions`, so
+- **Go 1.27.5.** The version is pinned in `.tool-versions`, so
   [asdf](https://asdf-vm.com) and [mise](https://mise.jdx.dev) pick it up
   automatically.
 - **[just](https://github.com/casey/just)** (optional), for the project's

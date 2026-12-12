@@ -24,7 +24,7 @@ Created by Jason Stewart - K8JST
 
 Download a prebuilt binary for macOS, Linux or Windows from the
 [releases page](https://github.com/jstewart/jstlogger/releases), or, with
-Go 1.27.4 installed:
+Go 1.27.5 installed:
 
 ```sh
 go install github.com/jstewart/jstlogger@latest
