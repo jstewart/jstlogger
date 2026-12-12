@@ -178,8 +178,8 @@ func TestRunModeFlagsExclusive(t *testing.T) {
 		{"--version"},
 		{"--import-adif", "in.adi"},
 		{"--export-adif", "out.adi"},
-		{"--sync-lotw"},
-		{"--sync-eqsl"},
+		{"--sync-lotw-users"},
+		{"--sync-eqsl-ag"},
 		{"--sync-dxcc"},
 		{"--backup"},
 	}
@@ -631,10 +631,10 @@ func TestRigName(t *testing.T) {
 
 func TestParseFlagsSyncEQSL(t *testing.T) {
 	var stderr strings.Builder
-	opts, _, ok := parseFlags([]string{"--sync-eqsl"}, &stderr)
+	opts, _, ok := parseFlags([]string{"--sync-eqsl-ag"}, &stderr)
 	require.True(t, ok, stderr.String())
-	assert.True(t, opts.syncEQSL)
-	assert.False(t, opts.syncLoTW)
+	assert.True(t, opts.syncEQSLAG)
+	assert.False(t, opts.syncLoTWUsers)
 }
 
 func TestStationProfiles(t *testing.T) {

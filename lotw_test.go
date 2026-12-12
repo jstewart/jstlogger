@@ -81,15 +81,15 @@ func TestRunSyncLoTW(t *testing.T) {
 	p := writeConfig(t, validConfig)
 	vars := map[string]string{"XDG_CONFIG_HOME": t.TempDir(), "XDG_DATA_HOME": t.TempDir()}
 
-	r := invoke(t, vars, nil, "-c", p, "--sync-lotw")
+	r := invoke(t, vars, nil, "-c", p, "--sync-lotw-users")
 	require.Equal(t, 0, r.code, r.stderr)
 	assert.False(t, r.tuiCalled)
 	assert.Equal(t, "LoTW: 2 users (1 row skipped)\n", r.stdout)
 
-	r = invoke(t, vars, nil, "-c", p, "--sync-lotw")
+	r = invoke(t, vars, nil, "-c", p, "--sync-lotw-users")
 	require.Equal(t, 0, r.code, r.stderr)
 	assert.Equal(t, "LoTW: feed unchanged\n", r.stdout, "a second sync is conditional")
-	assert.Equal(t, 2, f.requestCount(), "--sync-lotw syncs even when the feed is fresh")
+	assert.Equal(t, 2, f.requestCount(), "--sync-lotw-users syncs even when the feed is fresh")
 	assert.Equal(t, []string{useragent.String(version), useragent.String(version)}, f.agents, "requests name jstlogger")
 
 	// The users are stored in the logbook.
@@ -105,7 +105,7 @@ func TestRunSyncLoTWError(t *testing.T) {
 	serveLoTWFeed(t, &lotwFeed{status: http.StatusInternalServerError})
 	p := writeConfig(t, validConfig)
 
-	r := invoke(t, nil, nil, "-c", p, "--sync-lotw")
+	r := invoke(t, nil, nil, "-c", p, "--sync-lotw-users")
 	assert.Equal(t, 1, r.code)
 	assert.Empty(t, r.stdout)
 	assert.Contains(t, r.stderr, "syncing LoTW")
@@ -116,7 +116,7 @@ func TestRunSyncLoTWError(t *testing.T) {
 func TestRunHelpDescribesSyncLoTW(t *testing.T) {
 	r := invoke(t, nil, nil, "--help")
 	assert.Equal(t, 0, r.code)
-	assert.Contains(t, r.stderr, "--sync-lotw")
+	assert.Contains(t, r.stderr, "--sync-lotw-users")
 }
 
 func TestLoTWSummary(t *testing.T) {
@@ -300,7 +300,7 @@ func TestRunSyncLoTWQSOs(t *testing.T) {
 	vars := lotwVars(t)
 	addLoTWTestQSO(t, vars)
 
-	r := invoke(t, vars, nil, "-c", p, "--sync-lotw-qsos")
+	r := invoke(t, vars, nil, "-c", p, "--sync-lotw")
 	require.Equal(t, 0, r.code, r.stderr)
 	assert.False(t, r.tuiCalled)
 	assert.Equal(t, "LoTW: 0 uploaded, 1 skipped (no certificate), 1 confirmed\n", r.stdout)
@@ -320,7 +320,7 @@ func TestRunSyncLoTWQSOs(t *testing.T) {
 func TestRunSyncLoTWQSOsNotConfigured(t *testing.T) {
 	p := writeConfig(t, validConfig)
 
-	r := invoke(t, nil, nil, "-c", p, "--sync-lotw-qsos")
+	r := invoke(t, nil, nil, "-c", p, "--sync-lotw")
 	assert.Equal(t, 1, r.code)
 	assert.Empty(t, r.stdout)
 	assert.Contains(t, r.stderr, "LoTW is not configured: set [lotw] in the config")
@@ -333,7 +333,7 @@ func TestRunSyncLoTWQSOsError(t *testing.T) {
 	vars := lotwVars(t)
 	addLoTWTestQSO(t, vars)
 
-	r := invoke(t, vars, nil, "-c", p, "--sync-lotw-qsos")
+	r := invoke(t, vars, nil, "-c", p, "--sync-lotw")
 	assert.Equal(t, 1, r.code)
 	assert.Empty(t, r.stdout)
 	assert.Contains(t, r.stderr, "syncing QSOs with LoTW")
@@ -349,7 +349,7 @@ func TestRunSyncLoTWQSOsBadCertificate(t *testing.T) {
 	require.NoError(t, os.MkdirAll(certDir, 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(certDir, "bad.p12"), []byte("not a certificate"), 0o600))
 
-	r := invoke(t, vars, nil, "-c", p, "--sync-lotw-qsos")
+	r := invoke(t, vars, nil, "-c", p, "--sync-lotw")
 	assert.Equal(t, 1, r.code)
 	assert.Empty(t, r.stdout)
 	assert.Contains(t, r.stderr, "load LoTW certificates")
@@ -359,12 +359,12 @@ func TestRunSyncLoTWQSOsBadCertificate(t *testing.T) {
 func TestRunHelpDescribesSyncLoTWQSOs(t *testing.T) {
 	r := invoke(t, nil, nil, "--help")
 	assert.Equal(t, 0, r.code)
-	assert.Contains(t, r.stderr, "--sync-lotw-qsos")
+	assert.Contains(t, r.stderr, "--sync-lotw")
 	assert.Contains(t, r.stderr, "upload pending QSOs to LoTW and download confirmations now, then exit")
 }
 
 func TestRunSyncLoTWQSOsExclusive(t *testing.T) {
-	r := invoke(t, nil, nil, "--sync-lotw", "--sync-lotw-qsos")
+	r := invoke(t, nil, nil, "--sync-lotw-users", "--sync-lotw")
 	assert.Equal(t, exitUsage, r.code)
 	assert.Contains(t, r.stderr, "mutually exclusive")
 }
@@ -553,7 +553,7 @@ func TestRunSyncLoTWQSOsNetworkErrorHidesPassword(t *testing.T) {
 	vars[config.EnvLoTWPassword] = secrettest.Password
 	addLoTWTestQSO(t, vars)
 
-	r := invoke(t, vars, nil, "-c", p, "--sync-lotw-qsos")
+	r := invoke(t, vars, nil, "-c", p, "--sync-lotw")
 
 	assert.Equal(t, 1, r.code)
 	assert.Contains(t, r.stderr, "syncing QSOs with LoTW")
@@ -573,7 +573,7 @@ func TestRunSyncLoTWQSOsLogsUnmatched(t *testing.T) {
 	vars := lotwVars(t)
 	addLoTWTestQSO(t, vars)
 
-	r := invoke(t, vars, nil, "-c", p, "--sync-lotw-qsos")
+	r := invoke(t, vars, nil, "-c", p, "--sync-lotw")
 
 	require.Equal(t, 0, r.code, r.stderr)
 	assert.Equal(t, "LoTW: 0 uploaded, 1 skipped (no certificate), 1 confirmed, 1 unmatched\n", r.stdout)

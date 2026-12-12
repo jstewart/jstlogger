@@ -40,7 +40,7 @@ func newLoTWSyncer(store *lotw.Store, transport http.RoundTripper) *lotw.Syncer 
 
 // runLoTWSync opens the session's logbook, downloads the LoTW activity feed
 // into it whether or not the stored copy is fresh, prints a summary to
-// stdout, and closes the logbook. This is the --sync-lotw mode.
+// stdout, and closes the logbook. This is the --sync-lotw-users mode.
 func runLoTWSync(ctx context.Context, session config.Session, stdout, stderr io.Writer) error {
 	store, err := openLogbook(ctx, session, stderr)
 	if err != nil {
@@ -106,7 +106,7 @@ var (
 	lotwReportURL string
 )
 
-// errLoTWNotConfigured is the error of --sync-lotw-qsos without a [lotw]
+// errLoTWNotConfigured is the error of --sync-lotw without a [lotw]
 // table.
 var errLoTWNotConfigured = errors.New("LoTW is not configured: set [lotw] in the config")
 
@@ -218,7 +218,7 @@ func (s lotwQSOSyncer) Run(ctx context.Context, ids []int64, progress func(lotw.
 // runLoTWQSOSync opens the session's logbook, uploads its pending QSOs to
 // LoTW and downloads their confirmations, prints a summary to stdout, and
 // closes the logbook. The sync logs to stderr. This is the
-// --sync-lotw-qsos mode.
+// --sync-lotw mode.
 func runLoTWQSOSync(ctx context.Context, session config.Session, getenv func(string) string, stdout, stderr io.Writer) error {
 	if !session.Config.LoTW.Configured() {
 		return errLoTWNotConfigured
