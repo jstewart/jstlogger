@@ -211,6 +211,82 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmd, m.layout())
 }
 
+// updateKey sends a key press to what has the keyboard, in order: the
+// help modal, the rig modal, the FLE dialog, the open prompt, the New QSO
+// screen, the mark-prefix, the lookup-prefix, the running syncs' stop key,
+// then the global keys, the pager and the index.
+func (m Model) updateKey(msg tea.KeyPressMsg) (Model, tea.Cmd) {
+	if m.helpModal.open {
+		return m.updateHelp(msg)
+	}
+	if m.rigModal.open {
+		return m.updateRigModal(msg)
+	}
+	if m.fle.open {
+		return m.updateFLE(msg)
+	}
+	if m.promptOpen() {
+		return m.updatePrompt(msg)
+	}
+	m.rigErr = nil
+	m.lookupErr = nil
+	m.lotwErr = nil
+	m.eqslErr = nil
+	m.idx.msg = ""
+	if m.entry.open {
+		return m.updateEntry(msg)
+	}
+	if m.idx.prefix {
+		return m.updatePrefix(msg)
+	}
+	// The lookup-prefix comes before the global keys, so gq opens QRZ
+	// rather than closing the pager.
+	if m.pager.lookupPrefix {
+		return m.updateLookup(msg)
+	}
+	// esc stops the running syncs before it closes the pager.
+	if (m.sync != nil || m.lotwSync != nil) && key.Matches(msg, syncStop) {
+		if m.sync != nil {
+			m = m.stopSync()
+		}
+		if m.lotwSync != nil {
+			m = m.stopLoTWSync()
+		}
+		return m, nil
+	}
+	return m.updateGlobalKey(msg)
+}
+
+// updateGlobalKey handles the keys that work on both the index and the
+// pager, and sends any other key to whichever of them is shown.
+func (m Model) updateGlobalKey(msg tea.KeyPressMsg) (Model, tea.Cmd) {
+	keys := m.globalKeys()
+	switch {
+	case m.fleSaving && msg.String() == "q" && key.Matches(msg, keys.Quit):
+		// Quitting would drop the QSOs entered as FLE before they are
+		// stored; ctrl+c still quits.
+		m.idx.msg = msgFLESaving
+		return m, nil
+	case m.lotwSync != nil && msg.String() == "q" && key.Matches(msg, keys.Quit):
+		// Quitting would stop an upload midway; ctrl+c still quits.
+		m.idx.msg = msgLoTWSyncQuit
+		return m, nil
+	case key.Matches(msg, keys.Quit):
+		if m.lotwSync != nil {
+			m.lotwSync.cancel()
+		}
+		return m, tea.Quit
+	case key.Matches(msg, keys.Help):
+		return m.openHelp(), nil
+	case key.Matches(msg, keys.Rig):
+		return m.openRigModal()
+	case m.pager.open:
+		return m.updatePager(msg)
+	default:
+		return m.updateIndex(msg)
+	}
+}
+
 func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -219,69 +295,7 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		m.sizeInput()
 
 	case tea.KeyPressMsg:
-		if m.helpModal.open {
-			return m.updateHelp(msg)
-		}
-		if m.rigModal.open {
-			return m.updateRigModal(msg)
-		}
-		if m.fle.open {
-			return m.updateFLE(msg)
-		}
-		if m.promptOpen() {
-			return m.updatePrompt(msg)
-		}
-		m.rigErr = nil
-		m.lookupErr = nil
-		m.lotwErr = nil
-		m.eqslErr = nil
-		m.idx.msg = ""
-		if m.entry.open {
-			return m.updateEntry(msg)
-		}
-		if m.idx.prefix {
-			return m.updatePrefix(msg)
-		}
-		// The lookup-prefix comes before the global keys, so gq opens QRZ
-		// rather than closing the pager.
-		if m.pager.lookupPrefix {
-			return m.updateLookup(msg)
-		}
-		// esc stops the running syncs before it closes the pager.
-		if (m.sync != nil || m.lotwSync != nil) && key.Matches(msg, syncStop) {
-			if m.sync != nil {
-				m = m.stopSync()
-			}
-			if m.lotwSync != nil {
-				m = m.stopLoTWSync()
-			}
-			return m, nil
-		}
-		keys := m.globalKeys()
-		switch {
-		case m.fleSaving && msg.String() == "q" && key.Matches(msg, keys.Quit):
-			// Quitting would drop the QSOs entered as FLE before they are
-			// stored; ctrl+c still quits.
-			m.idx.msg = msgFLESaving
-			return m, nil
-		case m.lotwSync != nil && msg.String() == "q" && key.Matches(msg, keys.Quit):
-			// Quitting would stop an upload midway; ctrl+c still quits.
-			m.idx.msg = msgLoTWSyncQuit
-			return m, nil
-		case key.Matches(msg, keys.Quit):
-			if m.lotwSync != nil {
-				m.lotwSync.cancel()
-			}
-			return m, tea.Quit
-		case key.Matches(msg, keys.Help):
-			return m.openHelp(), nil
-		case key.Matches(msg, keys.Rig):
-			return m.openRigModal()
-		case m.pager.open:
-			return m.updatePager(msg)
-		default:
-			return m.updateIndex(msg)
-		}
+		return m.updateKey(msg)
 
 	case tea.MouseClickMsg:
 		return m.click(msg.Mouse())
