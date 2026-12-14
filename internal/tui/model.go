@@ -598,36 +598,44 @@ func (m *Model) layout() tea.Cmd {
 	return tea.Batch(append(cmds, m.fetch(), m.fetchLoTW(), m.fetchEQSL(), m.fetchEntryLoTW(), m.fetchWorked(), m.fetchCallbook())...)
 }
 
-// updateIndex handles a key press on the QSO index.
+// indexMotion is a key of the QSO index that only moves the cursor or the
+// view.
+type indexMotion struct {
+	binding key.Binding
+	move    func(*index)
+}
+
+// motions returns the cursor and view motions of k, in the order the index
+// tries them.
+func (k indexKeyMap) motions() []indexMotion {
+	return []indexMotion{
+		{k.Next, (*index).next},
+		{k.Prev, (*index).prev},
+		{k.NextPage, (*index).nextPage},
+		{k.PrevPage, (*index).prevPage},
+		{k.HalfDown, (*index).halfDown},
+		{k.HalfUp, (*index).halfUp},
+		{k.NextLine, (*index).nextLine},
+		{k.PrevLine, (*index).prevLine},
+		{k.TopPage, (*index).topPage},
+		{k.MiddlePage, (*index).middlePage},
+		{k.BottomPage, (*index).bottomPage},
+		{k.First, (*index).first},
+		{k.Last, (*index).last},
+	}
+}
+
+// updateIndex handles a key press on the QSO index. The motions come
+// first, then the keys that open something or act on the QSOs.
 func (m Model) updateIndex(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 	k, x := m.indexKeys, &m.idx
+	for _, mv := range k.motions() {
+		if key.Matches(msg, mv.binding) {
+			mv.move(x)
+			return m, nil
+		}
+	}
 	switch {
-	case key.Matches(msg, k.Next):
-		x.next()
-	case key.Matches(msg, k.Prev):
-		x.prev()
-	case key.Matches(msg, k.NextPage):
-		x.nextPage()
-	case key.Matches(msg, k.PrevPage):
-		x.prevPage()
-	case key.Matches(msg, k.HalfDown):
-		x.halfDown()
-	case key.Matches(msg, k.HalfUp):
-		x.halfUp()
-	case key.Matches(msg, k.NextLine):
-		x.nextLine()
-	case key.Matches(msg, k.PrevLine):
-		x.prevLine()
-	case key.Matches(msg, k.TopPage):
-		x.topPage()
-	case key.Matches(msg, k.MiddlePage):
-		x.middlePage()
-	case key.Matches(msg, k.BottomPage):
-		x.bottomPage()
-	case key.Matches(msg, k.First):
-		x.first()
-	case key.Matches(msg, k.Last):
-		x.last()
 	case key.Matches(msg, k.Open):
 		return m.openPager(), nil
 	case key.Matches(msg, k.NewQSO):
