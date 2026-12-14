@@ -710,6 +710,20 @@ func (e *entry) setTagSuggestions() {
 	in.SetSuggestions(sugs)
 }
 
+// entryKeyHandler handles a key press on the New QSO screen if it is one of
+// its keys, and reports whether it was. A key it matches is handled even
+// when it does nothing, such as alt+9 with fewer tabs.
+type entryKeyHandler func(m Model, msg tea.KeyPressMsg) (Model, tea.Cmd, bool)
+
+// entryKeyHandlers are tried in turn on a key press that reaches the form,
+// the first to match handling it. The order decides between keys bound to
+// more than one function.
+var entryKeyHandlers = []entryKeyHandler{
+	Model.entryFormKey,
+	Model.entryTabKey,
+	Model.entryRigKey,
+}
+
 // updateEntry handles a key press on the New QSO screen.
 func (m Model) updateEntry(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 	k, e := m.entryKeys, &m.entry
@@ -721,39 +735,81 @@ func (m Model) updateEntry(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 		return m, tea.Quit
 	case e.saving:
 		// Other keys wait for the save, so it lands on the form it saved.
+		return m, nil
 	case key.Matches(msg, k.Help):
 		return m.openHelp(), nil
 	case e.list.open && !key.Matches(msg, pickListKeys.Leave):
 		return m.updateList(msg)
+	}
+	for _, h := range entryKeyHandlers {
+		if next, cmd, ok := h(m, msg); ok {
+			return next, cmd
+		}
+	}
+	return m.entryFieldKey(msg)
+}
+
+// entryFormKey handles the keys that save or close the form.
+func (m Model) entryFormKey(msg tea.KeyPressMsg) (Model, tea.Cmd, bool) {
+	k := m.entryKeys
+	switch {
 	case key.Matches(msg, k.Save):
-		return m.saveEntry(false)
+		next, cmd := m.saveEntry(false)
+		return next, cmd, true
 	case key.Matches(msg, k.SaveClose):
-		return m.saveEntry(true)
+		next, cmd := m.saveEntry(true)
+		return next, cmd, true
 	case key.Matches(msg, k.Close):
-		if !e.unsaved() {
-			return m.closeEntry(), nil
-		}
-		question := msgDiscardEntry
-		if e.editing {
-			question = msgDiscardEdit
-		}
-		return m.askConfirm(question, func(m Model) (Model, tea.Cmd) {
-			return m.closeEntry(), nil
-		}), nil
+		return m.closeEntryOrAsk(), nil, true
+	}
+	return m, nil, false
+}
+
+// closeEntryOrAsk closes the form, first asking whether to discard it when
+// it has unsaved changes.
+func (m Model) closeEntryOrAsk() Model {
+	e := &m.entry
+	if !e.unsaved() {
+		return m.closeEntry()
+	}
+	question := msgDiscardEntry
+	if e.editing {
+		question = msgDiscardEdit
+	}
+	return m.askConfirm(question, func(m Model) (Model, tea.Cmd) {
+		return m.closeEntry(), nil
+	})
+}
+
+// entryTabKey handles the keys that move between the form's tabs.
+func (m Model) entryTabKey(msg tea.KeyPressMsg) (Model, tea.Cmd, bool) {
+	k, e := m.entryKeys, &m.entry
+	switch {
 	case key.Matches(msg, k.NextTab):
-		return m, e.stepTab(1)
+		return m, e.stepTab(1), true
 	case key.Matches(msg, k.PrevTab):
-		return m, e.stepTab(-1)
+		return m, e.stepTab(-1), true
 	case key.Matches(msg, k.GoTab):
 		// The keys are alt+1 onward, numbering the tabs shown.
 		n, _ := strconv.Atoi(strings.TrimPrefix(msg.String(), "alt+"))
 		if ts := e.tabs(); n >= 1 && n <= len(ts) {
-			return m, e.goTab(ts[n-1])
+			return m, e.goTab(ts[n-1]), true
 		}
+		return m, nil, true
+	}
+	return m, nil, false
+}
+
+// entryRigKey handles the keys of live logging: toggling it, resetting
+// the time on and syncing the form with the rig.
+func (m Model) entryRigKey(msg tea.KeyPressMsg) (Model, tea.Cmd, bool) {
+	k, e := m.entryKeys, &m.entry
+	switch {
 	case key.Matches(msg, k.Live):
 		// An edited QSO stays in post mode, so the rig never changes it.
 		if !e.editing {
-			return m.toggleLive()
+			next, cmd := m.toggleLive()
+			return next, cmd, true
 		}
 	case key.Matches(msg, k.ResetTime):
 		if e.live {
@@ -767,12 +823,25 @@ func (m Model) updateEntry(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 				m.applyRigState(m.rigState.state)
 			}
 		}
+	default:
+		return m, nil, false
+	}
+	return m, nil, true
+}
+
+// entryFieldKey handles a key press in the focused field: opening the
+// editor or the list of options, moving between fields or editing the
+// field.
+func (m Model) entryFieldKey(msg tea.KeyPressMsg) (Model, tea.Cmd) {
+	k, e := m.entryKeys, &m.entry
+	switch {
 	case key.Matches(msg, k.Editor) && slices.Contains(entryEditorFields, e.focus):
 		return m.openEditor()
 	case isPicked(e.focus) && !e.readOnly(e.focus) && key.Matches(msg, k.List) &&
 		(msg.String() != "space" || e.picker(e.focus).typed == ""):
 		// A space after typing is part of a code, such as VARA HF.
 		e.openList()
+		return m, nil
 	case isMultiLine(e.focus) && key.Matches(msg, e.area(e.focus).KeyMap.InsertNewline):
 		// Enter starts a new line of a multi-line field rather than moving
 		// on.
@@ -781,10 +850,8 @@ func (m Model) updateEntry(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 		return m, e.focusField(e.stepFocus(1))
 	case key.Matches(msg, k.PrevField):
 		return m, e.focusField(e.stepFocus(-1))
-	default:
-		return m.editEntry(msg)
 	}
-	return m, nil
+	return m.editEntry(msg)
 }
 
 // openList opens the list of the focused picker's options, below the most

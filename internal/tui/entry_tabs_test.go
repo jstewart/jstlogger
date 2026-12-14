@@ -455,3 +455,17 @@ func TestEntryTabsFitNarrowWindows(t *testing.T) {
 		})
 	}
 }
+
+func TestEntryAltTabKeyPastTheLastTabDoesNothing(t *testing.T) {
+	m := newEntryModel(t, newEntryStore(t, nil))
+	require.Len(t, tabNames(m), 5, "the satellite tab is hidden")
+
+	m = press(t, m, altKey('4'))
+	require.Equal(t, qsoentry.Notes, m.entry.focus)
+	m = typeText(t, m, "note")
+	m = press(t, m, altKey('6'))
+
+	assert.Equal(t, entryTabNotes, m.entry.tab, "there is no sixth tab to open")
+	assert.Equal(t, qsoentry.Notes, m.entry.focus)
+	assert.Equal(t, "note", entryValue(m, qsoentry.Notes), "nothing is typed in the notes")
+}
