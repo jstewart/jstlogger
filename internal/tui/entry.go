@@ -712,7 +712,7 @@ func (e *entry) setTagSuggestions() {
 
 // entryKeyHandler handles a key press on the New QSO screen if it is one of
 // its keys, and reports whether it was. A key it matches is handled even
-// when it does nothing, such as alt+9 with fewer tabs.
+// when it does nothing, such as alt+6 while the satellite tab is hidden.
 type entryKeyHandler func(m Model, msg tea.KeyPressMsg) (Model, tea.Cmd, bool)
 
 // entryKeyHandlers are tried in turn on a key press that reaches the form,
