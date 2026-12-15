@@ -128,7 +128,7 @@ func (s eqslStatus) badgeStyle(st styles) lipgloss.Style {
 func (s eqslStatus) text() string {
 	switch {
 	case s.failed:
-		return "lookup failed"
+		return msgLookupFailed
 	case s.loaded && s.ag:
 		return "yes"
 	default:
