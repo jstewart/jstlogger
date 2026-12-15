@@ -198,14 +198,16 @@ func applyEntryDefaults(v *viper.Viper, c *Config) {
 		c.LoTW.Certificates = certs
 	}
 
-	for name := range v.GetStringMap("stations") {
-		if _, ok := c.Stations[name]; !ok {
-			if c.Stations == nil {
-				c.Stations = make(map[string]Station)
-			}
-			c.Stations[name] = Station{}
-		}
-	}
+	applyStationDefaults(v, c)
+	applyRigProfileDefaults(v, c)
+	applyListenerDefaults(v, c)
+}
+
+// applyStationDefaults adds each [stations.NAME] table, even an empty one,
+// to c.Stations, names each station after its table unless it has a name,
+// and lowercases its rig profile.
+func applyStationDefaults(v *viper.Viper, c *Config) {
+	ensureKeys(&c.Stations, v.GetStringMap("stations"))
 	for name, s := range c.Stations {
 		if s.Name == "" {
 			s.Name = name
@@ -213,15 +215,14 @@ func applyEntryDefaults(v *viper.Viper, c *Config) {
 		s.RigProfile = strings.ToLower(s.RigProfile)
 		c.Stations[name] = s
 	}
+}
 
-	for name := range v.GetStringMap("rig.profiles") {
-		if _, ok := c.Rig.Profiles[name]; !ok {
-			if c.Rig.Profiles == nil {
-				c.Rig.Profiles = make(map[string]RigProfile)
-			}
-			c.Rig.Profiles[name] = RigProfile{}
-		}
-	}
+// applyRigProfileDefaults adds each [rig.profiles.NAME] table, even an
+// empty one, to c.Rig.Profiles, and fills in the backend, host and port
+// each profile leaves out. A profile with a spawn table gets a Spawn even
+// when the table is empty.
+func applyRigProfileDefaults(v *viper.Viper, c *Config) {
+	ensureKeys(&c.Rig.Profiles, v.GetStringMap("rig.profiles"))
 	for name, p := range c.Rig.Profiles {
 		key := "rig.profiles." + name + "."
 		if !v.IsSet(key + "backend") {
@@ -238,15 +239,13 @@ func applyEntryDefaults(v *viper.Viper, c *Config) {
 		}
 		c.Rig.Profiles[name] = p
 	}
+}
 
-	for name := range v.GetStringMap("listeners") {
-		if _, ok := c.Listeners[name]; !ok {
-			if c.Listeners == nil {
-				c.Listeners = make(map[string]Listener)
-			}
-			c.Listeners[name] = Listener{}
-		}
-	}
+// applyListenerDefaults adds each [listeners.NAME] table, even an empty
+// one, to c.Listeners, and fills in the address and, for a listener that
+// highlights calls, the colors each listener leaves out.
+func applyListenerDefaults(v *viper.Viper, c *Config) {
+	ensureKeys(&c.Listeners, v.GetStringMap("listeners"))
 	for name, l := range c.Listeners {
 		key := "listeners." + name + "."
 		if !v.IsSet(key + "address") {
@@ -256,6 +255,22 @@ func applyEntryDefaults(v *viper.Viper, c *Config) {
 			applyHighlightDefaults(v, key+"colors.", &l.Colors)
 		}
 		c.Listeners[name] = l
+	}
+}
+
+// ensureKeys adds each of names, the tables found under one key of the
+// config file, to *m with V's zero value unless it is there already, so a
+// table the decoder skips for being empty, such as [stations.home], still
+// exists. *m is created only when a name is added to it.
+func ensureKeys[V any](m *map[string]V, names map[string]any) {
+	for name := range names {
+		if _, ok := (*m)[name]; ok {
+			continue
+		}
+		if *m == nil {
+			*m = make(map[string]V)
+		}
+		(*m)[name] = *new(V)
 	}
 }
 
