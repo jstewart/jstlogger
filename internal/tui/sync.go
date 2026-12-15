@@ -60,7 +60,7 @@ func (m Model) askSync(ids []int64) (Model, tea.Cmd) {
 		m.idx.msg = busy
 		return m, nil
 	}
-	q := fmt.Sprintf("Look up %s in the callbook? [y/N]", countQSOs(len(ids)))
+	q := fmt.Sprintf("Look up %s in the callbook? [y/N]", count(len(ids), "QSO"))
 	return m.askConfirm(q, func(m Model) (Model, tea.Cmd) {
 		return m.startSync(ids)
 	}), nil

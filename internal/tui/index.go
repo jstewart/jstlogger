@@ -623,21 +623,13 @@ func (x *index) applyMarks(msg indexMarksMsg) {
 	if msg.add {
 		verb = "Marked "
 	}
-	x.msg = verb + countQSOs(n) + "."
+	x.msg = verb + count(n, "QSO") + "."
 }
 
 // unmarkAll unmarks every QSO and reports how many on the status line.
 func (x *index) unmarkAll() {
-	x.msg = "Unmarked " + countQSOs(len(x.marks)) + "."
+	x.msg = "Unmarked " + count(len(x.marks), "QSO") + "."
 	clear(x.marks)
-}
-
-// countQSOs formats n QSOs, e.g. "1 QSO" or "1,234 QSOs".
-func countQSOs(n int) string {
-	if n == 1 {
-		return "1 QSO"
-	}
-	return formatCount(n) + " QSOs"
 }
 
 // markPatternCmd returns a command that looks up the QSOs matching e, to

@@ -235,7 +235,7 @@ func (m Model) workedView(width int) []string {
 	if w.err != nil {
 		return []string{"", truncate(heading+"  "+st.err.Render("Lookup failed"), width, "…")}
 	}
-	heading += "  " + st.muted.Render(plural(w.res.total, "earlier QSO"))
+	heading += "  " + st.muted.Render(count(w.res.total, "earlier QSO"))
 	if w.key == k {
 		for _, b := range w.res.badges(k, m.entry.editing) {
 			heading += "  " + st.newBadge.Render(strings.ToUpper(b))
@@ -252,12 +252,4 @@ func (m Model) workedView(width int) []string {
 		lines = append(lines, truncate(strings.TrimRight(row, " /"), width, "…"))
 	}
 	return lines
-}
-
-// plural returns n and noun, with an s unless n is 1.
-func plural(n int, noun string) string {
-	if n != 1 {
-		noun += "s"
-	}
-	return strconv.Itoa(n) + " " + noun
 }

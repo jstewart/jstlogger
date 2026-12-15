@@ -141,6 +141,15 @@ func pad(s string, width int) string {
 	return s + strings.Repeat(" ", max(width-lipgloss.Width(s), 0))
 }
 
+// count returns n and noun, n with comma thousands separators and noun
+// with an s unless n is 1, e.g. "1 QSO" or "1,234 marked QSOs".
+func count(n int, noun string) string {
+	if n != 1 {
+		noun += "s"
+	}
+	return formatCount(n) + " " + noun
+}
+
 // formatCount formats n with comma thousands separators, e.g. 4,567.
 func formatCount(n int) string {
 	s := strconv.Itoa(n)
