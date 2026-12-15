@@ -57,7 +57,7 @@ var defaultTable = sync.OnceValue(func() *Table {
 // call's first digit, and modifiers such as /P and /QRP are ignored. The
 // base call's longest listed prefix then names the entity.
 func (t *Table) Lookup(call string) (Entity, bool) {
-	call = strings.ToUpper(strings.TrimSpace(call))
+	call = callsign.Normalize(call)
 	if call == "" {
 		return Entity{}, false
 	}
@@ -132,7 +132,5 @@ func (t *Table) longestPrefix(s string, fullCall bool) (Entity, bool) {
 // isGuantanamo reports whether call is KG4 followed by exactly two letters.
 func isGuantanamo(call string) bool {
 	return len(call) == 5 && strings.HasPrefix(call, "KG4") &&
-		isLetter(call[3]) && isLetter(call[4])
+		callsign.IsLetter(call[3]) && callsign.IsLetter(call[4])
 }
-
-func isLetter(c byte) bool { return c >= 'A' && c <= 'Z' }

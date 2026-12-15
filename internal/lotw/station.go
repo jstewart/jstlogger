@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/jstewart/jstlogger/internal/callsign"
 )
 
 // StationData describes our station for a QSO: the location details that
@@ -121,13 +123,8 @@ func lotwGrid(grid string) string {
 // stripStatePrefix removes a two-letter "XX," state prefix from an ADIF
 // county.
 func stripStatePrefix(county string) string {
-	if len(county) > 3 && county[2] == ',' && isLetter(county[0]) && isLetter(county[1]) {
+	if len(county) > 3 && county[2] == ',' && callsign.IsLetter(county[0]) && callsign.IsLetter(county[1]) {
 		return strings.TrimSpace(county[3:])
 	}
 	return county
-}
-
-// isLetter reports whether b is an ASCII letter.
-func isLetter(b byte) bool {
-	return ('A' <= b && b <= 'Z') || ('a' <= b && b <= 'z')
 }

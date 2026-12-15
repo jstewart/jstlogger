@@ -23,7 +23,7 @@ var modifiers = []string{"P", "M", "MM", "AM", "QRP", "QRPP", "A", "B", "R", "LH
 // Base returns "" when call is empty or no part is left.
 func Base(call string) string {
 	var base string
-	for part := range strings.SplitSeq(strings.ToUpper(strings.TrimSpace(call)), "/") {
+	for part := range strings.SplitSeq(Normalize(call), "/") {
 		if part == "" || isCallArea(part) || slices.Contains(modifiers, part) {
 			continue
 		}
