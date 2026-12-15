@@ -31,35 +31,19 @@ type EQSLSynced struct {
 	Err error
 }
 
-// eqslCache is the pager's eQSL lookup for one base callsign. call is the
-// base callsign that ag and err are for; pending is the base callsign being
-// looked up.
-type eqslCache struct {
-	call    string
-	pending string
-	ag      bool
-	err     error
-}
+// eqslCache is the pager's eQSL lookup for one base callsign: whether it
+// is an AG member.
+type eqslCache = lookupCache[bool]
 
 // eqslLookupMsg carries the result of an eQSL lookup for the pager.
-type eqslLookupMsg struct {
-	call string
-	ag   bool
-	err  error
-}
+type eqslLookupMsg lookupMsg[bool]
 
 // eqslLookupCmd returns a command that looks up the base callsign call in
 // l.
 func eqslLookupCmd(ctx context.Context, l EQSLLookup, call string) tea.Cmd {
-	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
-		defer cancel()
-		ag, err := l.IsAG(ctx, call)
-		if err != nil {
-			err = fmt.Errorf("look up %s on eQSL: %w", call, err)
-		}
-		return eqslLookupMsg{call: call, ag: ag, err: err}
-	}
+	return lookupCmd(ctx, call, "eQSL", l.IsAG, func(r lookupMsg[bool]) eqslLookupMsg {
+		return eqslLookupMsg(r)
+	})
 }
 
 // fetchEQSL returns a command looking up the base callsign of the QSO under
@@ -69,11 +53,10 @@ func (m *Model) fetchEQSL() tea.Cmd {
 	if !m.pager.open || m.eqsl == nil || !ok {
 		return nil
 	}
-	base, c := callsign.Base(q.Call), &m.pager.eqsl
-	if base == "" || base == c.call || base == c.pending {
+	base := callsign.Base(q.Call)
+	if !m.pager.eqsl.want(base) {
 		return nil
 	}
-	c.pending = base
 	return eqslLookupCmd(m.ctx, m.eqsl, base)
 }
 
@@ -81,14 +64,7 @@ func (m *Model) fetchEQSL() tea.Cmd {
 // cursor has moved off, or one landing after the pager closed, is dropped.
 // It reports whether the lookup was kept.
 func (p *pager) applyEQSL(msg eqslLookupMsg, current string) bool {
-	if msg.call == p.eqsl.pending {
-		p.eqsl.pending = ""
-	}
-	if !p.open || msg.call != current {
-		return false
-	}
-	p.eqsl.call, p.eqsl.ag, p.eqsl.err = msg.call, msg.ag, msg.err
-	return true
+	return p.eqsl.apply(lookupMsg[bool](msg), p.open, current)
 }
 
 // applyEQSLSynced records the outcome of an eQSL sync. A successful sync
@@ -129,7 +105,7 @@ func (m Model) eqslStatus(call string) eqslStatus {
 		s.failed = true
 		return s
 	}
-	s.loaded, s.ag = true, c.ag
+	s.loaded, s.ag = true, c.val
 	return s
 }
 

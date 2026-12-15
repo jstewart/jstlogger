@@ -51,37 +51,34 @@ type LoTWSynced struct {
 	Err error
 }
 
-// lotwCache is the pager's LoTW lookup for one base callsign. call is the
-// base callsign that last, found and err are for; pending is the base
-// callsign being looked up.
-type lotwCache struct {
-	call    string
-	pending string
-	last    time.Time
-	found   bool
-	err     error
-}
-
-// lotwLookupMsg carries the result of a LoTW lookup for the pager.
-type lotwLookupMsg struct {
-	call  string
+// lotwUpload is what a LoTW lookup finds of a base callsign: whether it
+// is a known LoTW user, and when it last uploaded.
+type lotwUpload struct {
 	last  time.Time
 	found bool
-	err   error
+}
+
+// lotwCache is a screen's LoTW lookup for one base callsign.
+type lotwCache = lookupCache[lotwUpload]
+
+// lotwLookupMsg carries the result of a LoTW lookup for the pager.
+type lotwLookupMsg lookupMsg[lotwUpload]
+
+// lastUpload returns a lookup function, for lookupCmd, that looks up a
+// base callsign's last upload in l.
+func lastUpload(l LoTWLookup) func(context.Context, string) (lotwUpload, error) {
+	return func(ctx context.Context, call string) (lotwUpload, error) {
+		last, found, err := l.LastUpload(ctx, call)
+		return lotwUpload{last: last, found: found}, err
+	}
 }
 
 // lotwLookupCmd returns a command that looks up the base callsign call in
 // l.
 func lotwLookupCmd(ctx context.Context, l LoTWLookup, call string) tea.Cmd {
-	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
-		defer cancel()
-		last, found, err := l.LastUpload(ctx, call)
-		if err != nil {
-			err = fmt.Errorf("look up %s on LoTW: %w", call, err)
-		}
-		return lotwLookupMsg{call: call, last: last, found: found, err: err}
-	}
+	return lookupCmd(ctx, call, "LoTW", lastUpload(l), func(r lookupMsg[lotwUpload]) lotwLookupMsg {
+		return lotwLookupMsg(r)
+	})
 }
 
 // fetchLoTW returns a command looking up the base callsign of the QSO under
@@ -91,46 +88,30 @@ func (m *Model) fetchLoTW() tea.Cmd {
 	if !m.pager.open || m.lotw == nil || !ok {
 		return nil
 	}
-	base, c := callsign.Base(q.Call), &m.pager.lotw
-	if base == "" || base == c.call || base == c.pending {
+	base := callsign.Base(q.Call)
+	if !m.pager.lotw.want(base) {
 		return nil
 	}
-	c.pending = base
 	return lotwLookupCmd(m.ctx, m.lotw, base)
-}
-
-// apply keeps a LoTW lookup for the base callsign current, shown on a
-// screen that is open. A lookup for another callsign, or one landing after
-// the screen closed, is dropped. It reports whether the lookup was kept.
-func (c *lotwCache) apply(msg lotwLookupMsg, open bool, current string) bool {
-	if msg.call == c.pending {
-		c.pending = ""
-	}
-	if !open || msg.call != current {
-		return false
-	}
-	c.call, c.last, c.found, c.err = msg.call, msg.last, msg.found, msg.err
-	return true
 }
 
 // applyLoTW keeps a LoTW lookup for the pager. A lookup for a callsign the
 // cursor has moved off, or one landing after the pager closed, is dropped.
 // It reports whether the lookup was kept.
 func (p *pager) applyLoTW(msg lotwLookupMsg, current string) bool {
-	return p.lotw.apply(msg, p.open, current)
+	return p.lotw.apply(lookupMsg[lotwUpload](msg), p.open, current)
 }
 
 // entryLoTWMsg carries the result of a LoTW lookup for the call typed into
 // the New QSO screen.
-type entryLoTWMsg lotwLookupMsg
+type entryLoTWMsg lookupMsg[lotwUpload]
 
 // entryLoTWCmd returns a command that looks up the base callsign call in l
 // for the New QSO screen.
 func entryLoTWCmd(ctx context.Context, l LoTWLookup, call string) tea.Cmd {
-	lookup := lotwLookupCmd(ctx, l, call)
-	return func() tea.Msg {
-		return entryLoTWMsg(lookup().(lotwLookupMsg))
-	}
+	return lookupCmd(ctx, call, "LoTW", lastUpload(l), func(r lookupMsg[lotwUpload]) entryLoTWMsg {
+		return entryLoTWMsg(r)
+	})
 }
 
 // fetchEntryLoTW returns a command looking up the base callsign of the call
@@ -140,11 +121,10 @@ func (m *Model) fetchEntryLoTW() tea.Cmd {
 	if !m.entry.open || m.lotw == nil {
 		return nil
 	}
-	base, c := callsign.Base(m.entry.value(qsoentry.Call)), &m.entry.lotw
-	if base == "" || base == c.call || base == c.pending {
+	base := callsign.Base(m.entry.value(qsoentry.Call))
+	if !m.entry.lotw.want(base) {
 		return nil
 	}
-	c.pending = base
 	return entryLoTWCmd(m.ctx, m.lotw, base)
 }
 
@@ -152,7 +132,7 @@ func (m *Model) fetchEntryLoTW() tea.Cmd {
 // call since changed, or one landing after the screen closed, is dropped.
 func (m *Model) applyEntryLoTW(msg entryLoTWMsg) {
 	current := callsign.Base(m.entry.value(qsoentry.Call))
-	if m.entry.lotw.apply(lotwLookupMsg(msg), m.entry.open, current) && msg.err != nil {
+	if m.entry.lotw.apply(lookupMsg[lotwUpload](msg), m.entry.open, current) && msg.err != nil {
 		m.lotwErr = msg.err
 	}
 }
@@ -343,7 +323,7 @@ func (m Model) lotwStatusOf(c lotwCache, call string) lotwStatus {
 		s.failed = true
 		return s
 	}
-	s.loaded, s.found, s.last = true, c.found, c.last
+	s.loaded, s.found, s.last = true, c.val.found, c.val.last
 	return s
 }
 
