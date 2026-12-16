@@ -107,3 +107,12 @@ func TestAlertBadges(t *testing.T) {
 	assert.Equal(t, []string{"ATNO"}, Alert{NewEntity: true}.Badges())
 	assert.Equal(t, []string{"new DXCC band", "new DXCC mode"}, Alert{NewBand: true, NewMode: true}.Badges())
 }
+
+func TestClassString(t *testing.T) {
+	var names []string
+	for _, c := range classes {
+		names = append(names, c.String())
+	}
+	assert.Equal(t, []string{"mixed", "phone", "CW", "digital"}, names)
+	assert.Equal(t, "Class(9)", Class(9).String())
+}
