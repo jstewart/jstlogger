@@ -26,21 +26,24 @@ type rules struct {
 	key func(logbook.AwardSlot) (string, skip)
 }
 
-// rulesOf holds the rules of each award, from the sponsors' published rules,
-// checked in December 2026:
+// rulesOf holds the rules of each award, looked up in December 2026:
 //
 //   - DXCC: https://www.arrl.org/dxcc-rules. Confirmations are cards and LoTW
-//     (section I, rule 2); applications must not hold eQSLs (card checking rules). The
-//     60m band doesn't count, nor do repeaters, and satellite QSOs count only
-//     for the Satellite DXCC.
+//     (section I, rule 2); applications must not hold eQSLs (card checking
+//     rules). The 60m band doesn't count, nor do repeaters, and satellite
+//     QSOs count only for the Satellite DXCC.
 //   - WAS: https://www.arrl.org/was. Confirmations are cards and LoTW (rule
 //     5), 60m doesn't count (rule 3), nor do repeaters, and satellites have
 //     their own award (rule 6). The District of Columbia counts for Maryland
 //     (rule 3).
-//   - WAZ: https://cq-amateur-radio.com/cq_awards/cq_waz_awards/012804_cq_wazrules_English.pdf,
-//     with the confirmations CQ accepts online, LoTW and eQSL, at
+//   - WAZ: satellites have their own award. CQ's site was unreachable, so
+//     this follows a copy of its rules from 2004, at
+//     https://ybdxc.blogspot.com/2012/04/worked-all-zones-award-rules.html.
+//     CQ has accepted eQSL since 2009
+//     (http://www.eqsl.cc/qslcard/PR-20090113CQ.cfm) and LoTW since 2018
+//     (https://www.arrl.org/news/lotw-support-for-cq-worked-all-zones-waz-award-goes-live).
+//     CQ's own page on online confirmations is
 //     https://cq-amateur-radio.com/cq_awards/cq_on_line_confirmation/cq_on_line_confirmations.html.
-//     Cross-band QSOs don't count, and satellites have their own award.
 var rulesOf = map[Award]rules{
 	DXCC: {
 		name:     "DXCC",

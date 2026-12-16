@@ -25,5 +25,5 @@
 //   - Goals are for all bands. Some single-band awards start lower, such as
 //     30 zones for WAZ on 160m and 25 on 6m.
 //   - Start dates, such as 1975 for CW DXCC, are not checked, nor is whether
-//     the other station was on land.
+//     the other station was on land, or on the same band and mode as you.
 package awards
