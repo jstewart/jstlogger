@@ -152,6 +152,9 @@ type Filter struct {
 	To time.Time
 	// DXCC selects QSOs with any of these DXCC entity numbers.
 	DXCC []int
+	// StationCallsigns selects QSOs made with any of these callsigns of ours,
+	// ignoring case.
+	StationCallsigns []string
 	// ITURegions selects QSOs in any of these ITU regions.
 	ITURegions []int
 	// Modes selects QSOs with any of these modes.

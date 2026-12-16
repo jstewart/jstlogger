@@ -1,6 +1,7 @@
 package logbook
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -55,4 +56,11 @@ func TestIsBand(t *testing.T) {
 	for _, b := range []string{"", "21m", "20", "submm", " 20m"} {
 		assert.False(t, IsBand(b), b)
 	}
+}
+
+func TestCompareBands(t *testing.T) {
+	got := []string{"submm", "6m", "20M", "", "160m", "70cm"}
+	slices.SortFunc(got, CompareBands)
+	assert.Equal(t, []string{"160m", "20M", "6m", "70cm", "", "submm"}, got)
+	assert.Zero(t, CompareBands("20m", "20M"))
 }

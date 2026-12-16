@@ -57,19 +57,19 @@ func seedFilterSet(t *testing.T, s *SQLiteStore) {
 	t.Helper()
 	seed(t, s,
 		QSO{
-			StartUTC: queryT0, Call: "A", Band: "20m", Mode: "SSB",
+			StartUTC: queryT0, Call: "A", StationCallsign: "w1aw", Band: "20m", Mode: "SSB",
 			DXCC: valid(291), Country: "United States", Cont: "NA", ITUZ: valid(8),
 			State: "CT", DistanceKm: valid(100.0), Tags: []string{"pota", "dx"},
 			Confirmations: []Confirmation{{Service: ServiceLoTW, Rcvd: "Y"}},
 		},
 		QSO{
-			StartUTC: queryT0.Add(time.Hour), Call: "B", Band: "40m", Mode: "cw",
+			StartUTC: queryT0.Add(time.Hour), Call: "B", StationCallsign: "W1AW", Band: "40m", Mode: "cw",
 			DXCC: valid(223), Country: "England", Cont: "EU", ITUZ: valid(27),
 			DistanceKm: valid(5000.0), Tags: []string{"pota"},
 			Confirmations: []Confirmation{{Service: ServiceEQSL, Rcvd: "Y"}},
 		},
 		QSO{
-			StartUTC: queryT0.Add(2 * time.Hour), Call: "C", Band: "20M", Mode: "FT8",
+			StartUTC: queryT0.Add(2 * time.Hour), Call: "C", StationCallsign: "W1AW/4", Band: "20M", Mode: "FT8",
 			DXCC: valid(339), Country: "Japan", Cont: "AS", ITUZ: valid(45),
 			Confirmations: []Confirmation{{Service: ServiceLoTW, Sent: "Y", Rcvd: "N"}},
 		},
@@ -96,6 +96,8 @@ func TestSQLiteStoreFilter(t *testing.T) {
 		{"from and to", Filter{From: queryT0.Add(time.Hour), To: queryT0.Add(3 * time.Hour)}, []string{"C", "B"}},
 		{"dxcc", Filter{DXCC: []int{291}}, []string{"D", "A"}},
 		{"dxcc or", Filter{DXCC: []int{223, 339}}, []string{"C", "B"}},
+		{"station callsign ignores case", Filter{StationCallsigns: []string{" w1aw "}}, []string{"B", "A"}},
+		{"station callsign or", Filter{StationCallsigns: []string{"W1AW", "W1AW/4"}}, []string{"C", "B", "A"}},
 		{"itu region", Filter{ITURegions: []int{1, 3}}, []string{"C", "B"}},
 		{"mode ignores case", Filter{Modes: []string{"ssb"}}, []string{"D", "A"}},
 		{"mode stored lower", Filter{Modes: []string{"CW"}}, []string{"B"}},

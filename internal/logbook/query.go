@@ -183,9 +183,10 @@ func filterSQL(f Filter) (string, []any, error) {
 	}
 	in("dxcc", toArgs(f.DXCC, func(v int) any { return v }))
 	in("itu_region", toArgs(f.ITURegions, func(v int) any { return v }))
-	// Mode, band and continent are normalized on write, so normalize the
-	// filter values the same way and keep the column indexes usable. Country
-	// and state are stored as given, so compare ignoring case.
+	// Station callsign, mode, band and continent are normalized on write, so
+	// normalize the filter values the same way and keep the column indexes
+	// usable. Country and state are stored as given, so compare ignoring case.
+	in("station_callsign", toArgs(f.StationCallsigns, func(v string) any { return upper(v) }))
 	in("mode", toArgs(f.Modes, func(v string) any { return upper(v) }))
 	in("band", toArgs(f.Bands, func(v string) any { return strings.ToLower(strings.TrimSpace(v)) }))
 	in("country COLLATE NOCASE", toArgs(f.Countries, func(v string) any { return strings.TrimSpace(v) }))

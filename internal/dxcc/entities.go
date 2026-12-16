@@ -1,19 +1,25 @@
 package dxcc
 
+import (
+	"maps"
+	"slices"
+)
+
 // entityNames is the ADIF 3.1.8 DXCC_Entity_Code enumeration, from the
 // enumerations_dxcc_entity_code export in ADIF's resources
 // (https://adif.org.uk/318/), with each entity's name as ADIF lists it.
-// Deleted entities are included, since older QSOs count for them. Code 0,
+// Deleted entities (see deletedEntities) are included, since older QSOs count
+// for them. Code 0,
 // "none", is left out: it means the station is in no DXCC entity.
 var entityNames = map[int]string{
 	1:   "CANADA",
-	2:   "ABU AIL IS.", // deleted
+	2:   "ABU AIL IS.",
 	3:   "AFGHANISTAN",
 	4:   "AGALEGA & ST. BRANDON IS.",
 	5:   "ALAND IS.",
 	6:   "ALASKA",
 	7:   "ALBANIA",
-	8:   "ALDABRA", // deleted
+	8:   "ALDABRA",
 	9:   "AMERICAN SAMOA",
 	10:  "AMSTERDAM & ST. PAUL IS.",
 	11:  "ANDAMAN & NICOBAR IS.",
@@ -24,18 +30,18 @@ var entityNames = map[int]string{
 	16:  "NEW ZEALAND SUBANTARCTIC ISLANDS",
 	17:  "AVES I.",
 	18:  "AZERBAIJAN",
-	19:  "BAJO NUEVO", // deleted
+	19:  "BAJO NUEVO",
 	20:  "BAKER & HOWLAND IS.",
 	21:  "BALEARIC IS.",
 	22:  "PALAU",
-	23:  "BLENHEIM REEF", // deleted
+	23:  "BLENHEIM REEF",
 	24:  "BOUVET",
-	25:  "BRITISH NORTH BORNEO", // deleted
-	26:  "BRITISH SOMALILAND",   // deleted
+	25:  "BRITISH NORTH BORNEO",
+	26:  "BRITISH SOMALILAND",
 	27:  "BELARUS",
-	28:  "CANAL ZONE", // deleted
+	28:  "CANAL ZONE",
 	29:  "CANARY IS.",
-	30:  "CELEBE & MOLUCCA IS.", // deleted
+	30:  "CELEBE & MOLUCCA IS.",
 	31:  "C. KIRIBATI (BRITISH PHOENIX IS.)",
 	32:  "CEUTA & MELILLA",
 	33:  "CHAGOS IS.",
@@ -44,12 +50,12 @@ var entityNames = map[int]string{
 	36:  "CLIPPERTON I.",
 	37:  "COCOS I.",
 	38:  "COCOS (KEELING) IS.",
-	39:  "COMOROS", // deleted
+	39:  "COMOROS",
 	40:  "CRETE",
 	41:  "CROZET I.",
-	42:  "DAMAO, DIU", // deleted
+	42:  "DAMAO, DIU",
 	43:  "DESECHEO I.",
-	44:  "DESROCHES", // deleted
+	44:  "DESROCHES",
 	45:  "DODECANESE",
 	46:  "EAST MALAYSIA",
 	47:  "EASTER I.",
@@ -60,11 +66,11 @@ var entityNames = map[int]string{
 	52:  "ESTONIA",
 	53:  "ETHIOPIA",
 	54:  "EUROPEAN RUSSIA",
-	55:  "FARQUHAR", // deleted
+	55:  "FARQUHAR",
 	56:  "FERNANDO DE NORONHA",
-	57:  "FRENCH EQUATORIAL AFRICA", // deleted
-	58:  "FRENCH INDO-CHINA",        // deleted
-	59:  "FRENCH WEST AFRICA",       // deleted
+	57:  "FRENCH EQUATORIAL AFRICA",
+	58:  "FRENCH INDO-CHINA",
+	59:  "FRENCH WEST AFRICA",
 	60:  "BAHAMAS",
 	61:  "FRANZ JOSEF LAND",
 	62:  "BARBADOS",
@@ -72,8 +78,8 @@ var entityNames = map[int]string{
 	64:  "BERMUDA",
 	65:  "BRITISH VIRGIN IS.",
 	66:  "BELIZE",
-	67:  "FRENCH INDIA",                     // deleted
-	68:  "KUWAIT/SAUDI ARABIA NEUTRAL ZONE", // deleted
+	67:  "FRENCH INDIA",
+	68:  "KUWAIT/SAUDI ARABIA NEUTRAL ZONE",
 	69:  "CAYMAN IS.",
 	70:  "CUBA",
 	71:  "GALAPAGOS IS.",
@@ -85,16 +91,16 @@ var entityNames = map[int]string{
 	78:  "HAITI",
 	79:  "GUADELOUPE",
 	80:  "HONDURAS",
-	81:  "GERMANY", // deleted
+	81:  "GERMANY",
 	82:  "JAMAICA",
 	84:  "MARTINIQUE",
-	85:  "BONAIRE, CURACAO", // deleted
+	85:  "BONAIRE, CURACAO",
 	86:  "NICARAGUA",
 	88:  "PANAMA",
 	89:  "TURKS & CAICOS IS.",
 	90:  "TRINIDAD & TOBAGO",
 	91:  "ARUBA",
-	93:  "GEYSER REEF", // deleted
+	93:  "GEYSER REEF",
 	94:  "ANTIGUA & BARBUDA",
 	95:  "DOMINICA",
 	96:  "MONTSERRAT",
@@ -102,8 +108,8 @@ var entityNames = map[int]string{
 	98:  "ST. VINCENT",
 	99:  "GLORIOSO IS.",
 	100: "ARGENTINA",
-	101: "GOA",                  // deleted
-	102: "GOLD COAST, TOGOLAND", // deleted
+	101: "GOA",
+	102: "GOLD COAST, TOGOLAND",
 	103: "GUAM",
 	104: "BOLIVIA",
 	105: "GUANTANAMO BAY",
@@ -114,32 +120,32 @@ var entityNames = map[int]string{
 	110: "HAWAII",
 	111: "HEARD I.",
 	112: "CHILE",
-	113: "IFNI", // deleted
+	113: "IFNI",
 	114: "ISLE OF MAN",
-	115: "ITALIAN SOMALILAND", // deleted
+	115: "ITALIAN SOMALILAND",
 	116: "COLOMBIA",
 	117: "ITU HQ",
 	118: "JAN MAYEN",
-	119: "JAVA", // deleted
+	119: "JAVA",
 	120: "ECUADOR",
 	122: "JERSEY",
 	123: "JOHNSTON I.",
 	124: "JUAN DE NOVA, EUROPA",
 	125: "JUAN FERNANDEZ IS.",
 	126: "KALININGRAD",
-	127: "KAMARAN IS.",             // deleted
-	128: "KARELO-FINNISH REPUBLIC", // deleted
+	127: "KAMARAN IS.",
+	128: "KARELO-FINNISH REPUBLIC",
 	129: "GUYANA",
 	130: "KAZAKHSTAN",
 	131: "KERGUELEN IS.",
 	132: "PARAGUAY",
 	133: "KERMADEC IS.",
-	134: "KINGMAN REEF", // deleted
+	134: "KINGMAN REEF",
 	135: "KYRGYZSTAN",
 	136: "PERU",
 	137: "REPUBLIC OF KOREA",
 	138: "KURE I.",
-	139: "KURIA MURIA I.", // deleted
+	139: "KURIA MURIA I.",
 	140: "SURINAME",
 	141: "FALKLAND IS.",
 	142: "LAKSHADWEEP IS.",
@@ -151,11 +157,11 @@ var entityNames = map[int]string{
 	148: "VENEZUELA",
 	149: "AZORES",
 	150: "AUSTRALIA",
-	151: "MALYJ VYSOTSKIJ I.", // deleted
+	151: "MALYJ VYSOTSKIJ I.",
 	152: "MACAO",
 	153: "MACQUARIE I.",
-	154: "YEMEN ARAB REPUBLIC", // deleted
-	155: "MALAYA",              // deleted
+	154: "YEMEN ARAB REPUBLIC",
+	155: "MALAYA",
 	157: "NAURU",
 	158: "VANUATU",
 	159: "MALDIVES",
@@ -163,7 +169,7 @@ var entityNames = map[int]string{
 	161: "MALPELO I.",
 	162: "NEW CALEDONIA",
 	163: "PAPUA NEW GUINEA",
-	164: "MANCHURIA", // deleted
+	164: "MANCHURIA",
 	165: "MAURITIUS",
 	166: "MARIANA IS.",
 	167: "MARKET REEF",
@@ -177,29 +183,29 @@ var entityNames = map[int]string{
 	175: "FRENCH POLYNESIA",
 	176: "FIJI",
 	177: "MINAMI TORISHIMA",
-	178: "MINERVA REEF", // deleted
+	178: "MINERVA REEF",
 	179: "MOLDOVA",
 	180: "MOUNT ATHOS",
 	181: "MOZAMBIQUE",
 	182: "NAVASSA I.",
-	183: "NETHERLANDS BORNEO",     // deleted
-	184: "NETHERLANDS NEW GUINEA", // deleted
+	183: "NETHERLANDS BORNEO",
+	184: "NETHERLANDS NEW GUINEA",
 	185: "SOLOMON IS.",
-	186: "NEWFOUNDLAND, LABRADOR", // deleted
+	186: "NEWFOUNDLAND, LABRADOR",
 	187: "NIGER",
 	188: "NIUE",
 	189: "NORFOLK I.",
 	190: "SAMOA",
 	191: "NORTH COOK IS.",
 	192: "OGASAWARA",
-	193: "OKINAWA (RYUKYU IS.)", // deleted
-	194: "OKINO TORI-SHIMA",     // deleted
+	193: "OKINAWA (RYUKYU IS.)",
+	194: "OKINO TORI-SHIMA",
 	195: "ANNOBON I.",
-	196: "PALESTINE", // deleted
+	196: "PALESTINE",
 	197: "PALMYRA & JARVIS IS.",
-	198: "PAPUA TERRITORY", // deleted
+	198: "PAPUA TERRITORY",
 	199: "PETER 1 I.",
-	200: "PORTUGUESE TIMOR", // deleted
+	200: "PORTUGUESE TIMOR",
 	201: "PRINCE EDWARD & MARION IS.",
 	202: "PUERTO RICO",
 	203: "ANDORRA",
@@ -207,9 +213,9 @@ var entityNames = map[int]string{
 	205: "ASCENSION I.",
 	206: "AUSTRIA",
 	207: "RODRIGUES I.",
-	208: "RUANDA-URUNDI", // deleted
+	208: "RUANDA-URUNDI",
 	209: "BELGIUM",
-	210: "SAAR", // deleted
+	210: "SAAR",
 	211: "SABLE I.",
 	212: "BULGARIA",
 	213: "SAINT MARTIN",
@@ -217,20 +223,20 @@ var entityNames = map[int]string{
 	215: "CYPRUS",
 	216: "SAN ANDRES & PROVIDENCIA",
 	217: "SAN FELIX & SAN AMBROSIO",
-	218: "CZECHOSLOVAKIA", // deleted
+	218: "CZECHOSLOVAKIA",
 	219: "SAO TOME & PRINCIPE",
-	220: "SARAWAK", // deleted
+	220: "SARAWAK",
 	221: "DENMARK",
 	222: "FAROE IS.",
 	223: "ENGLAND",
 	224: "FINLAND",
 	225: "SARDINIA",
-	226: "SAUDI ARABIA/IRAQ NEUTRAL ZONE", // deleted
+	226: "SAUDI ARABIA/IRAQ NEUTRAL ZONE",
 	227: "FRANCE",
-	228: "SERRANA BANK & RONCADOR CAY", // deleted
-	229: "GERMAN DEMOCRATIC REPUBLIC",  // deleted
+	228: "SERRANA BANK & RONCADOR CAY",
+	229: "GERMAN DEMOCRATIC REPUBLIC",
 	230: "FEDERAL REPUBLIC OF GERMANY",
-	231: "SIKKIM", // deleted
+	231: "SIKKIM",
 	232: "SOMALIA",
 	233: "GIBRALTAR",
 	234: "SOUTH COOK IS.",
@@ -242,8 +248,8 @@ var entityNames = map[int]string{
 	240: "SOUTH SANDWICH IS.",
 	241: "SOUTH SHETLAND IS.",
 	242: "ICELAND",
-	243: "PEOPLE'S DEMOCRATIC REP. OF YEMEN", // deleted
-	244: "SOUTHERN SUDAN",                    // deleted
+	243: "PEOPLE'S DEMOCRATIC REP. OF YEMEN",
+	244: "SOUTHERN SUDAN",
 	245: "IRELAND",
 	246: "SOVEREIGN MILITARY ORDER OF MALTA",
 	247: "SPRATLY IS.",
@@ -254,23 +260,23 @@ var entityNames = map[int]string{
 	252: "ST. PAUL I.",
 	253: "ST. PETER & ST. PAUL ROCKS",
 	254: "LUXEMBOURG",
-	255: "ST. MAARTEN, SABA, ST. EUSTATIUS", // deleted
+	255: "ST. MAARTEN, SABA, ST. EUSTATIUS",
 	256: "MADEIRA IS.",
 	257: "MALTA",
-	258: "SUMATRA", // deleted
+	258: "SUMATRA",
 	259: "SVALBARD",
 	260: "MONACO",
-	261: "SWAN IS.", // deleted
+	261: "SWAN IS.",
 	262: "TAJIKISTAN",
 	263: "NETHERLANDS",
-	264: "TANGIER", // deleted
+	264: "TANGIER",
 	265: "NORTHERN IRELAND",
 	266: "NORWAY",
-	267: "TERRITORY OF NEW GUINEA", // deleted
-	268: "TIBET",                   // deleted
+	267: "TERRITORY OF NEW GUINEA",
+	268: "TIBET",
 	269: "POLAND",
 	270: "TOKELAU IS.",
-	271: "TRIESTE", // deleted
+	271: "TRIESTE",
 	272: "PORTUGAL",
 	273: "TRINDADE & MARTIM VAZ IS.",
 	274: "TRISTAN DA CUNHA & GOUGH I.",
@@ -304,7 +310,7 @@ var entityNames = map[int]string{
 	304: "BAHRAIN",
 	305: "BANGLADESH",
 	306: "BHUTAN",
-	307: "ZANZIBAR", // deleted
+	307: "ZANZIBAR",
 	308: "COSTA RICA",
 	309: "MYANMAR",
 	312: "CAMBODIA",
@@ -379,11 +385,11 @@ var entityNames = map[int]string{
 	480: "BURKINA FASO",
 	482: "ZAMBIA",
 	483: "TOGO",
-	488: "WALVIS BAY", // deleted
+	488: "WALVIS BAY",
 	489: "CONWAY REEF",
 	490: "BANABA I. (OCEAN I.)",
 	492: "YEMEN",
-	493: "PENGUIN IS.", // deleted
+	493: "PENGUIN IS.",
 	497: "CROATIA",
 	499: "SLOVENIA",
 	501: "BOSNIA-HERZEGOVINA",
@@ -408,6 +414,31 @@ var entityNames = map[int]string{
 	520: "BONAIRE",
 	521: "SOUTH SUDAN (REPUBLIC OF)",
 	522: "REPUBLIC OF KOSOVO",
+}
+
+// deletedEntities are the codes of entityNames that ADIF marks as deleted, in
+// increasing order: entities that are no longer on the ARRL DXCC List.
+var deletedEntities = []int{
+	2, 8, 19, 23, 25, 26, 28, 30, 39, 42, 44, 55,
+	57, 58, 59, 67, 68, 81, 85, 93, 101, 102, 113, 115,
+	119, 127, 128, 134, 139, 151, 154, 155, 164, 178, 183, 184,
+	186, 193, 194, 196, 198, 200, 208, 210, 218, 220, 226, 228,
+	229, 231, 243, 244, 255, 258, 261, 264, 267, 268, 271, 307,
+	488, 493,
+}
+
+// IsDeleted reports whether code is a deleted DXCC entity, which is no longer
+// on the ARRL DXCC List. QSOs made while it was on the list still count for
+// it. It reports false for codes ADIF does not list.
+func IsDeleted(code int) bool {
+	_, ok := slices.BinarySearch(deletedEntities, code)
+	return ok
+}
+
+// CurrentEntities returns the codes of the entities on the ARRL DXCC List, in
+// increasing order: every entity EntityName knows that is not deleted.
+func CurrentEntities() []int {
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(entityNames)), IsDeleted)
 }
 
 // EntityName returns the name ADIF gives the DXCC entity with code, such

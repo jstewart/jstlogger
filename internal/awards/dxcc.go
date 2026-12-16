@@ -10,7 +10,7 @@ import (
 	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
-// Class is a DXCC mode class.
+// Class is an award mode class.
 type Class int
 
 const (
@@ -26,10 +26,28 @@ const (
 	Digital
 )
 
+// classes are the mode classes, in the order to list them.
+var classes = []Class{Mixed, Phone, CW, Digital}
+
+// String returns the class's name, such as "phone".
+func (c Class) String() string {
+	switch c {
+	case Mixed:
+		return "mixed"
+	case Phone:
+		return "phone"
+	case CW:
+		return "CW"
+	case Digital:
+		return "digital"
+	}
+	return fmt.Sprintf("Class(%d)", int(c))
+}
+
 // phoneModes are the ADIF modes that count as phone.
 var phoneModes = []string{"SSB", "AM", "FM", "DIGITALVOICE", "SSTV", "ATV", "FAX"}
 
-// ClassOf returns the DXCC mode class of a QSO in the ADIF mode and
+// ClassOf returns the award mode class of a QSO in the ADIF mode and
 // submode, ignoring case: Mixed when both are unknown. The mode decides,
 // as a submode belongs to its mode's class. Either may be given as the
 // other, as a program such as WSJT-X names a submode (USB, PCW) where a
