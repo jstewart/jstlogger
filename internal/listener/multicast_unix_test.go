@@ -75,7 +75,7 @@ func TestListenerMulticast(t *testing.T) {
 			cancel()
 			t.Skipf("multicast join on %s failed: %v", iface, err)
 		case <-time.After(waitTimeout):
-			t.Fatal("timed out waiting for bind")
+			require.Fail(t, "timed out waiting for bind")
 		}
 		chans = append(chans, events)
 		dones = append(dones, done)
@@ -96,7 +96,7 @@ func TestListenerMulticast(t *testing.T) {
 			require.True(t, ok, "listener %d: event %#v", i, ev)
 			assert.Equal(t, "K1AB", got.QSO.Call, "listener %d", i)
 		case <-time.After(waitTimeout):
-			t.Fatalf("listener %d: no QSO received", i)
+			require.Fail(t, "no QSO received", "listener %d", i)
 		}
 	}
 }

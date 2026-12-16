@@ -21,7 +21,7 @@ func next(t *testing.T, ch <-chan any) any {
 	case ev := <-ch:
 		return ev
 	case <-time.After(waitTimeout):
-		t.Fatal("timed out waiting for an event")
+		require.Fail(t, "timed out waiting for an event")
 		return nil
 	}
 }
@@ -39,7 +39,7 @@ func waitFor[T any](t *testing.T, ch <-chan any, match func(T) bool) T {
 			}
 		case <-deadline:
 			var zero T
-			t.Fatalf("timed out waiting for %T", zero)
+			require.Fail(t, "timed out", "waiting for %T", zero)
 			return zero
 		}
 	}
@@ -84,7 +84,7 @@ func startRig(t *testing.T, r *Rig) (<-chan any, context.CancelFunc, <-chan erro
 		select {
 		case <-exited:
 		case <-time.After(waitTimeout):
-			t.Error("Run did not return after cancel")
+			assert.Fail(t, "Run did not return after cancel")
 		}
 	})
 	return events, cancel, done
@@ -190,9 +190,7 @@ func TestSetFreqRPRTError(t *testing.T) {
 	// The connection survives an RPRT error.
 	require.NoError(t, r.SetMode(context.Background(), "CW", 500))
 	for _, ev := range drain(events) {
-		if cc, ok := ev.(ConnectionChanged); ok {
-			t.Errorf("unexpected %#v", cc)
-		}
+		assert.IsNotType(t, ConnectionChanged{}, ev)
 	}
 }
 
@@ -305,7 +303,7 @@ func TestRunReturnsNilOnCancel(t *testing.T) {
 	case err := <-done:
 		assert.NoError(t, err)
 	case <-time.After(waitTimeout):
-		t.Fatal("Run did not return")
+		require.Fail(t, "Run did not return")
 	}
 }
 

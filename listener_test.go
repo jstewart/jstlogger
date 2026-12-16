@@ -105,7 +105,7 @@ func startListener(t *testing.T, name string, cfg config.Listener, store logbook
 		select {
 		case <-done:
 		case <-time.After(3 * time.Second):
-			t.Error("runListener did not stop when ctx was canceled")
+			assert.Fail(t, "runListener did not stop when ctx was canceled")
 		}
 	})
 }

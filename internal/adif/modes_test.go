@@ -57,9 +57,7 @@ func TestModesHaveUniqueSubmodes(t *testing.T) {
 	seen := map[string]string{}
 	for _, m := range Modes() {
 		for _, s := range Submodes(m) {
-			if other, ok := seen[s]; ok {
-				t.Errorf("submode %s is under both %s and %s", s, other, m)
-			}
+			assert.NotContains(t, seen, s, "submode of %s already belongs to another mode", m)
 			seen[s] = m
 		}
 	}

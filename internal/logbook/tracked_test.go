@@ -76,7 +76,7 @@ func TestWriteTrackerWaitBlocksOnInFlightWrites(t *testing.T) {
 			}()
 			select {
 			case <-waited:
-				t.Fatal("Wait returned while a write was in flight")
+				require.Fail(t, "Wait returned while a write was in flight")
 			case <-time.After(50 * time.Millisecond):
 			}
 
@@ -84,7 +84,7 @@ func TestWriteTrackerWaitBlocksOnInFlightWrites(t *testing.T) {
 			select {
 			case <-waited:
 			case <-time.After(5 * time.Second):
-				t.Fatal("Wait did not return after the write finished")
+				require.Fail(t, "Wait did not return after the write finished")
 			}
 			require.NoError(t, <-writeDone)
 		})
@@ -102,7 +102,7 @@ func TestWriteTrackerWaitWithoutWrites(t *testing.T) {
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
-		t.Fatal("Wait blocked with no writes in flight")
+		require.Fail(t, "Wait blocked with no writes in flight")
 	}
 }
 
