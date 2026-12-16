@@ -8,6 +8,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/jstewart/jstlogger/internal/adif"
 	"github.com/jstewart/jstlogger/internal/awards"
 	"github.com/jstewart/jstlogger/internal/callsign"
 	"github.com/jstewart/jstlogger/internal/feed"
@@ -37,6 +38,23 @@ func parseBand(band string) (string, error) {
 	return band, nil
 }
 
+// parseMode returns the mode to look for when a new QSO is in mode, "" when it
+// is blank, or an error when there is no such mode. Sidebands are SSB, as most
+// programs log them, so USB after SSB is no new mode.
+func parseMode(mode string) (string, error) {
+	mode = strings.ToUpper(strings.TrimSpace(mode))
+	if mode == "" {
+		return "", nil
+	}
+	switch adif.ModeOf(mode) {
+	case "":
+		return "", fmt.Errorf("%q is not an ADIF mode; use one such as SSB, CW, FT8 or RTTY", mode)
+	case "SSB":
+		return "SSB", nil
+	}
+	return mode, nil
+}
+
 type workedInput struct {
 	Call string `json:"call" jsonschema:"the station's callsign"`
 	Band string `json:"band,omitempty" jsonschema:"band for the new QSO, such as 20m"`
@@ -49,7 +67,7 @@ type workedOutput struct {
 	OnBand   int          `json:"on_band" jsonschema:"of those, how many on the given band"`
 	InMode   int          `json:"in_mode" jsonschema:"of those, how many in the given mode"`
 	Entity   string       `json:"entity,omitempty" jsonschema:"the station's DXCC entity"`
-	New      []string     `json:"new" jsonschema:"what a QSO now would be: new call, new band, new mode, new DXCC entity, new DXCC band, new DXCC mode; empty when nothing is new"`
+	New      []string     `json:"new" jsonschema:"what a QSO now would be: new call, new band, new mode, new DXCC entity, new DXCC band, or new DXCC mode (first phone, CW or digital QSO with the entity); empty when nothing is new"`
 	Recent   []qsoSummary `json:"recent" jsonschema:"the newest earlier QSOs, up to 10"`
 }
 
@@ -64,7 +82,10 @@ func (s *server) workedBefore(ctx context.Context, _ *mcp.CallToolRequest, in wo
 	if err != nil {
 		return fail(err)
 	}
-	mode := strings.TrimSpace(in.Mode)
+	mode, err := parseMode(in.Mode)
+	if err != nil {
+		return fail(err)
+	}
 
 	out := workedOutput{BaseCall: callsign.Base(call), New: []string{}}
 	withCall := logbook.CallBaseIs{Call: call}

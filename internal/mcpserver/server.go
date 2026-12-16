@@ -80,6 +80,7 @@ const patternExamples = `~b 20m ~m CW  on 20m, in CW
 // patternHelp explains patterns to the agent, which has to write them.
 const patternHelp = `A pattern is made of terms. Put terms side by side for AND, use | for OR, ! for NOT, and ( ) to group. Letters are case-sensitive, and values with spaces go in quotes:
 ~A every QSO, ~c call contains, ~b band, ~m mode or submode, ~C country name, ~s state or province code, ~o continent (AF AN AS EU NA OC SA), ~y tag, ~d dates (YYYY-MM-DD, from-, -to or from-to, UTC), ~Q [service] confirmed, ~S [service] QSL sent. Services: card, eqsl, lotw, clublog.
+Bands are written like 20m, and modes are ADIF names such as SSB, CW, FT8 or RTTY; there is no mode for all of phone or digital, so combine them with |. A band, mode or country that doesn't exist matches nothing, without an error.
 A country must match the whole name as logged, which varies between logs; log_stats by country lists the names in use. A state code can belong to several countries, so add ~C to be sure.
 Examples:
 ` + patternExamples
@@ -104,7 +105,7 @@ func New(cfg Config) *mcp.Server {
 			"This can include the other operator's email address."), s.getQSO)
 	mcp.AddTool(srv, readOnly("log_stats", "Count QSOs",
 		"Count the QSOs matching a pattern in each band, mode, country, continent or month. "+
-			"The biggest groups come first, and months in order of time. "+
+			"The biggest groups come first, and months with the newest first. "+
 			"These are counts of QSOs; use award_progress for award totals.\n\n"+patternHelp), s.logStats)
 	mcp.AddTool(srv, readOnly("worked_before", "Worked before",
 		"Tell whether a station has been worked before, and what a QSO with it now would add: "+

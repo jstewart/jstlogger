@@ -23,6 +23,29 @@ const (
 	maxTags       = 500
 )
 
+// Caps on the length, in characters, of one piece of text. Imported QSOs can
+// hold text of any length.
+const (
+	maxSummaryText = 200
+	maxText        = 2000
+)
+
+// cutOff ends text that was cut off.
+const cutOff = "... [cut off]"
+
+// clip returns s, cut off after n characters.
+func clip(s string, n int) string {
+	// No string has more characters than bytes, so most need no counting.
+	if len(s) <= n {
+		return s
+	}
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n]) + cutOff
+}
+
 // dateLayout formats a UTC date.
 const dateLayout = time.DateOnly
 
@@ -51,8 +74,9 @@ type qsoSummary struct {
 	Tags            []string `json:"tags,omitempty"`
 }
 
-// summarize returns the short form of q with tags.
-func summarize(q logbook.QSO, tags []string) qsoSummary {
+// summarize returns the short form of q with tags, and text cut off after
+// maxLen characters.
+func summarize(q logbook.QSO, tags []string, maxLen int) qsoSummary {
 	s := qsoSummary{
 		ID:              q.ID,
 		Start:           q.StartUTC.UTC().Format(time.RFC3339),
@@ -77,6 +101,12 @@ func summarize(q logbook.QSO, tags []string) qsoSummary {
 	if q.DistanceKm.Valid {
 		s.DistanceKm = &q.DistanceKm.V
 	}
+	for _, text := range []*string{
+		&s.Call, &s.StationCallsign, &s.Band, &s.Mode, &s.RSTSent, &s.RSTRcvd,
+		&s.Name, &s.QTH, &s.Grid, &s.Country, &s.State, &s.Continent,
+	} {
+		*text = clip(*text, maxLen)
+	}
 	return s
 }
 
@@ -100,7 +130,7 @@ func (s *server) index(ctx context.Context, e logbook.Expr, offset, limit int) (
 	}
 	out := make([]qsoSummary, 0, len(qsos))
 	for _, q := range qsos {
-		out = append(out, summarize(q, tags[q.ID]))
+		out = append(out, summarize(q, tags[q.ID], maxSummaryText))
 	}
 	return out, nil
 }
@@ -188,7 +218,7 @@ func (s *server) getQSO(ctx context.Context, _ *mcp.CallToolRequest, in getInput
 		return nil, fullQSO{}, err
 	}
 	out := fullQSO{
-		qsoSummary:    summarize(q, q.Tags),
+		qsoSummary:    summarize(q, q.Tags, maxText),
 		ADIFMode:      q.Mode,
 		Operator:      q.Operator,
 		FreqRxMHz:     mhz(q.FreqRxHz),
@@ -198,12 +228,15 @@ func (s *server) getQSO(ctx context.Context, _ *mcp.CallToolRequest, in getInput
 		CQZone:        q.CQZ.V,
 		ITUZone:       q.ITUZ.V,
 		County:        q.Cnty,
-		Comment:       q.Comment,
-		Fields:        q.Fields,
+		Comment:       clip(q.Comment, maxText),
+		Fields:        make(map[string]string, len(q.Fields)),
 		Confirmations: make([]confirmation, 0, len(q.Confirmations)),
 	}
 	if q.EndUTC.Valid {
 		out.End = q.EndUTC.V.UTC().Format(time.RFC3339)
+	}
+	for name, v := range q.Fields {
+		out.Fields[name] = clip(v, maxText)
 	}
 	for _, c := range q.Confirmations {
 		out.Confirmations = append(out.Confirmations, confirmation{

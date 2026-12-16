@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
@@ -274,6 +275,27 @@ func TestGetQSO(t *testing.T) {
 	assert.Contains(t, callErr(t, f, "get_qso", args{"id": 999}), "search_qsos", "says where IDs come from")
 }
 
+func TestLongTextIsCutOff(t *testing.T) {
+	long := strings.Repeat("\u00e9", 1_000_000)
+	f := newFixture(t, logbook.QSO{StartUTC: t0, Call: "W1AW", Name: long, QTH: long, Comment: long,
+		Fields: map[string]string{"NOTES": long, "SIG": "POTA"}})
+
+	text, isErr := call(t, f.client, "search_qsos", args{})
+	require.False(t, isErr)
+	assert.Less(t, len(text), 5_000)
+
+	text, isErr = call(t, f.client, "get_qso", args{"id": 1})
+	require.False(t, isErr)
+	assert.Less(t, len(text), 20_000)
+	got := callOK[fullQSO](t, f, "get_qso", args{"id": 1})
+	for _, v := range []string{got.Name, got.Comment, got.Fields["NOTES"]} {
+		assert.True(t, strings.HasPrefix(v, "\u00e9\u00e9"))
+		assert.True(t, strings.HasSuffix(v, cutOff), "says so")
+		assert.True(t, utf8.ValidString(v))
+	}
+	assert.Equal(t, "POTA", got.Fields["SIG"], "short text is left alone")
+}
+
 func TestLogStats(t *testing.T) {
 	f := newFixture(t, seedQSOs()...)
 
@@ -292,6 +314,16 @@ func TestLogStats(t *testing.T) {
 	assert.True(t, got.Truncated)
 
 	assert.Contains(t, callErr(t, f, "log_stats", args{"by": "operator"}), "band, mode, country, continent, month")
+}
+
+func TestLogStatsKeepsNewestMonths(t *testing.T) {
+	f := newFixture(t,
+		logbook.QSO{StartUTC: t0.AddDate(0, -1, 0), Call: "W1AW"},
+		logbook.QSO{StartUTC: t0, Call: "W1AW"},
+	)
+	got := callOK[statsOutput](t, f, "log_stats", args{"by": "month", "limit": 1})
+	assert.Equal(t, []groupCount{{"2026-06", 1}}, got.Counts, "a long log loses its oldest months, not this one")
+	assert.True(t, got.Truncated)
 }
 
 func TestLogStatsNamesUnknownGroup(t *testing.T) {
@@ -324,8 +356,20 @@ func TestWorkedBefore(t *testing.T) {
 	assert.Equal(t, []string{"new call"}, got.New, "the entity is worked")
 }
 
+func TestWorkedBeforeSideband(t *testing.T) {
+	f := newFixture(t, logbook.QSO{StartUTC: t0, Call: "W1AW", Band: "20m", Mode: "SSB", DXCC: valid(291)})
+	for _, mode := range []string{"USB", "lsb", " ssb "} {
+		got := callOK[workedOutput](t, f, "worked_before", args{"call": "W1AW", "mode": mode})
+		assert.Equal(t, 1, got.InMode, mode)
+		assert.Empty(t, got.New, "%s is no new mode after SSB", mode)
+	}
+}
+
 func TestWorkedBeforeErrors(t *testing.T) {
 	f := newFixture(t, seedQSOs()...)
+	for _, mode := range []string{"phone", "digital", "voice"} {
+		assert.Contains(t, callErr(t, f, "worked_before", args{"call": "W1AW", "mode": mode}), "SSB, CW", "%s is not a mode", mode)
+	}
 	assert.Contains(t, callErr(t, f, "worked_before", args{"call": " / "}), "callsign", "not every QSO in the log")
 	assert.Contains(t, callErr(t, f, "worked_before", args{"call": "W1AW", "band": "20"}), "20m", "shows how to write a band")
 }
