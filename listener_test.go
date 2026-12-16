@@ -362,6 +362,26 @@ func (w fakeWSJTX) read(wait time.Duration) []byte {
 	return buf[:n]
 }
 
+// requireReply sends packets until want comes back. It ignores other
+// replies: the listener misses packets sent before it is bound, perhaps
+// only the first few, and a reply to a packet sent earlier can come late.
+func (w fakeWSJTX) requireReply(want []byte, msg string, packets ...[]byte) {
+	w.t.Helper()
+	var last []byte
+	for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		for _, p := range packets {
+			w.send(p)
+		}
+		for got := w.read(50 * time.Millisecond); got != nil; got = w.read(50 * time.Millisecond) {
+			if bytes.Equal(want, got) {
+				return
+			}
+			last = got
+		}
+	}
+	require.Equal(w.t, want, last, msg)
+}
+
 func TestRunListenerHighlightsWorkedCalls(t *testing.T) {
 	store := openTestLogbook(t)
 	q := logbook.QSO{Call: "K1AB", StartUTC: time.Date(2026, 11, 23, 13, 1, 2, 0, time.UTC), Band: "20m", Mode: "FT8"}
@@ -373,24 +393,15 @@ func TestRunListenerHighlightsWorkedCalls(t *testing.T) {
 	startListener(t, cfg, store, callinfo.Looker{}, slog.New(slog.DiscardHandler), send)
 
 	wsjtx := newFakeWSJTX(t, addr)
-	var reply []byte
-	require.Eventually(t, func() bool {
-		wsjtx.send(wsjtxStatus(14_074_000, "FT8"))
-		wsjtx.send(wsjtxDecode("CQ K1AB FN42"))
-		reply = wsjtx.read(50 * time.Millisecond)
-		return reply != nil
-	}, 3*time.Second, 10*time.Millisecond)
-
 	gray, err := config.ParseColor(config.DefaultHighlightColors.WorkedBandMode.Foreground)
 	require.NoError(t, err)
-	assert.Equal(t, listener.WSJTXHighlightCallsign("WSJT-X", "K1AB", nil, gray, false), reply)
+	wsjtx.requireReply(listener.WSJTXHighlightCallsign("WSJT-X", "K1AB", nil, gray, false), "worked on the band and mode",
+		wsjtxStatus(14_074_000, "FT8"), wsjtxDecode("CQ K1AB FN42"))
 
-	// A call worked on another band is highlighted as worked.
-	wsjtx.send(wsjtxStatus(7_074_000, "FT8"))
-	wsjtx.send(wsjtxDecode("W9XYZ K1AB -10"))
 	yellow, err := config.ParseColor(config.DefaultHighlightColors.Worked.Background)
 	require.NoError(t, err)
-	assert.Equal(t, listener.WSJTXHighlightCallsign("WSJT-X", "K1AB", yellow, nil, false), wsjtx.read(3*time.Second))
+	wsjtx.requireReply(listener.WSJTXHighlightCallsign("WSJT-X", "K1AB", yellow, nil, false), "worked on another band",
+		wsjtxStatus(7_074_000, "FT8"), wsjtxDecode("W9XYZ K1AB -10"))
 }
 
 func TestRunListenerHighlightsLoggedCall(t *testing.T) {
@@ -427,23 +438,15 @@ func TestRunListenerHighlightsNewEntity(t *testing.T) {
 	startListener(t, cfg, store, callinfo.Looker{DXCC: dxcc.Default()}, slog.New(slog.DiscardHandler), send)
 
 	wsjtx := newFakeWSJTX(t, addr)
-	var reply []byte
-	require.Eventually(t, func() bool {
-		wsjtx.send(wsjtxStatus(14_074_000, "FT8"))
-		wsjtx.send(wsjtxDecode("CQ JA1ABC PM95"))
-		reply = wsjtx.read(50 * time.Millisecond)
-		return reply != nil
-	}, 3*time.Second, 10*time.Millisecond)
 	pink, err := config.ParseColor(config.DefaultHighlightColors.NewEntity.Background)
 	require.NoError(t, err)
-	assert.Equal(t, listener.WSJTXHighlightCallsign("WSJT-X", "JA1ABC", pink, nil, false), reply, "Japan is an all-time new one")
+	wsjtx.requireReply(listener.WSJTXHighlightCallsign("WSJT-X", "JA1ABC", pink, nil, false), "Japan is an all-time new one",
+		wsjtxStatus(14_074_000, "FT8"), wsjtxDecode("CQ JA1ABC PM95"))
 
-	wsjtx.send(wsjtxStatus(7_074_000, "FT8"))
-	wsjtx.send(wsjtxDecode("CQ VE1ABC FN74"))
 	orange, err := config.ParseColor(config.DefaultHighlightColors.NewEntityBand.Background)
 	require.NoError(t, err)
-	assert.Equal(t, listener.WSJTXHighlightCallsign("WSJT-X", "VE1ABC", orange, nil, false), wsjtx.read(3*time.Second),
-		"Canada is new on 40m")
+	wsjtx.requireReply(listener.WSJTXHighlightCallsign("WSJT-X", "VE1ABC", orange, nil, false), "Canada is new on 40m",
+		wsjtxStatus(7_074_000, "FT8"), wsjtxDecode("CQ VE1ABC FN74"))
 }
 
 func TestRunListenerWithoutHighlightDoesNotReply(t *testing.T) {
