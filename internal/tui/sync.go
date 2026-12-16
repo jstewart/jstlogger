@@ -60,7 +60,7 @@ func (m Model) askSync(ids []int64) (Model, tea.Cmd) {
 		m.idx.msg = busy
 		return m, nil
 	}
-	q := fmt.Sprintf("Look up %s in the callbook? [y/N]", countQSOs(len(ids)))
+	q := fmt.Sprintf("Look up %s in the callbook? [y/N]", count(len(ids), "QSO"))
 	return m.askConfirm(q, func(m Model) (Model, tea.Cmd) {
 		return m.startSync(ids)
 	}), nil
@@ -188,11 +188,7 @@ func (r *callbookSync) summary() string {
 	case r.canceled:
 		parts = append(parts, "stopped: canceled")
 	case r.stopErr != nil:
-		why := callbookFailure(r.stopErr)
-		if why == "" {
-			why = "lookup failed"
-		}
-		parts = append(parts, "stopped: "+why)
+		parts = append(parts, "stopped: "+callbookFailure(r.stopErr))
 	}
 	return strings.Join(parts, ", ")
 }

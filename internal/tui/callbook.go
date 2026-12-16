@@ -261,6 +261,10 @@ func (e *entry) fillCallbook(values [6]string) {
 	e.callbook.filled = values
 }
 
+// msgLookupFailed describes a lookup that failed in a way no other message
+// names.
+const msgLookupFailed = "lookup failed"
+
 // callbookFailure returns a short reason the callbook failed with err, or
 // "" for no error. A failed login comes before a used-up limit, and that
 // before an unreachable service, when several services fail.
@@ -276,7 +280,7 @@ func callbookFailure(err error) string {
 	case network, errors.Is(err, context.DeadlineExceeded):
 		return "callbook unreachable"
 	}
-	return "lookup failed"
+	return msgLookupFailed
 }
 
 // entryCallbook returns the status of the lookup of the call typed into the

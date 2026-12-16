@@ -359,7 +359,7 @@ func lotwStyle(st styles, r lotw.Recency) (lipgloss.Style, bool) {
 func (s lotwStatus) text() string {
 	switch {
 	case s.failed:
-		return "lookup failed"
+		return msgLookupFailed
 	case !s.loaded || !s.found:
 		return ""
 	}

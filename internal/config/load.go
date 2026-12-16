@@ -13,6 +13,7 @@ import (
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/viper"
 
+	"github.com/jstewart/jstlogger/internal/callsign"
 	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
@@ -193,7 +194,7 @@ func applyEntryDefaults(v *viper.Viper, c *Config) {
 	if len(c.LoTW.Certificates) > 0 {
 		certs := make(map[string]string, len(c.LoTW.Certificates))
 		for call, path := range c.LoTW.Certificates {
-			certs[normalizeCallsign(call)] = path
+			certs[callsign.Normalize(call)] = path
 		}
 		c.LoTW.Certificates = certs
 	}

@@ -111,7 +111,7 @@ func (m Model) withMarks(fn func(ids []int64) tea.Cmd) (Model, tea.Cmd) {
 // askDelete asks whether to delete the marked QSOs. A yes deletes the QSOs
 // the question counted, even if the marks change while it is open.
 func (m Model) askDelete(ids []int64) (Model, tea.Cmd) {
-	q := fmt.Sprintf("Delete %s? [y/N]", countQSOs(len(ids)))
+	q := fmt.Sprintf("Delete %s? [y/N]", count(len(ids), "QSO"))
 	return m.askConfirm(q, func(m Model) (Model, tea.Cmd) {
 		return m, deleteQSOsCmd(m.ctx, m.logbook, ids)
 	}), nil
@@ -191,7 +191,7 @@ func deleteQSOsCmd(ctx context.Context, s logbook.Store, ids []int64) tea.Cmd {
 			return indexBulkMsg{err: fmt.Errorf("delete QSOs: %w", err)}
 		}
 		return indexBulkMsg{
-			status:  "Deleted " + countQSOs(len(ids)) + ".",
+			status:  "Deleted " + count(len(ids), "QSO") + ".",
 			deleted: ids,
 			reload:  true,
 		}
@@ -230,7 +230,7 @@ func tagQSOsCmd(ctx context.Context, s logbook.Store, ids []int64, tag string, a
 		}
 		// A tag can change which QSOs a limit such as ~y matches.
 		return indexBulkMsg{
-			status: done + " " + countQSOs(len(ids)) + ".",
+			status: done + " " + count(len(ids), "QSO") + ".",
 			reload: true,
 		}
 	}
@@ -249,7 +249,7 @@ func saveQSOsCmd(ctx context.Context, s logbook.Store, ids []int64, path, versio
 		if err != nil {
 			return indexBulkMsg{err: fmt.Errorf("save QSOs to %s: %w", path, err)}
 		}
-		return indexBulkMsg{status: fmt.Sprintf("Saved %s to %s.", countQSOs(n), path)}
+		return indexBulkMsg{status: fmt.Sprintf("Saved %s to %s.", count(n, "QSO"), path)}
 	}
 }
 

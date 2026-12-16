@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/jstewart/jstlogger/internal/callsign"
 	"github.com/jstewart/jstlogger/internal/homepath"
 )
 
@@ -31,16 +32,11 @@ func (l LoTW) CertificatePaths(getenv func(string) string) (map[string]string, e
 	for call, path := range l.Certificates {
 		expanded, err := homepath.Expand(path, home)
 		if err != nil {
-			return nil, fmt.Errorf("lotw certificate for %s: %w", normalizeCallsign(call), err)
+			return nil, fmt.Errorf("lotw certificate for %s: %w", callsign.Normalize(call), err)
 		}
-		paths[normalizeCallsign(call)] = expanded
+		paths[callsign.Normalize(call)] = expanded
 	}
 	return paths, nil
-}
-
-// normalizeCallsign returns call trimmed and upper-cased.
-func normalizeCallsign(call string) string {
-	return strings.ToUpper(strings.TrimSpace(call))
 }
 
 // validCallsign reports whether call looks like a callsign: letters and

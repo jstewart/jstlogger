@@ -139,9 +139,9 @@ func (m Model) lotwSyncQuestion(msg lotwSyncAskMsg) string {
 	var q string
 	switch {
 	case msg.ids != nil:
-		q = fmt.Sprintf("Sync %s with LoTW (%s pending)?", countQSOsAs(len(msg.ids), "marked"), formatCount(msg.pending))
+		q = fmt.Sprintf("Sync %s with LoTW (%s pending)?", count(len(msg.ids), "marked QSO"), formatCount(msg.pending))
 	case msg.pending > 0:
-		q = fmt.Sprintf("Sync %s with LoTW?", countQSOsAs(msg.pending, "pending"))
+		q = fmt.Sprintf("Sync %s with LoTW?", count(msg.pending, "pending QSO"))
 	default:
 		q = "Nothing to upload. Download LoTW confirmations?"
 	}
@@ -166,15 +166,6 @@ func (m Model) syncRunning() string {
 		return msgLoTWSyncRunning
 	}
 	return ""
-}
-
-// countQSOsAs returns n QSOs described by adj, such as "1 marked QSO" or
-// "450 pending QSOs".
-func countQSOsAs(n int, adj string) string {
-	if n == 1 {
-		return "1 " + adj + " QSO"
-	}
-	return formatCount(n) + " " + adj + " QSOs"
 }
 
 // startLoTWSync starts syncing the QSOs with the given IDs with LoTW. A nil

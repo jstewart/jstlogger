@@ -243,7 +243,7 @@ func (m Model) saveFLE() (Model, tea.Cmd) {
 	}
 	m.fle = fleDialog{}
 	m.fleSaving = true
-	m.idx.progress = "Saving " + countQSOs(len(qsos)) + "…"
+	m.idx.progress = "Saving " + count(len(qsos), "QSO") + "…"
 	looker := callinfo.Looker{
 		DXCC:            m.dxcc,
 		Callbook:        m.callbook,
@@ -312,9 +312,9 @@ func (m Model) applyFLESaved(msg fleSavedMsg) (Model, tea.Cmd) {
 // 1 duplicate." When QSOs were tagged callinfo.PendingTag, it says so but
 // gives no count, since some of them may have been skipped as duplicates.
 func fleSummary(msg fleSavedMsg) string {
-	parts := []string{"Added " + countQSOs(msg.res.Added)}
+	parts := []string{"Added " + count(msg.res.Added, "QSO")}
 	if n := msg.res.Skipped; n > 0 {
-		parts = append(parts, "skipped "+plural(n, "duplicate"))
+		parts = append(parts, "skipped "+count(n, "duplicate"))
 	}
 	s := strings.Join(parts, ", ") + "."
 	if msg.pending > 0 && msg.res.Added > 0 {
@@ -326,7 +326,7 @@ func fleSummary(msg fleSavedMsg) string {
 // title returns the dialog's title, e.g. "FLE: 5 QSOs, 2 lines
 // ignored".
 func (d fleDialog) title() string {
-	title := "FLE: " + countQSOs(len(d.result.QSOs))
+	title := "FLE: " + count(len(d.result.QSOs), "QSO")
 	if n := len(d.result.Ignored); n > 0 {
 		title += ", " + fleIgnoredCount(n)
 	}
@@ -336,7 +336,7 @@ func (d fleDialog) title() string {
 // fleIgnoredCount describes how many lines were ignored, e.g. "2 lines
 // ignored".
 func fleIgnoredCount(n int) string {
-	return plural(n, "line") + " ignored"
+	return count(n, "line") + " ignored"
 }
 
 // hint returns the last line of the dialog. It leaves out save when there
