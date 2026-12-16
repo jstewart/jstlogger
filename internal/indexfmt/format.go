@@ -200,7 +200,7 @@ func errorf(pos int, format string, args ...any) error {
 // item. Errors wrap ErrSyntax and name the column of the offending
 // character.
 func Parse(s string) (Format, error) {
-	rs := []rune(s)
+	p := parser{rs: []rune(s)}
 	var f Format
 	var lit strings.Builder
 	flushLit := func() {
@@ -209,73 +209,14 @@ func Parse(s string) (Format, error) {
 			lit.Reset()
 		}
 	}
-	flex := false
-	for i := 0; i < len(rs); i++ {
-		if rs[i] != '%' {
-			lit.WriteRune(rs[i])
+	for !p.done() {
+		if r, ok := p.literal(); ok {
+			lit.WriteRune(r)
 			continue
 		}
-		start := i
-		i++
-		if i < len(rs) && rs[i] == '%' {
-			lit.WriteByte('%')
-			continue
-		}
-		var it Item
-		if i < len(rs) && rs[i] == '-' {
-			it.Left = true
-			i++
-		}
-		switch {
-		case i < len(rs) && rs[i] == '*':
-			it.Flex = true
-			i++
-		case i < len(rs) && rs[i] >= '0' && rs[i] <= '9':
-			j := i
-			for j < len(rs) && rs[j] >= '0' && rs[j] <= '9' {
-				j++
-			}
-			w, err := strconv.Atoi(string(rs[i:j]))
-			if err != nil || w > MaxWidth {
-				return Format{}, errorf(start, "width %s is more than %d", string(rs[i:j]), MaxWidth)
-			}
-			if w == 0 {
-				return Format{}, errorf(start, "zero width")
-			}
-			it.Width = w
-			i = j
-		}
-		if i >= len(rs) {
-			return Format{}, errorf(start, "lone %%")
-		}
-		if it.Flex {
-			if flex {
-				return Format{}, errorf(start, "more than one flexible column")
-			}
-			flex = true
-		}
-		switch c := rs[i]; {
-		case c == '{':
-			end := strings.IndexRune(string(rs[i+1:]), '}')
-			if end < 0 {
-				return Format{}, errorf(i, "unterminated {")
-			}
-			layout := string(rs[i+1:])[:end]
-			if err := checkStrftime(layout, i+1); err != nil {
-				return Format{}, err
-			}
-			it.Field = FieldTime
-			it.Time = layout
-			i += len([]rune(layout)) + 1
-		case c == 'Z' || c == rune(FieldLoTW):
-			it.Field = byte(c)
-			if it.Width == 0 && !it.Flex {
-				it.Width = 1
-			}
-		case c < 0x80 && expandos[byte(c)].value != nil:
-			it.Field = byte(c)
-		default:
-			return Format{}, errorf(start, "unknown expando %q", "%"+string(c))
+		it, err := p.expando()
+		if err != nil {
+			return Format{}, err
 		}
 		flushLit()
 		f.Items = append(f.Items, it)
@@ -285,6 +226,119 @@ func Parse(s string) (Format, error) {
 		return Format{}, fmt.Errorf("indexfmt: no columns: %w", ErrSyntax)
 	}
 	return f, nil
+}
+
+// parser reads an index format from left to right.
+type parser struct {
+	rs  []rune
+	pos int // the next rune to read
+	// flex reports that a flexible column has been read.
+	flex bool
+}
+
+// done reports whether the whole format has been read.
+func (p *parser) done() bool { return p.pos >= len(p.rs) }
+
+// accept reads the next rune if it is r, and reports whether it was.
+func (p *parser) accept(r rune) bool {
+	if p.done() || p.rs[p.pos] != r {
+		return false
+	}
+	p.pos++
+	return true
+}
+
+// literal reads one rune of literal text, with %% giving %. It reads
+// nothing and returns false at an expando.
+func (p *parser) literal() (rune, bool) {
+	r := p.rs[p.pos]
+	if r == '%' {
+		if p.pos+1 >= len(p.rs) || p.rs[p.pos+1] != '%' {
+			return 0, false
+		}
+		p.pos++
+	}
+	p.pos++
+	return r, true
+}
+
+// expando reads an expando, from its % to its letter or closing brace.
+func (p *parser) expando() (Item, error) {
+	start := p.pos
+	p.pos++
+	it := Item{Left: p.accept('-'), Flex: p.accept('*')}
+	if !it.Flex {
+		w, err := p.width(start)
+		if err != nil {
+			return Item{}, err
+		}
+		it.Width = w
+	}
+	if p.done() {
+		return Item{}, errorf(start, "lone %%")
+	}
+	if it.Flex {
+		if p.flex {
+			return Item{}, errorf(start, "more than one flexible column")
+		}
+		p.flex = true
+	}
+	if err := p.field(&it, start); err != nil {
+		return Item{}, err
+	}
+	return it, nil
+}
+
+// width reads the width of the expando that starts at start, or returns 0
+// when it gives none.
+func (p *parser) width(start int) (int, error) {
+	from := p.pos
+	for !p.done() && p.rs[p.pos] >= '0' && p.rs[p.pos] <= '9' {
+		p.pos++
+	}
+	if p.pos == from {
+		return 0, nil
+	}
+	digits := string(p.rs[from:p.pos])
+	w, err := strconv.Atoi(digits)
+	if err != nil || w > MaxWidth {
+		return 0, errorf(start, "width %s is more than %d", digits, MaxWidth)
+	}
+	if w == 0 {
+		return 0, errorf(start, "zero width")
+	}
+	return w, nil
+}
+
+// field reads the letter, or the {layout}, of the expando that starts at
+// start, and sets the fields of it that depend on it.
+func (p *parser) field(it *Item, start int) error {
+	c := p.rs[p.pos]
+	p.pos++
+	switch {
+	case c == '{':
+		end := slices.Index(p.rs[p.pos:], '}')
+		if end < 0 {
+			return errorf(p.pos-1, "unterminated {")
+		}
+		layout := string(p.rs[p.pos : p.pos+end])
+		if err := checkStrftime(layout, p.pos); err != nil {
+			return err
+		}
+		it.Field = FieldTime
+		it.Time = layout
+		p.pos += end + 1
+	case c == 'Z' || c == rune(FieldLoTW):
+		it.Field = byte(c)
+		if it.Width == 0 && !it.Flex {
+			it.Width = 1
+		}
+	case c < 0x80 && expandos[byte(c)].value != nil:
+		it.Field = byte(c)
+	default:
+		return errorf(start, "unknown expando %q", "%"+string(c))
+	}
+	return nil
 }
 
 // Has reports whether f has an expando with the given Field, such as
