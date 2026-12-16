@@ -27,19 +27,19 @@ var (
 // promotedFields lists the ADIF field names stored in QSO fields or
 // Confirmations rather than in QSO.Fields. A field lives in exactly one place.
 var promotedFields = []string{
-	"QSO_DATE", "TIME_ON", "QSO_DATE_OFF", "TIME_OFF",
-	"CALL", "STATION_CALLSIGN", "OPERATOR",
-	"FREQ", "FREQ_RX", "BAND", "MODE", "SUBMODE",
-	"RST_SENT", "RST_RCVD", "TX_PWR",
-	"NAME", "QTH", "GRIDSQUARE", "MY_GRIDSQUARE",
-	"DXCC", "COUNTRY", "CONT", "CQZ", "ITUZ", "DISTANCE",
-	"STATE", "CNTY", "COMMENT",
+	fieldQSODate, fieldTimeOn, fieldQSODateOff, fieldTimeOff,
+	fieldCall, fieldStationCallsign, fieldOperator,
+	fieldFreq, fieldFreqRx, fieldBand, fieldMode, fieldSubmode,
+	fieldRSTSent, fieldRSTRcvd, fieldTxPwr,
+	fieldName, fieldQTH, fieldGridsquare, fieldMyGridsquare,
+	fieldDXCC, fieldCountry, fieldCont, fieldCQZ, fieldITUZ, fieldDistance,
+	fieldState, fieldCnty, fieldComment,
 	// Confirmations.
-	"QSL_SENT", "QSL_RCVD", "QSLSDATE", "QSLRDATE",
-	"LOTW_QSL_SENT", "LOTW_QSL_RCVD", "LOTW_QSLSDATE", "LOTW_QSLRDATE",
-	"EQSL_QSL_SENT", "EQSL_QSL_RCVD", "EQSL_QSLSDATE", "EQSL_QSLRDATE",
+	fieldQSLSent, fieldQSLRcvd, fieldQSLSentDate, fieldQSLRcvdDate,
+	fieldLoTWQSLSent, fieldLoTWQSLRcvd, fieldLoTWQSLSentDate, fieldLoTWQSLRcvdDate,
+	fieldEQSLQSLSent, fieldEQSLQSLRcvd, fieldEQSLQSLSentDate, fieldEQSLQSLRcvdDate,
 	// jstlogger's own application-defined field, which carries QSO.UUID.
-	"APP_JSTLOGGER_UUID",
+	uuidField,
 }
 
 // prepare normalizes q and derives values before it is written, returning a
