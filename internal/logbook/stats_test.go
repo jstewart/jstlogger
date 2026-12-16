@@ -25,7 +25,7 @@ func TestCountBy(t *testing.T) {
 		{ByMode, []GroupCount{{"FT8", 2}, {"", 1}, {"FT4", 1}}},
 		{ByCountry, []GroupCount{{"UNITED STATES", 2}, {"", 1}, {"England", 1}}},
 		{ByContinent, []GroupCount{{"NA", 2}, {"", 1}, {"EU", 1}}},
-		{ByMonth, []GroupCount{{month(-1), 1}, {month(0), 2}, {month(1), 1}}},
+		{ByMonth, []GroupCount{{month(1), 1}, {month(0), 2}, {month(-1), 1}}},
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.by), func(t *testing.T) {

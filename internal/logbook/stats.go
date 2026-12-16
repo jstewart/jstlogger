@@ -39,11 +39,11 @@ var groupSQL = map[GroupBy]struct{ show, group, order string }{
 	ByCountry:   {"MIN(country)", "country COLLATE NOCASE", "2 DESC, 1"},
 	ByContinent: {"cont", "cont", "2 DESC, 1"},
 	// Times are stored as RFC 3339 in UTC, so they start with the month.
-	ByMonth: {"SUBSTR(start_utc, 1, 7)", "SUBSTR(start_utc, 1, 7)", "1"},
+	ByMonth: {"SUBSTR(start_utc, 1, 7)", "SUBSTR(start_utc, 1, 7)", "1 DESC"},
 }
 
 // CountBy counts the QSOs matching e in each group of by. Groups come with
-// the most QSOs first, and months in order of time. A nil e matches every
+// the most QSOs first, and months with the newest first. A nil e matches every
 // QSO. It returns an error wrapping ErrInvalidFilter if by is not a known
 // GroupBy or a Filter in e is invalid.
 func (s *SQLiteStore) CountBy(ctx context.Context, e Expr, by GroupBy) ([]GroupCount, error) {
