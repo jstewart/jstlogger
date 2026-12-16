@@ -38,3 +38,28 @@ func TestEntityNamesComplete(t *testing.T) {
 	}
 	assert.Len(t, entityNames, 402)
 }
+
+func TestIsDeleted(t *testing.T) {
+	assert.True(t, IsDeleted(2), "Abu Ail Is.")
+	assert.True(t, IsDeleted(493), "Penguin Is.")
+	assert.False(t, IsDeleted(291), "United States")
+	assert.False(t, IsDeleted(0), "no entity")
+	assert.False(t, IsDeleted(999), "unknown")
+}
+
+func TestDeletedEntitiesAreNamed(t *testing.T) {
+	assert.Len(t, deletedEntities, 62)
+	assert.IsIncreasing(t, deletedEntities, "IsDeleted searches a sorted list")
+	for _, code := range deletedEntities {
+		_, ok := EntityName(code)
+		assert.True(t, ok, "code %d", code)
+	}
+}
+
+func TestCurrentEntities(t *testing.T) {
+	got := CurrentEntities()
+	assert.Len(t, got, 340, "the size of the ARRL DXCC List")
+	assert.IsIncreasing(t, got)
+	assert.Contains(t, got, 291)
+	assert.NotContains(t, got, 2, "deleted")
+}
