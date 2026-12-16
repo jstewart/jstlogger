@@ -43,8 +43,9 @@ As you type, jstlogger fills in what it can:
   worked on this band, and `new DXCC mode` for one you haven't worked in
   this kind of mode. The kinds are phone (SSB, AM, FM, digital voice and
   the image modes such as SSTV), CW, and digital (everything else, such as
-  FT8 and RTTY). For your award totals, use
-  [LoTW]({{< relref "/docs/integrations/lotw-eqsl.md" >}}).
+  FT8 and RTTY). jstlogger doesn't show award totals yet. For those, use
+  [LoTW]({{< relref "/docs/integrations/lotw-eqsl.md" >}}), which also keeps
+  the official count for DXCC and WAS.
 
 Anything you type yourself is never overwritten.
 
