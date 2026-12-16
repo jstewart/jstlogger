@@ -431,11 +431,11 @@ func (d fleDialog) lines(st styles, width int) []string {
 	return lines
 }
 
-// size returns the outer width and height of the dialog when drawn in a
-// space of w by ht cells, along with the width of its rows and the number
-// of rows it shows at once. The dialog is as wide as its title, hint and
+// size returns the outer width of the dialog when drawn in a space of w by
+// ht cells, along with the width of its rows and the number of rows it
+// shows at once. The dialog is as wide as its title, hint and
 // QSO rows need and as tall as its rows need, up to the size of the space.
-func (d fleDialog) size(st styles, w, ht int) (outerW, outerH, rowWidth, listHeight int) {
+func (d fleDialog) size(st styles, w, ht int) (outerW, rowWidth, listHeight int) {
 	fw, fh := st.helpBox.GetHorizontalFrameSize(), st.helpBox.GetVerticalFrameSize()
 	_, tableWidth := d.columns()
 	need := max(
@@ -448,15 +448,15 @@ func (d fleDialog) size(st styles, w, ht int) (outerW, outerH, rowWidth, listHei
 	inner := max(outerW-fw, 1)
 	rowWidth = max(inner-1-helpBar, 1)
 	rows := len(d.lines(st, rowWidth))
-	outerH = min(rows+fleChrome+fh, ht)
-	return outerW, outerH, rowWidth, max(outerH-fh-fleChrome, 0)
+	outerH := min(rows+fleChrome+fh, ht)
+	return outerW, rowWidth, max(outerH-fh-fleChrome, 0)
 }
 
 // view renders the dialog in a box that fits in width by height cells. The
 // box holds the title and badge, the rows starting at scroll with a scroll
 // bar beside them, and the hint.
 func (d fleDialog) view(st styles, width, height int) string {
-	w, _, rowWidth, listHeight := d.size(st, width, height)
+	w, rowWidth, listHeight := d.size(st, width, height)
 	inner := max(w-st.helpBox.GetHorizontalFrameSize(), 1)
 
 	badge := st.helpBadge.Render(fleBadge)
@@ -489,13 +489,13 @@ func (m Model) fleView(width, height int) string {
 
 // fleListHeight is the number of rows the open FLE dialog shows at once.
 func (m Model) fleListHeight() int {
-	_, _, _, listHeight := m.fle.size(m.styles, m.bodyWidth(), m.bodyHeight())
+	_, _, listHeight := m.fle.size(m.styles, m.bodyWidth(), m.bodyHeight())
 	return listHeight
 }
 
 // fleRowCount is the number of rows in the open FLE dialog, as drawn in
 // the body.
 func (m Model) fleRowCount() int {
-	_, _, rowWidth, _ := m.fle.size(m.styles, m.bodyWidth(), m.bodyHeight())
+	_, rowWidth, _ := m.fle.size(m.styles, m.bodyWidth(), m.bodyHeight())
 	return len(m.fle.lines(m.styles, rowWidth))
 }

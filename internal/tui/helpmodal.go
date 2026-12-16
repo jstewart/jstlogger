@@ -211,17 +211,17 @@ func (h helpModal) lines(st styles, width int) []string {
 	return lines
 }
 
-// size returns the outer width and height of the modal drawn in a space w
-// by ht cells, and the number of rows it shows at once, which is 0 when
-// the space has no room for any. It takes four fifths of the space, or
+// size returns the outer width of the modal drawn in a space w by ht
+// cells, and the number of rows it shows at once, which is 0 when the
+// space has no room for any. The modal takes four fifths of the space, or
 // more for the width its unfiltered rows need, and no more height than
 // they need, so it holds still while filtering.
-func (h helpModal) size(st styles, w, ht int) (outerW, outerH, listHeight int) {
+func (h helpModal) size(st styles, w, ht int) (outerW, listHeight int) {
 	all := h.rowsMatching("")
 	fw, fh := st.helpBox.GetHorizontalFrameSize(), st.helpBox.GetVerticalFrameSize()
 	outerW = min(max(w*4/5, helpWidth(all)+fw), w)
-	outerH = min(len(all)+helpChrome+fh, max(ht*4/5, helpChrome+fh+1), ht)
-	return outerW, outerH, max(outerH-fh-helpChrome, 0)
+	outerH := min(len(all)+helpChrome+fh, max(ht*4/5, helpChrome+fh+1), ht)
+	return outerW, max(outerH-fh-helpChrome, 0)
 }
 
 // scrollBy scrolls the rows n rows down, or up for a negative n, stopping
@@ -318,7 +318,7 @@ func scrollBar(st styles, total, listHeight, scroll int) []string {
 // the title and badge, the filter line, a window of the rows from scroll
 // with a scroll bar beside it, and the hint.
 func (h helpModal) view(st styles, width, height int) string {
-	w, _, listHeight := h.size(st, width, height)
+	w, listHeight := h.size(st, width, height)
 	inner := max(w-st.helpBox.GetHorizontalFrameSize(), 1)
 	rowWidth := max(inner-1-helpBar, 1)
 
@@ -414,7 +414,7 @@ func (m Model) updateHelp(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 
 // helpListHeight is the number of rows the open help modal shows at once.
 func (m Model) helpListHeight() int {
-	_, _, listHeight := m.helpModal.size(m.styles, m.bodyWidth(), m.bodyHeight())
+	_, listHeight := m.helpModal.size(m.styles, m.bodyWidth(), m.bodyHeight())
 	return listHeight
 }
 
