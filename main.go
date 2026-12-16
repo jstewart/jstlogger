@@ -293,6 +293,7 @@ type options struct {
 	// backupPath is where --backup writes the copy; empty means next to
 	// the logbook.
 	backupPath string
+	mcp        bool
 }
 
 func main() {
@@ -352,6 +353,8 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		return report(stderr, runDXCCSync(ctx, session, stdout, stderr))
 	case opts.backup:
 		return report(stderr, runBackup(ctx, session, opts.backupPath, stderr))
+	case opts.mcp:
+		return report(stderr, runMCP(ctx, session, os.Stdin, stdout, stderr))
 	}
 
 	logger, closeLog := slog.New(slog.DiscardHandler), func() error { return nil }
@@ -410,6 +413,8 @@ func newFlagSet(opts *options, stderr io.Writer) *pflag.FlagSet {
 		"(the TUI refreshes it in the background when it is over a week old)")
 	fs.BoolVar(&opts.backup, "backup", false, "copy the logbook to `[path]`, a file or a directory, then exit; "+
 		"without a path the copy goes next to the logbook. Safe while jstlogger is running")
+	fs.BoolVar(&opts.mcp, "mcp", false, "let an AI agent query the logbook, read-only, as an MCP server on standard input and output. "+
+		"The agent's app starts this itself; safe while jstlogger is running")
 	fs.BoolVar(&opts.debug, "debug", false, "write a debug log to $XDG_STATE_HOME/jstlogger/debug.log")
 	return fs
 }
@@ -443,7 +448,7 @@ func parseFlags(args []string, stderr io.Writer) (opts options, code int, ok boo
 	opts.overrides.OperatorSet = fs.Changed("operator")
 
 	var modes []string
-	for _, name := range []string{"check-config", "print-config", "print-default-config", "version", "import-adif", "export-adif", "sync-lotw", "sync-lotw-users", "sync-eqsl-ag", "sync-dxcc", "backup"} {
+	for _, name := range []string{"check-config", "print-config", "print-default-config", "version", "import-adif", "export-adif", "sync-lotw", "sync-lotw-users", "sync-eqsl-ag", "sync-dxcc", "backup", "mcp"} {
 		if fs.Changed(name) {
 			modes = append(modes, "--"+name)
 		}

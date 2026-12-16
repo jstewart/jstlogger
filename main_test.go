@@ -182,6 +182,7 @@ func TestRunModeFlagsExclusive(t *testing.T) {
 		{"--sync-eqsl-ag"},
 		{"--sync-dxcc"},
 		{"--backup"},
+		{"--mcp"},
 	}
 	for i, a := range modes {
 		for _, b := range modes[i+1:] {
