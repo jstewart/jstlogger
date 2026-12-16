@@ -220,6 +220,56 @@ func TestProgressSkipped(t *testing.T) {
 	}
 }
 
+func TestProgressRelayed(t *testing.T) {
+	tests := []struct {
+		propMode string
+		counts   bool
+	}{
+		{"", true},
+		{"F2", true},
+		{"EME", true},
+		{"SAT", false},
+		{"RPT", false},
+		{"ECH", false},
+		{"IRL", false},
+		{"INTERNET", false},
+	}
+	for _, a := range []Award{DXCC, WAS, WAZ} {
+		for _, tt := range tests {
+			t.Run(a.String()+"/"+tt.propMode, func(t *testing.T) {
+				p := progress(t, a, logbook.AwardSlot{DXCC: 291, State: "CT", CQZ: 5, Band: "2m", PropMode: tt.propMode, QSOs: 1})
+				worked, skipped := 1, 0
+				if !tt.counts {
+					worked, skipped = 0, 1
+				}
+				assert.Equal(t, worked, tally(t, p, "", Mixed).Worked)
+				assert.Equal(t, Skipped{Ineligible: skipped}, p.Skipped)
+			})
+		}
+	}
+}
+
+func TestProgressConfirmedBy(t *testing.T) {
+	tests := []struct {
+		service   string
+		dxcc, was int
+		waz       int
+	}{
+		{logbook.ServiceLoTW, 1, 1, 1},
+		{logbook.ServiceCard, 1, 1, 1},
+		{logbook.ServiceEQSL, 0, 0, 1},
+		{logbook.ServiceClubLog, 0, 0, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.service, func(t *testing.T) {
+			slot := logbook.AwardSlot{DXCC: 291, State: "CT", CQZ: 5, Band: "20m", ConfirmedBy: []string{tt.service}, QSOs: 1}
+			assert.Equal(t, tt.dxcc, tally(t, progress(t, DXCC, slot), "", Mixed).Confirmed, "DXCC")
+			assert.Equal(t, tt.was, tally(t, progress(t, WAS, slot), "", Mixed).Confirmed, "WAS")
+			assert.Equal(t, tt.waz, tally(t, progress(t, WAZ, slot), "", Mixed).Confirmed, "WAZ")
+		})
+	}
+}
+
 func TestProgressStations(t *testing.T) {
 	f := &fakeAwardSlots{}
 	_, err := CheckProgress(t.Context(), f, DXCC, nil)
