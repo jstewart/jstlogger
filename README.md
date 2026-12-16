@@ -19,6 +19,8 @@ Created by Jason Stewart - K8JST
 - Logging from WSJT-X, JTDX and MSHV, with worked-before highlighting
 - LoTW sync without TQSL, and LoTW and eQSL AG status for every call
 - ADIF import and export
+- A read-only MCP server, so AI agents such as Claude can answer questions
+  about your log
 
 ## Install
 

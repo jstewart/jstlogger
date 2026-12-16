@@ -93,6 +93,7 @@ These do one job and exit, without opening the app:
 | `--sync-eqsl-ag`         | Update the [eQSL AG member list]({{< relref "/docs/integrations/lotw-eqsl.md#lotw-and-eqsl-user-lists" >}}) |
 | `--sync-dxcc`            | Update the [country file]({{< relref "/docs/using/logbook.md#the-country-file" >}}) |
 | `--backup [path]`        | [Back up your logbook]({{< relref "/docs/using/logbook.md#backing-up-your-logbook" >}}) |
+| `--mcp`                  | [Let an AI agent read your log]({{< relref "/docs/integrations/ai-agents.md" >}}); the agent's app starts this itself |
 | `--check-config`         | Check the config for mistakes                                       |
 | `--print-config`         | Print the settings in use (passwords hidden)                        |
 | `--print-default-config` | Print the example config with every option                          |
