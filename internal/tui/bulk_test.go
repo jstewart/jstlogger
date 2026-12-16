@@ -23,11 +23,11 @@ var (
 	bulkUntagKey  = keyPress('Y', 0)
 )
 
-// newBulkModel returns a model showing a SQLite logbook of n QSOs, with the
-// first two rows, QSOs n and n-1, marked and the cursor on row 2.
-func newBulkModel(t *testing.T, n int) (Model, *logbook.SQLiteStore) {
+// newBulkModel returns a model showing a SQLite logbook of 5 QSOs, with the
+// first two rows, QSOs 5 and 4, marked and the cursor on row 2.
+func newBulkModel(t *testing.T) (Model, *logbook.SQLiteStore) {
 	t.Helper()
-	s := newPatternStore(t, n)
+	s := newPatternStore(t, 5)
 	m := newPatternModel(t, s)
 	m = press(t, m, toggleKey, toggleKey)
 	require.Len(t, m.idx.marks, 2)
@@ -91,7 +91,7 @@ func TestBulkPromptLabels(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m, _ := newBulkModel(t, 5)
+			m, _ := newBulkModel(t)
 
 			m = press(t, m, prefixKey, tt.key)
 
@@ -103,7 +103,7 @@ func TestBulkPromptLabels(t *testing.T) {
 }
 
 func TestBulkTag(t *testing.T) {
-	m, s := newBulkModel(t, 5)
+	m, s := newBulkModel(t)
 	// A QSO logged behind the index's back shows the index reloads.
 	addPatternQSO(t, s, 6)
 
@@ -132,7 +132,7 @@ func TestBulkTagOne(t *testing.T) {
 }
 
 func TestBulkUntag(t *testing.T) {
-	m, s := newBulkModel(t, 5)
+	m, s := newBulkModel(t)
 	require.NoError(t, s.Tag(t.Context(), []int64{1, 2, 3, 4, 5}, "pota"))
 
 	m = press(t, m, prefixKey, bulkUntagKey)
@@ -146,7 +146,7 @@ func TestBulkUntag(t *testing.T) {
 func TestBulkTagEmptyDoesNothing(t *testing.T) {
 	for _, k := range []tea.KeyPressMsg{bulkTagKey, bulkUntagKey} {
 		t.Run(k.String(), func(t *testing.T) {
-			m, s := newBulkModel(t, 5)
+			m, s := newBulkModel(t)
 			require.NoError(t, s.Tag(t.Context(), []int64{5}, "pota"))
 			m = press(t, m, prefixKey, k)
 			m = typeText(t, m, "  ")
@@ -162,7 +162,7 @@ func TestBulkTagEmptyDoesNothing(t *testing.T) {
 }
 
 func TestBulkTagError(t *testing.T) {
-	m, s := newBulkModel(t, 5)
+	m, s := newBulkModel(t)
 	require.NoError(t, s.Delete(t.Context(), 5))
 
 	m = press(t, m, prefixKey, bulkTagKey)
@@ -175,7 +175,7 @@ func TestBulkTagError(t *testing.T) {
 }
 
 func TestBulkDeleteConfirmation(t *testing.T) {
-	m, _ := newBulkModel(t, 5)
+	m, _ := newBulkModel(t)
 
 	m = press(t, m, prefixKey, bulkDeleteKey)
 
@@ -195,7 +195,7 @@ func TestBulkDeleteConfirmationOne(t *testing.T) {
 func TestBulkDeleteCancel(t *testing.T) {
 	for _, k := range []tea.KeyPressMsg{keyPress('n', 0), enterKey, escKey, keyPress('x', 0)} {
 		t.Run(k.String(), func(t *testing.T) {
-			m, s := newBulkModel(t, 5)
+			m, s := newBulkModel(t)
 			m = press(t, m, prefixKey, bulkDeleteKey)
 
 			m, cmd := update(t, m, k)
@@ -212,7 +212,7 @@ func TestBulkDeleteCancel(t *testing.T) {
 func TestBulkDelete(t *testing.T) {
 	for _, k := range []tea.KeyPressMsg{keyPress('y', 0), keyPress('Y', 0)} {
 		t.Run(k.String(), func(t *testing.T) {
-			m, s := newBulkModel(t, 5)
+			m, s := newBulkModel(t)
 			require.Equal(t, int64(3), currentID(t, m))
 			m = press(t, m, prefixKey, bulkDeleteKey)
 
@@ -230,7 +230,7 @@ func TestBulkDelete(t *testing.T) {
 }
 
 func TestBulkDeleteKeepsOtherMarks(t *testing.T) {
-	m, s := newBulkModel(t, 5)
+	m, s := newBulkModel(t)
 	m = press(t, m, prefixKey, bulkDeleteKey)
 	m, cmd := update(t, m, keyPress('y', 0))
 	// QSO 1 is marked while the delete runs; it is not deleted.
@@ -257,7 +257,7 @@ func TestBulkDeleteCursorOnDeletedQSO(t *testing.T) {
 }
 
 func TestBulkDeleteError(t *testing.T) {
-	m, s := newBulkModel(t, 5)
+	m, s := newBulkModel(t)
 	// QSO 5 is deleted behind the index's back.
 	require.NoError(t, s.Delete(t.Context(), 5))
 
@@ -269,7 +269,7 @@ func TestBulkDeleteError(t *testing.T) {
 }
 
 func TestBulkDeleteCtrlCQuits(t *testing.T) {
-	m, _ := newBulkModel(t, 5)
+	m, _ := newBulkModel(t)
 	m = press(t, m, prefixKey, bulkDeleteKey)
 
 	_, cmd := update(t, m, keyPress('c', tea.ModCtrl))
@@ -279,7 +279,7 @@ func TestBulkDeleteCtrlCQuits(t *testing.T) {
 }
 
 func TestBulkSave(t *testing.T) {
-	m, _ := newBulkModel(t, 5)
+	m, _ := newBulkModel(t)
 	path := filepath.Join(t.TempDir(), "marked.adi")
 
 	m = press(t, m, prefixKey, bulkSaveKey)
@@ -325,7 +325,7 @@ func TestBulkSaveHome(t *testing.T) {
 		t.Run(prefix, func(t *testing.T) {
 			home := t.TempDir()
 			testenv.SetHome(t, home)
-			m, _ := newBulkModel(t, 5)
+			m, _ := newBulkModel(t)
 
 			m = press(t, m, prefixKey, bulkSaveKey)
 			m = typeText(t, m, prefix+"marked.adi")
@@ -339,7 +339,7 @@ func TestBulkSaveHome(t *testing.T) {
 }
 
 func TestBulkSaveEmptyDoesNothing(t *testing.T) {
-	m, _ := newBulkModel(t, 5)
+	m, _ := newBulkModel(t)
 	m = press(t, m, prefixKey, bulkSaveKey)
 
 	m, cmd := update(t, m, enterKey)
@@ -361,7 +361,7 @@ func TestBulkSaveOverwrite(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m, _ := newBulkModel(t, 5)
+			m, _ := newBulkModel(t)
 			path := filepath.Join(t.TempDir(), "marked.adi")
 			require.NoError(t, os.WriteFile(path, []byte("original"), 0o644))
 			m = press(t, m, prefixKey, bulkSaveKey)
@@ -399,7 +399,7 @@ func TestBulkDeleteDeletesTheConfirmedQSOs(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m, s := newBulkModel(t, 5)
+			m, s := newBulkModel(t)
 			m = press(t, m, prefixKey, bulkDeleteKey)
 			require.Equal(t, "Delete 2 QSOs? [y/N]", m.confirm.question)
 			// A mark pattern finishes while the question is open.
@@ -436,7 +436,7 @@ func TestBulkSaveBadPath(t *testing.T) {
 					t.Skip("root can read any directory")
 				}
 			}
-			m, _ := newBulkModel(t, 5)
+			m, _ := newBulkModel(t)
 			m = press(t, m, prefixKey, bulkSaveKey)
 			m.input.SetValue(tt.path)
 
@@ -450,7 +450,7 @@ func TestBulkSaveBadPath(t *testing.T) {
 }
 
 func TestBulkSaveError(t *testing.T) {
-	m, _ := newBulkModel(t, 5)
+	m, _ := newBulkModel(t)
 	path := filepath.Join(t.TempDir(), "missing", "marked.adi")
 
 	m = press(t, m, prefixKey, bulkSaveKey)
@@ -480,7 +480,7 @@ func TestBulkMarksClearedBeforeSubmit(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m, s := newBulkModel(t, 5)
+			m, s := newBulkModel(t)
 			require.NoError(t, s.Tag(t.Context(), []int64{5}, "pota"))
 			dir := t.TempDir()
 			m = press(t, m, prefixKey, tt.key)
@@ -502,7 +502,7 @@ func TestBulkKeysNeedPrefix(t *testing.T) {
 	// d without the prefix deletes the QSO under the cursor instead.
 	for _, k := range []tea.KeyPressMsg{bulkSaveKey, bulkTagKey, bulkUntagKey} {
 		t.Run(k.String(), func(t *testing.T) {
-			m, s := newBulkModel(t, 5)
+			m, s := newBulkModel(t)
 
 			m, cmd := update(t, m, k)
 

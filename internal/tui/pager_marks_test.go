@@ -11,14 +11,13 @@ import (
 	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
-// newPagerBulkModel returns a model showing a SQLite logbook of n QSOs, at
-// least three, in an 80x24 window, with QSOs n and n-1 marked, as
-// newBulkModel does, and the pager open on row 2, QSO n-2, fetched. opts
-// are added to the model's options.
-func newPagerBulkModel(t *testing.T, n int, opts ...Option) (Model, *logbook.SQLiteStore) {
+// newPagerBulkModel returns a model showing a SQLite logbook of 5 QSOs, in
+// an 80x24 window, with QSOs 5 and 4 marked, as newBulkModel does, and the
+// pager open on row 2, QSO 3, fetched. opts are added to the model's
+// options.
+func newPagerBulkModel(t *testing.T, opts ...Option) (Model, *logbook.SQLiteStore) {
 	t.Helper()
-	require.GreaterOrEqual(t, n, 3)
-	s := newPatternStore(t, n)
+	s := newPatternStore(t, 5)
 	m := New(t.Context(), append([]Option{WithLogbook(s)}, opts...)...)
 	m = runIndex(t, m, m.Init())
 	m, cmd := update(t, m, tea.WindowSizeMsg{Width: 80, Height: 24})
@@ -27,7 +26,7 @@ func newPagerBulkModel(t *testing.T, n int, opts ...Option) (Model, *logbook.SQL
 	require.Len(t, m.idx.marks, 2)
 	m = pressPager(t, m, enter())
 	require.True(t, m.pager.open)
-	require.Equal(t, int64(n-2), m.pager.fetched)
+	require.Equal(t, int64(3), m.pager.fetched)
 	return m, s
 }
 
@@ -51,7 +50,7 @@ func isMarkedRow(row string) bool {
 }
 
 func TestPagerMark(t *testing.T) {
-	m, _ := newPagerBulkModel(t, 5)
+	m, _ := newPagerBulkModel(t)
 	m.pager.scroll = 3
 	require.False(t, isMarkedRow(stripLine(t, m, "K3A")))
 
@@ -68,7 +67,7 @@ func TestPagerMark(t *testing.T) {
 }
 
 func TestPagerUnmark(t *testing.T) {
-	m, _ := newPagerBulkModel(t, 5)
+	m, _ := newPagerBulkModel(t)
 	m = pressPager(t, m, keyPress('k', 0), keyPress('k', 0))
 	require.Equal(t, int64(5), m.mustCurrentID(t))
 
@@ -80,7 +79,7 @@ func TestPagerUnmark(t *testing.T) {
 }
 
 func TestPagerMarkLastQSO(t *testing.T) {
-	m, _ := newPagerBulkModel(t, 5)
+	m, _ := newPagerBulkModel(t)
 	m = pressPager(t, m, keyPress('j', 0), keyPress('j', 0))
 	require.Equal(t, 4, m.idx.cursor)
 	m.pager.scroll = 3
@@ -97,7 +96,7 @@ func TestPagerMarkLastQSO(t *testing.T) {
 }
 
 func TestPagerMarkPrefixArms(t *testing.T) {
-	m, _ := newPagerBulkModel(t, 5)
+	m, _ := newPagerBulkModel(t)
 
 	m = pressPager(t, m, prefixKey)
 
@@ -118,7 +117,7 @@ func TestPagerMarkPrefixWithoutMarks(t *testing.T) {
 }
 
 func TestPagerMarkPrefixEscCancels(t *testing.T) {
-	m, _ := newPagerBulkModel(t, 5)
+	m, _ := newPagerBulkModel(t)
 
 	m = pressPager(t, m, prefixKey, esc())
 
@@ -128,7 +127,7 @@ func TestPagerMarkPrefixEscCancels(t *testing.T) {
 }
 
 func TestPagerMarkPrefixQDoesNotQuit(t *testing.T) {
-	m, _ := newPagerBulkModel(t, 5)
+	m, _ := newPagerBulkModel(t)
 	m = pressPager(t, m, prefixKey)
 
 	m, cmd := update(t, m, keyPress('q', 0))
@@ -140,7 +139,7 @@ func TestPagerMarkPrefixQDoesNotQuit(t *testing.T) {
 }
 
 func TestPagerMarkPrefixCtrlCQuits(t *testing.T) {
-	m, _ := newPagerBulkModel(t, 5)
+	m, _ := newPagerBulkModel(t)
 	m = pressPager(t, m, prefixKey)
 
 	_, cmd := update(t, m, keyPress('c', tea.ModCtrl))
@@ -149,7 +148,7 @@ func TestPagerMarkPrefixCtrlCQuits(t *testing.T) {
 }
 
 func TestPagerMarkPrefixThenLookupPrefix(t *testing.T) {
-	m, _ := newPagerBulkModel(t, 5, WithURLOpener((&fakeOpener{}).open))
+	m, _ := newPagerBulkModel(t, WithURLOpener((&fakeOpener{}).open))
 
 	m = pressPager(t, m, prefixKey, keyPress('g', 0))
 
@@ -169,7 +168,7 @@ func TestPagerLookupPrefixCancelsMarkKeys(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m, s := newPagerBulkModel(t, 5, WithURLOpener((&fakeOpener{}).open))
+			m, s := newPagerBulkModel(t, WithURLOpener((&fakeOpener{}).open))
 
 			m = pressPager(t, m, keyPress('g', 0), tt.key)
 
@@ -185,7 +184,7 @@ func TestPagerLookupPrefixCancelsMarkKeys(t *testing.T) {
 }
 
 func TestPagerHelpListsMarkKeys(t *testing.T) {
-	m, _ := newPagerBulkModel(t, 5)
+	m, _ := newPagerBulkModel(t)
 	// Wide enough for every help entry.
 	m, _ = update(t, m, tea.WindowSizeMsg{Width: 240, Height: 24})
 

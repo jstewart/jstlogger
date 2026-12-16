@@ -128,6 +128,6 @@ func TestCancellingTheProgramContextCancelsPendingCommands(t *testing.T) {
 		require.True(t, ok, "got %T, want indexLoadedMsg", msg)
 		assert.ErrorIs(t, got.err, context.Canceled)
 	case <-time.After(5 * time.Second):
-		t.Fatal("the index load was not cancelled with the program context")
+		require.Fail(t, "the index load was not cancelled with the program context")
 	}
 }

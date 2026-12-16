@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // fakeRigctld is an in-process rigctld that speaks the extended response
@@ -30,9 +32,7 @@ type fakeRigctld struct {
 func newFakeRigctld(t *testing.T) *fakeRigctld {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	require.NoError(t, err)
 	f := startFakeRigctld(ln)
 	t.Cleanup(f.Close)
 	return f

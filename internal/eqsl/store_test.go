@@ -11,7 +11,7 @@ import (
 func TestStoreIsAG(t *testing.T) {
 	s := newTestStore(t)
 	ctx := t.Context()
-	require.NoError(t, s.replace(ctx, []string{"W1AW", "KH6/K1ABC"}, Meta{SyncedAt: utc(2026, 11, 8, 0, 0, 0)}))
+	require.NoError(t, s.replace(ctx, []string{"W1AW", "KH6/K1ABC"}, Meta{SyncedAt: utc(11, 8, 0, 0, 0)}))
 
 	tests := []struct {
 		name string
@@ -40,9 +40,9 @@ func TestStoreIsAG(t *testing.T) {
 func TestStoreReplaceRemovesOldRows(t *testing.T) {
 	s := newTestStore(t)
 	ctx := t.Context()
-	require.NoError(t, s.replace(ctx, []string{"W1AW", "K1ABC"}, Meta{SyncedAt: utc(2026, 1, 2, 0, 0, 0)}))
+	require.NoError(t, s.replace(ctx, []string{"W1AW", "K1ABC"}, Meta{SyncedAt: utc(1, 2, 0, 0, 0)}))
 
-	require.NoError(t, s.replace(ctx, []string{"W1AW", "W1AW"}, Meta{ETag: `"v2"`, SyncedAt: utc(2026, 2, 2, 0, 0, 0)}))
+	require.NoError(t, s.replace(ctx, []string{"W1AW", "W1AW"}, Meta{ETag: `"v2"`, SyncedAt: utc(2, 2, 0, 0, 0)}))
 
 	ok, err := s.IsAG(ctx, "K1ABC")
 	require.NoError(t, err)
@@ -60,7 +60,7 @@ func TestStoreLastSync(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, ok, "never synced")
 
-	meta := Meta{ETag: `"abc"`, LastModified: "Sun, 08 Nov 2026 10:00:00 GMT", SyncedAt: utc(2026, 11, 8, 10, 5, 0)}
+	meta := Meta{ETag: `"abc"`, LastModified: "Sun, 08 Nov 2026 10:00:00 GMT", SyncedAt: utc(11, 8, 10, 5, 0)}
 	require.NoError(t, s.replace(ctx, []string{"W1AW"}, meta))
 
 	got, ok, err := s.LastSync(ctx)
@@ -69,7 +69,7 @@ func TestStoreLastSync(t *testing.T) {
 	assert.Equal(t, meta, got)
 
 	touched := meta
-	touched.SyncedAt = utc(2026, 11, 9, 0, 0, 0)
+	touched.SyncedAt = utc(11, 9, 0, 0, 0)
 	require.NoError(t, s.touch(ctx, touched))
 
 	got, ok, err = s.LastSync(ctx)

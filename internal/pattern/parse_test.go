@@ -194,11 +194,6 @@ func FuzzParse(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, s string) {
 		e, err := Parse(s)
-		if err == nil && e == nil {
-			t.Fatalf("Parse(%q) returned nil Expr and nil error", s)
-		}
-		if err != nil && e != nil {
-			t.Fatalf("Parse(%q) returned both Expr and error", s)
-		}
+		require.Equal(t, err == nil, e != nil, "Parse(%q) returns either an Expr or an error: %v, %v", s, e, err)
 	})
 }

@@ -574,7 +574,7 @@ func TestEntryColumnsLineUp(t *testing.T) {
 				return lipgloss.Width(line[:i])
 			}
 		}
-		t.Fatalf("no %q in the view", label)
+		require.Fail(t, "label not in the view", "%q", label)
 		return 0
 	}
 	assert.Equal(t, col("Time on"), col("Submode"), "a long mode doesn't push the submode over")

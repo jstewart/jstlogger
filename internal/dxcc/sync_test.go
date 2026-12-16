@@ -94,7 +94,7 @@ func lookup(t *testing.T, s *Store, call string) (Entity, bool) {
 
 func TestSyncStoresFileAndMeta(t *testing.T) {
 	ctx := t.Context()
-	now := utc(2026, 11, 15, 10, 0, 0)
+	now := utc(11, 15, 10, 0, 0)
 	f := &archiveServer{body: testArchive(t), etag: `"v1"`, lastModified: "Sat, 14 Nov 2026 14:38:28 GMT"}
 	s := newSyncer(t, f, &now)
 
@@ -116,7 +116,7 @@ func TestSyncStoresFileAndMeta(t *testing.T) {
 
 func TestSyncNotModified(t *testing.T) {
 	ctx := t.Context()
-	now := utc(2026, 11, 15, 10, 0, 0)
+	now := utc(11, 15, 10, 0, 0)
 	f := &archiveServer{body: testArchive(t), etag: `"v1"`, lastModified: "Sat, 14 Nov 2026 14:38:28 GMT"}
 	s := newSyncer(t, f, &now)
 	_, err := s.Sync(ctx)
@@ -159,7 +159,7 @@ func TestSyncFailuresKeepOldFile(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := t.Context()
-			now := utc(2026, 11, 15, 10, 0, 0)
+			now := utc(11, 15, 10, 0, 0)
 			f := &archiveServer{body: testArchive(t), etag: `"v1"`}
 			s := newSyncer(t, f, &now)
 			_, err := s.Sync(ctx)
@@ -176,14 +176,14 @@ func TestSyncFailuresKeepOldFile(t *testing.T) {
 			assert.True(t, ok, "old file kept")
 			meta, _, err := s.Store.LastSync(ctx)
 			require.NoError(t, err)
-			assert.Equal(t, Meta{ETag: `"v1"`, SyncedAt: utc(2026, 11, 15, 10, 0, 0)}, meta, "meta unchanged")
+			assert.Equal(t, Meta{ETag: `"v1"`, SyncedAt: utc(11, 15, 10, 0, 0)}, meta, "meta unchanged")
 		})
 	}
 }
 
 func TestSyncRejectsOversizedArchive(t *testing.T) {
 	ctx := t.Context()
-	now := utc(2026, 11, 15, 10, 0, 0)
+	now := utc(11, 15, 10, 0, 0)
 	archive := testArchive(t)
 	s := newSyncer(t, &archiveServer{body: archive}, &now)
 
@@ -198,7 +198,7 @@ func TestSyncRejectsOversizedArchive(t *testing.T) {
 
 func TestSyncRejectsOversizedCTY(t *testing.T) {
 	ctx := t.Context()
-	now := utc(2026, 11, 15, 10, 0, 0)
+	now := utc(11, 15, 10, 0, 0)
 	// A long cty.csv compresses to a small archive, as a zip bomb would.
 	cty := append(fixtureCSV(t), bytes.Repeat([]byte("\n"), 64<<10)...)
 	archive := zipOf(t, map[string][]byte{"cty.csv": cty})
@@ -215,7 +215,7 @@ func TestSyncRejectsOversizedCTY(t *testing.T) {
 }
 
 func TestSyncCancelledContext(t *testing.T) {
-	now := utc(2026, 11, 15, 10, 0, 0)
+	now := utc(11, 15, 10, 0, 0)
 	s := newSyncer(t, &archiveServer{body: testArchive(t)}, &now)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -236,7 +236,7 @@ func TestSyncDefaults(t *testing.T) {
 
 func TestSyncIfStale(t *testing.T) {
 	ctx := t.Context()
-	now := utc(2026, 11, 15, 10, 0, 0)
+	now := utc(11, 15, 10, 0, 0)
 	f := &archiveServer{body: testArchive(t), etag: `"v1"`}
 	s := newSyncer(t, f, &now)
 
@@ -263,7 +263,7 @@ func TestSyncIfStale(t *testing.T) {
 }
 
 func TestSyncIfStaleReportsError(t *testing.T) {
-	now := utc(2026, 11, 15, 10, 0, 0)
+	now := utc(11, 15, 10, 0, 0)
 	s := newSyncer(t, &archiveServer{status: http.StatusBadGateway}, &now)
 
 	_, synced, err := s.SyncIfStale(t.Context(), MaxAge)

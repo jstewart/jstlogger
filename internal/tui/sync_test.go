@@ -29,12 +29,12 @@ var (
 	}
 )
 
-// newSyncModel returns a model on a logbook of n QSOs, looking calls up in
-// l unless it is nil, with QSOs n and n-1 marked and the cursor on the row
+// newSyncModel returns a model on a logbook of 5 QSOs, looking calls up in
+// l unless it is nil, with QSOs 5 and 4 marked and the cursor on the row
 // below them.
-func newSyncModel(t *testing.T, n int, l callbook.Looker) (Model, *logbook.SQLiteStore) {
+func newSyncModel(t *testing.T, l callbook.Looker) (Model, *logbook.SQLiteStore) {
 	t.Helper()
-	s := newPatternStore(t, n)
+	s := newPatternStore(t, 5)
 	opts := []Option{WithLogbook(s)}
 	if l != nil {
 		opts = append(opts, WithCallbook(l))
@@ -105,7 +105,7 @@ func getQSO(t *testing.T, s logbook.Store, id int64) logbook.QSO {
 
 func TestSyncConfirmation(t *testing.T) {
 	l := cbmock.NewMockLooker(gomock.NewController(t))
-	m, _ := newSyncModel(t, 5, l)
+	m, _ := newSyncModel(t, l)
 
 	m = press(t, m, prefixKey, bulkSyncKey)
 
@@ -116,7 +116,7 @@ func TestSyncConfirmation(t *testing.T) {
 func TestSyncCancelAsks(t *testing.T) {
 	// The mock expects no lookups.
 	l := cbmock.NewMockLooker(gomock.NewController(t))
-	m, _ := newSyncModel(t, 5, l)
+	m, _ := newSyncModel(t, l)
 	m = press(t, m, prefixKey, bulkSyncKey)
 
 	m, cmd := update(t, m, keyPress('n', 0))
@@ -134,7 +134,7 @@ func TestSyncFillsInMarkedQSOs(t *testing.T) {
 		l.EXPECT().Lookup(gomock.Any(), "K4A").Return(k4aResult, nil),
 		l.EXPECT().Lookup(gomock.Any(), "K5A").Return(k5aResult, nil),
 	)
-	m, s := newSyncModel(t, 5, l)
+	m, s := newSyncModel(t, l)
 	// QSO 5's name was entered by hand.
 	q5 := getQSO(t, s, 5)
 	q5.Name = "Evelyn"
@@ -160,7 +160,7 @@ func TestSyncFillsInMarkedQSOs(t *testing.T) {
 
 func TestSyncUnchanged(t *testing.T) {
 	l := newLooker(t, map[string]callbook.Result{"K4A": k4aResult, "K5A": k5aResult})
-	m, _ := newSyncModel(t, 5, l)
+	m, _ := newSyncModel(t, l)
 	m, cmd := startSync(t, m)
 	m = runSync(t, m, cmd)
 	require.Empty(t, m.idx.marks)
@@ -177,7 +177,7 @@ func TestSyncUnchanged(t *testing.T) {
 
 func TestSyncNotFoundStaysMarked(t *testing.T) {
 	l := newLooker(t, map[string]callbook.Result{"K5A": k5aResult})
-	m, _ := newSyncModel(t, 5, l)
+	m, _ := newSyncModel(t, l)
 
 	m, cmd := startSync(t, m)
 	m = runSync(t, m, cmd)
@@ -202,7 +202,7 @@ func TestSyncStopsWhenUnreachable(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			l := cbmock.NewMockLooker(gomock.NewController(t))
 			l.EXPECT().Lookup(gomock.Any(), gomock.Any()).Return(callbook.Result{}, tt.err).Times(1)
-			m, _ := newSyncModel(t, 5, l)
+			m, _ := newSyncModel(t, l)
 
 			m, cmd := startSync(t, m)
 			m = runSync(t, m, cmd)
@@ -220,7 +220,7 @@ func TestSyncOtherFailureContinues(t *testing.T) {
 		l.EXPECT().Lookup(gomock.Any(), "K4A").Return(callbook.Result{}, errors.New("bad reply")),
 		l.EXPECT().Lookup(gomock.Any(), "K5A").Return(k5aResult, nil),
 	)
-	m, _ := newSyncModel(t, 5, l)
+	m, _ := newSyncModel(t, l)
 
 	m, cmd := startSync(t, m)
 	m = runSync(t, m, cmd)
@@ -231,7 +231,7 @@ func TestSyncOtherFailureContinues(t *testing.T) {
 
 func TestSyncProgressSurvivesKeys(t *testing.T) {
 	l := newLooker(t, map[string]callbook.Result{"K4A": k4aResult, "K5A": k5aResult})
-	m, _ := newSyncModel(t, 5, l)
+	m, _ := newSyncModel(t, l)
 
 	m, cmd := startSync(t, m)
 	assert.Contains(t, statusLine(t, m), "Looking up 1/2… esc to stop")
@@ -244,7 +244,7 @@ func TestSyncProgressSurvivesKeys(t *testing.T) {
 
 func TestSyncProgressInPager(t *testing.T) {
 	l := newLooker(t, map[string]callbook.Result{"K4A": k4aResult, "K5A": k5aResult})
-	m, _ := newSyncModel(t, 5, l)
+	m, _ := newSyncModel(t, l)
 	m, _ = startSync(t, m)
 
 	m = press(t, m, enterKey)
@@ -255,7 +255,7 @@ func TestSyncProgressInPager(t *testing.T) {
 
 func TestSyncEscStops(t *testing.T) {
 	l := newLooker(t, map[string]callbook.Result{"K4A": k4aResult, "K5A": k5aResult})
-	m, s := newSyncModel(t, 5, l)
+	m, s := newSyncModel(t, l)
 	m, cmd := startSync(t, m)
 	ctx := m.sync.ctx
 
@@ -276,7 +276,7 @@ func TestSyncEscStops(t *testing.T) {
 
 func TestSyncEscInPagerDoesNotClose(t *testing.T) {
 	l := newLooker(t, map[string]callbook.Result{"K4A": k4aResult, "K5A": k5aResult})
-	m, _ := newSyncModel(t, 5, l)
+	m, _ := newSyncModel(t, l)
 	m, _ = startSync(t, m)
 	m = press(t, m, enterKey)
 	require.True(t, m.pager.open)
@@ -289,7 +289,7 @@ func TestSyncEscInPagerDoesNotClose(t *testing.T) {
 
 func TestSyncCancelRaceCountsResult(t *testing.T) {
 	l := newLooker(t, map[string]callbook.Result{"K4A": k4aResult, "K5A": k5aResult})
-	m, _ := newSyncModel(t, 5, l)
+	m, _ := newSyncModel(t, l)
 	m, cmd := startSync(t, m)
 	// The lookup finishes before esc is pressed.
 	step := nextStep(t, cmd)
@@ -303,7 +303,7 @@ func TestSyncCancelRaceCountsResult(t *testing.T) {
 
 func TestSyncDropsStaleStep(t *testing.T) {
 	l := newLooker(t, map[string]callbook.Result{"K4A": k4aResult, "K5A": k5aResult})
-	m, _ := newSyncModel(t, 5, l)
+	m, _ := newSyncModel(t, l)
 	m, cmd := startSync(t, m)
 	step := nextStep(t, cmd)
 
@@ -318,7 +318,7 @@ func TestSyncDropsStaleStep(t *testing.T) {
 
 func TestSyncAlreadyRunning(t *testing.T) {
 	l := newLooker(t, map[string]callbook.Result{"K4A": k4aResult, "K5A": k5aResult})
-	m, _ := newSyncModel(t, 5, l)
+	m, _ := newSyncModel(t, l)
 	m, _ = startSync(t, m)
 
 	m = press(t, m, prefixKey, bulkSyncKey)
@@ -328,7 +328,7 @@ func TestSyncAlreadyRunning(t *testing.T) {
 }
 
 func TestSyncWithoutCallbook(t *testing.T) {
-	m, _ := newSyncModel(t, 5, nil)
+	m, _ := newSyncModel(t, nil)
 
 	assert.NotContains(t, helpText(m), "sync marked with callbook")
 	m = press(t, m, enterKey)
@@ -344,7 +344,7 @@ func TestSyncWithoutCallbook(t *testing.T) {
 
 func TestSyncInPagerHelp(t *testing.T) {
 	l := cbmock.NewMockLooker(gomock.NewController(t))
-	m, _ := newSyncModel(t, 5, l)
+	m, _ := newSyncModel(t, l)
 
 	m = press(t, m, enterKey)
 
@@ -354,7 +354,7 @@ func TestSyncInPagerHelp(t *testing.T) {
 
 func TestSyncEscOnNewQSOScreen(t *testing.T) {
 	l := newLooker(t, map[string]callbook.Result{"K4A": k4aResult, "K5A": k5aResult})
-	m, _ := newSyncModel(t, 5, l)
+	m, _ := newSyncModel(t, l)
 	m, _ = startSync(t, m)
 	m = press(t, m, newQSOKey)
 	require.True(t, m.entry.open)
@@ -368,7 +368,7 @@ func TestSyncEscOnNewQSOScreen(t *testing.T) {
 
 func TestSyncEscCancelsPrefixFirst(t *testing.T) {
 	l := newLooker(t, map[string]callbook.Result{"K4A": k4aResult, "K5A": k5aResult})
-	m, _ := newSyncModel(t, 5, l)
+	m, _ := newSyncModel(t, l)
 	m, _ = startSync(t, m)
 	m = press(t, m, prefixKey)
 	require.True(t, m.idx.prefix)

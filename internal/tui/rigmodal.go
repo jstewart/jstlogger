@@ -456,98 +456,123 @@ func (m Model) rigModalView(width, height int) string {
 	st, r := m.styles, m.rigModal
 	fw, fh := st.helpBox.GetHorizontalFrameSize(), st.helpBox.GetVerticalFrameSize()
 	inner := max(min(max(width*3/5, rigModalMinWidth), width)-fw, 1)
-	valueWidth := max(inner-lipgloss.Width(rigFocusMark)-rigLabelWidth-2, 1)
+	indent := lipgloss.Width(rigFocusMark) + rigLabelWidth + 2
+	valueWidth := max(inner-indent, 1)
 
 	badge := st.helpBadge.Render(rigModalBadge)
 	title := st.label.Render(rigModalTitle) + st.muted.Render(" "+m.rigName)
-	head := fit(title+strings.Repeat(" ", max(inner-lipgloss.Width(title)-lipgloss.Width(badge), 1))+badge, inner)
+	head := title + strings.Repeat(" ", max(inner-lipgloss.Width(title)-lipgloss.Width(badge), 1)) + badge
 	status, reason := m.rigConnLines(inner)
-
-	var msg []string
-	switch {
-	case r.pending:
-		msg = []string{fit(st.muted.Render("applying…"), inner)}
-	case r.err != nil:
-		msg = wrapLines(st.err, r.err.Error(), inner)
-	}
-
-	indent := lipgloss.Width(rigFocusMark) + rigLabelWidth + 2
+	msg := r.messageLines(st, inner)
 	modes, modesCursor := r.rigModeLines(st, valueWidth)
-
-	// The title, status, fields and first line of any message always
-	// show; the rest share what room is left, a line for the message and
-	// then one for the reason first. The reason line and the modes take
-	// the same rows however long the reason is and however many modes
-	// match the filter, and a reason or message longer than a line takes
-	// its extra lines from the modes rather than growing the box.
-	room := max(height-fh-5, 0)
-	msgRows := min(1, room)
-	room -= msgRows
-	reasonRows := min(1, room)
-	room -= reasonRows
-	modeRows := min(pickListHeight, room)
-	room -= modeRows
-	gapAbove, gapBelow := room > 0, room > 1
-	extraReason := min(max(len(reason)-reasonRows, 0), modeRows)
-	modeRows -= extraReason
-	extraMsg := min(max(len(msg)-max(msgRows, 1), 0), modeRows)
-	modeRows -= extraMsg
-	reason = reason[:min(len(reason), reasonRows+extraReason)]
-	for len(reason) < reasonRows {
-		reason = append(reason, "")
-	}
+	// The title, status and fields always show.
+	rows := layoutRigModal(max(height-fh-5, 0), len(reason), len(msg))
 
 	row := func(f rigField, label, value string) string {
 		mark, lab := strings.Repeat(" ", lipgloss.Width(rigFocusMark)), st.muted.Render(pad(label, rigLabelWidth))
 		if r.focus == f {
 			mark, lab = st.helpKey.Render(rigFocusMark), st.label.Render(pad(label, rigLabelWidth))
 		}
-		return fit(mark+lab+"  "+value, inner)
+		return mark + lab + "  " + value
 	}
 	inputView := func(in textinput.Model) string {
 		in.SetWidth(max(valueWidth-1, 1))
 		return in.View()
 	}
 
-	mode := r.modeValue()
-	modeValue := st.muted.Render("—")
-	if mode != "" {
-		modeValue = mode
-	}
-	if r.focus == rigFieldMode {
-		hint := "  type to filter"
-		if r.mode.filter != "" {
-			hint = "  filter: "
-		}
-		modeValue += st.muted.Render(hint) + r.mode.filter
-	}
-
-	lines := append([]string{head, status}, reason...)
-	if gapAbove {
+	lines := append([]string{head, status}, padLines(reason, rows.reason)...)
+	if rows.gapAbove {
 		lines = append(lines, "")
 	}
-	lines = append(lines, row(rigFieldFreq, "Freq", inputView(r.freq)), row(rigFieldMode, "Mode", modeValue))
-	if modeRows > 0 {
-		shown := min(len(modes), modeRows)
-		start := max(min(modesCursor-shown/2, len(modes)-shown), 0)
-		for _, l := range modes[start : start+shown] {
-			lines = append(lines, strings.Repeat(" ", indent)+l)
-		}
-		for range modeRows - shown {
-			lines = append(lines, "")
-		}
+	lines = append(lines, row(rigFieldFreq, "Freq", inputView(r.freq)), row(rigFieldMode, "Mode", r.modeText(st)))
+	start := max(min(modesCursor-rows.modes/2, len(modes)-rows.modes), 0)
+	for _, l := range padLines(modes[start:], rows.modes) {
+		lines = append(lines, strings.Repeat(" ", indent)+l)
 	}
 	lines = append(lines, row(rigFieldPassband, "Passband", inputView(r.passband)))
-	if gapBelow {
+	if rows.gapBelow {
 		lines = append(lines, "")
 	}
-	if len(msg) > 0 {
-		lines = append(lines, msg[:max(msgRows, 1)+extraMsg]...)
-	} else if msgRows > 0 {
-		lines = append(lines, "")
-	}
+	lines = append(lines, padLines(msg, rows.msg)...)
 	for i, l := range lines {
 		lines[i] = fit(l, inner)
 	}
 	return st.helpBox.Render(strings.Join(lines, "\n"))
+}
+
+// rigModalRows is how many rows of the rig modal each part of it takes
+// besides the title, status and fields.
+type rigModalRows struct {
+	reason, modes, msg int
+	// gapAbove and gapBelow report that a blank row shows above the fields
+	// and below them.
+	gapAbove, gapBelow bool
+}
+
+// layoutRigModal shares out room rows between a reason and a message, of
+// so many lines each, the modes and the gaps: a line for the message and
+// then one for the reason come first. The reason line and the modes take
+// the same rows however long the reason is and however many modes match the
+// filter, and a reason or message longer than a line takes its extra lines
+// from the modes rather than growing the box. The first line of a message
+// shows even when there is no room.
+func layoutRigModal(room, reasonLines, msgLines int) rigModalRows {
+	var rows rigModalRows
+	take := func(n int) int {
+		n = min(n, room)
+		room -= n
+		return n
+	}
+	rows.msg = take(1)
+	rows.reason = take(1)
+	rows.modes = take(pickListHeight)
+	rows.gapAbove, rows.gapBelow = room > 0, room > 1
+
+	extraReason := min(max(reasonLines-rows.reason, 0), rows.modes)
+	rows.reason += extraReason
+	rows.modes -= extraReason
+	if msgLines > 0 {
+		rows.msg = max(rows.msg, 1)
+	}
+	extraMsg := min(max(msgLines-rows.msg, 0), rows.modes)
+	rows.msg += extraMsg
+	rows.modes -= extraMsg
+	return rows
+}
+
+// padLines returns the first n of lines, followed by blank lines when there
+// are fewer.
+func padLines(lines []string, n int) []string {
+	out := make([]string, n)
+	copy(out, lines)
+	return out
+}
+
+// messageLines renders the modal's error, wrapped to width cells, or that a
+// change is applying; none when there is neither.
+func (r rigModal) messageLines(st styles, width int) []string {
+	switch {
+	case r.pending:
+		return []string{st.muted.Render("applying…")}
+	case r.err != nil:
+		return wrapLines(st.err, r.err.Error(), width)
+	}
+	return nil
+}
+
+// modeText renders the value of the mode field: the mode, or a dash when
+// there is none, followed while the field has the focus by the filter typed
+// so far or a hint to type one.
+func (r rigModal) modeText(st styles) string {
+	text := r.modeValue()
+	if text == "" {
+		text = st.muted.Render("—")
+	}
+	if r.focus != rigFieldMode {
+		return text
+	}
+	if r.mode.filter == "" {
+		return text + st.muted.Render("  type to filter")
+	}
+	return text + st.muted.Render("  filter: ") + r.mode.filter
 }

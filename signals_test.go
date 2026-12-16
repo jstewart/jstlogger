@@ -56,7 +56,7 @@ func TestRunQuitsCleanlyOnSignal(t *testing.T) {
 			case c := <-code:
 				assert.Equal(t, exitOK, c, stderr.String())
 			case <-time.After(10 * time.Second):
-				t.Fatal("run did not return after the signal")
+				require.Fail(t, "run did not return after the signal")
 			}
 			assert.True(t, cancelled, "the TUI's context was not cancelled by %v", sig)
 		})
@@ -89,7 +89,7 @@ func TestRunSecondSignalKills(t *testing.T) {
 				return
 			}
 		}
-		t.Fatalf("the child exited before printing %q", want)
+		require.Fail(t, "the child exited early", "before printing %q", want)
 	}
 
 	waitFor("started")
@@ -118,7 +118,7 @@ func TestRunSecondSignalKills(t *testing.T) {
 			_ = cmd.Process.Signal(syscall.SIGTERM)
 		case <-deadline:
 			require.NoError(t, cmd.Process.Kill())
-			t.Fatal("a second SIGTERM did not kill the child")
+			require.Fail(t, "a second SIGTERM did not kill the child")
 		}
 	}
 }

@@ -22,7 +22,7 @@ func TestStoreTableFallsBackToDefault(t *testing.T) {
 func TestStoreReplaceAndTable(t *testing.T) {
 	s := newTestStore(t)
 	ctx := t.Context()
-	meta := Meta{ETag: `"v1"`, LastModified: "Sat, 14 Nov 2026 14:38:28 GMT", SyncedAt: utc(2026, 11, 15, 10, 0, 0)}
+	meta := Meta{ETag: `"v1"`, LastModified: "Sat, 14 Nov 2026 14:38:28 GMT", SyncedAt: utc(11, 15, 10, 0, 0)}
 	require.NoError(t, s.replace(ctx, []byte("K,United States,291,NA,5,8,37.60,91.87,5.0,K;\n"), meta))
 	require.NoError(t, s.replace(ctx, fixtureCSV(t), meta))
 
@@ -43,8 +43,8 @@ func TestStoreReplaceAndTable(t *testing.T) {
 func TestStoreTouchKeepsFile(t *testing.T) {
 	s := newTestStore(t)
 	ctx := t.Context()
-	require.NoError(t, s.replace(ctx, fixtureCSV(t), Meta{ETag: `"v1"`, SyncedAt: utc(2026, 11, 15, 10, 0, 0)}))
-	later := Meta{ETag: `"v1"`, SyncedAt: utc(2026, 11, 22, 10, 0, 0)}
+	require.NoError(t, s.replace(ctx, fixtureCSV(t), Meta{ETag: `"v1"`, SyncedAt: utc(11, 15, 10, 0, 0)}))
+	later := Meta{ETag: `"v1"`, SyncedAt: utc(11, 22, 10, 0, 0)}
 
 	require.NoError(t, s.touch(ctx, later))
 
@@ -60,7 +60,7 @@ func TestStoreTouchKeepsFile(t *testing.T) {
 func TestStoreTableReportsCorruptFile(t *testing.T) {
 	s := newTestStore(t)
 	ctx := t.Context()
-	require.NoError(t, s.replace(ctx, []byte("not,a,country,file\n"), Meta{SyncedAt: utc(2026, 11, 15, 10, 0, 0)}))
+	require.NoError(t, s.replace(ctx, []byte("not,a,country,file\n"), Meta{SyncedAt: utc(11, 15, 10, 0, 0)}))
 
 	_, err := s.Table(ctx)
 

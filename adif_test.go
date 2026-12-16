@@ -80,9 +80,7 @@ func TestRoundTripExternalFile(t *testing.T) {
 	if path == "" {
 		t.Skip("set JSTLOGGER_ROUNDTRIP_ADIF to an ADI file to check its round trip")
 	}
-	if diffs := roundTrip(t, path); len(diffs) > 0 {
-		t.Errorf("%d differences after a round trip:\n%s", len(diffs), strings.Join(diffs, "\n"))
-	}
+	assert.Empty(t, strings.Join(roundTrip(t, path), "\n"), "differences after a round trip")
 }
 
 func TestImportSummary(t *testing.T) {

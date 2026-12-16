@@ -44,32 +44,32 @@ type confSpec struct {
 // confSpecs lists the confirmation services that map to ADIF, in the order
 // they are exported. Other services are not exported.
 var confSpecs = []confSpec{
-	{ServiceCard, "QSL_SENT", "QSL_RCVD", "QSLSDATE", "QSLRDATE"},
-	{ServiceLoTW, "LOTW_QSL_SENT", "LOTW_QSL_RCVD", "LOTW_QSLSDATE", "LOTW_QSLRDATE"},
-	{ServiceEQSL, "EQSL_QSL_SENT", "EQSL_QSL_RCVD", "EQSL_QSLSDATE", "EQSL_QSLRDATE"},
+	{ServiceCard, fieldQSLSent, fieldQSLRcvd, fieldQSLSentDate, fieldQSLRcvdDate},
+	{ServiceLoTW, fieldLoTWQSLSent, fieldLoTWQSLRcvd, fieldLoTWQSLSentDate, fieldLoTWQSLRcvdDate},
+	{ServiceEQSL, fieldEQSLQSLSent, fieldEQSLQSLRcvd, fieldEQSLQSLSentDate, fieldEQSLQSLRcvdDate},
 }
 
 // textFields returns the promoted ADIF fields that map one to one onto
 // string fields of q, keyed by ADIF name.
 func textFields(q *QSO) map[string]*string {
 	return map[string]*string{
-		"CALL":             &q.Call,
-		"STATION_CALLSIGN": &q.StationCallsign,
-		"OPERATOR":         &q.Operator,
-		"BAND":             &q.Band,
-		"MODE":             &q.Mode,
-		"SUBMODE":          &q.Submode,
-		"RST_SENT":         &q.RSTSent,
-		"RST_RCVD":         &q.RSTRcvd,
-		"NAME":             &q.Name,
-		"QTH":              &q.QTH,
-		"GRIDSQUARE":       &q.Gridsquare,
-		"MY_GRIDSQUARE":    &q.MyGridsquare,
-		"COUNTRY":          &q.Country,
-		"CONT":             &q.Cont,
-		"STATE":            &q.State,
-		"CNTY":             &q.Cnty,
-		"COMMENT":          &q.Comment,
+		fieldCall:            &q.Call,
+		fieldStationCallsign: &q.StationCallsign,
+		fieldOperator:        &q.Operator,
+		fieldBand:            &q.Band,
+		fieldMode:            &q.Mode,
+		fieldSubmode:         &q.Submode,
+		fieldRSTSent:         &q.RSTSent,
+		fieldRSTRcvd:         &q.RSTRcvd,
+		fieldName:            &q.Name,
+		fieldQTH:             &q.QTH,
+		fieldGridsquare:      &q.Gridsquare,
+		fieldMyGridsquare:    &q.MyGridsquare,
+		fieldCountry:         &q.Country,
+		fieldCont:            &q.Cont,
+		fieldState:           &q.State,
+		fieldCnty:            &q.Cnty,
+		fieldComment:         &q.Comment,
 	}
 }
 
@@ -108,21 +108,21 @@ func QSOFromRecord(r adif.Record) (QSO, error) {
 
 		var err error
 		switch name {
-		case "QSO_DATE", "TIME_ON", "QSO_DATE_OFF", "TIME_OFF":
+		case fieldQSODate, fieldTimeOn, fieldQSODateOff, fieldTimeOff:
 			times[name] = v
-		case "FREQ":
+		case fieldFreq:
 			q.FreqHz, err = nullFreq(v)
-		case "FREQ_RX":
+		case fieldFreqRx:
 			q.FreqRxHz, err = nullFreq(v)
-		case "TX_PWR":
+		case fieldTxPwr:
 			q.TxPwr, err = nullPower(v)
-		case "DISTANCE":
+		case fieldDistance:
 			q.DistanceKm, err = nullFloat(v)
-		case "DXCC":
+		case fieldDXCC:
 			q.DXCC, err = nullInt(v)
-		case "CQZ":
+		case fieldCQZ:
 			q.CQZ, err = nullInt(v)
-		case "ITUZ":
+		case fieldITUZ:
 			q.ITUZ, err = nullInt(v)
 		case uuidField:
 			q.UUID = v
@@ -138,7 +138,7 @@ func QSOFromRecord(r adif.Record) (QSO, error) {
 	}
 
 	if q.Call == "" {
-		return QSO{}, missingField("CALL")
+		return QSO{}, missingField(fieldCall)
 	}
 	if err := setTimes(&q, times); err != nil {
 		return QSO{}, err
@@ -153,32 +153,32 @@ func QSOFromRecord(r adif.Record) (QSO, error) {
 // setTimes sets q.StartUTC and q.EndUTC from the QSO_DATE, TIME_ON,
 // QSO_DATE_OFF and TIME_OFF values in times.
 func setTimes(q *QSO, times map[string]string) error {
-	for _, name := range []string{"QSO_DATE", "TIME_ON"} {
+	for _, name := range []string{fieldQSODate, fieldTimeOn} {
 		if times[name] == "" {
 			return missingField(name)
 		}
 	}
-	date, err := parseDate("QSO_DATE", times["QSO_DATE"])
+	date, err := parseDate(fieldQSODate, times[fieldQSODate])
 	if err != nil {
 		return err
 	}
-	on, err := parseClock("TIME_ON", times["TIME_ON"])
+	on, err := parseClock(fieldTimeOn, times[fieldTimeOn])
 	if err != nil {
 		return err
 	}
 	q.StartUTC = date.Add(on)
 
-	offText, ok := times["TIME_OFF"]
+	offText, ok := times[fieldTimeOff]
 	if !ok {
 		return nil
 	}
-	off, err := parseClock("TIME_OFF", offText)
+	off, err := parseClock(fieldTimeOff, offText)
 	if err != nil {
 		return err
 	}
 	endDate := date
-	if dateOff, ok := times["QSO_DATE_OFF"]; ok {
-		if endDate, err = parseDate("QSO_DATE_OFF", dateOff); err != nil {
+	if dateOff, ok := times[fieldQSODateOff]; ok {
+		if endDate, err = parseDate(fieldQSODateOff, dateOff); err != nil {
 			return err
 		}
 	} else if off < on {
@@ -235,40 +235,40 @@ func RecordFromQSO(q QSO) adif.Record {
 		}
 	}
 
-	add("CALL", q.Call)
+	add(fieldCall, q.Call)
 	if !q.StartUTC.IsZero() {
 		start := q.StartUTC.UTC()
-		add("QSO_DATE", start.Format(adifDate))
-		add("TIME_ON", start.Format(adifTime))
+		add(fieldQSODate, start.Format(adifDate))
+		add(fieldTimeOn, start.Format(adifTime))
 	}
 	if q.EndUTC.Valid {
 		end := q.EndUTC.V.UTC()
-		add("QSO_DATE_OFF", end.Format(adifDate))
-		add("TIME_OFF", end.Format(adifTime))
+		add(fieldQSODateOff, end.Format(adifDate))
+		add(fieldTimeOff, end.Format(adifTime))
 	}
-	add("BAND", q.Band)
-	add("FREQ", formatNull(q.FreqHz, FormatFreqMHz))
-	add("FREQ_RX", formatNull(q.FreqRxHz, FormatFreqMHz))
-	add("MODE", q.Mode)
-	add("SUBMODE", q.Submode)
-	add("RST_SENT", q.RSTSent)
-	add("RST_RCVD", q.RSTRcvd)
-	add("TX_PWR", formatNull(q.TxPwr, formatFloat))
-	add("STATION_CALLSIGN", q.StationCallsign)
-	add("OPERATOR", q.Operator)
-	add("NAME", q.Name)
-	add("QTH", q.QTH)
-	add("GRIDSQUARE", q.Gridsquare)
-	add("MY_GRIDSQUARE", q.MyGridsquare)
-	add("DXCC", formatNull(q.DXCC, strconv.Itoa))
-	add("COUNTRY", q.Country)
-	add("CONT", q.Cont)
-	add("CQZ", formatNull(q.CQZ, strconv.Itoa))
-	add("ITUZ", formatNull(q.ITUZ, strconv.Itoa))
-	add("STATE", q.State)
-	add("CNTY", q.Cnty)
-	add("DISTANCE", formatNull(q.DistanceKm, formatFloat))
-	add("COMMENT", q.Comment)
+	add(fieldBand, q.Band)
+	add(fieldFreq, formatNull(q.FreqHz, FormatFreqMHz))
+	add(fieldFreqRx, formatNull(q.FreqRxHz, FormatFreqMHz))
+	add(fieldMode, q.Mode)
+	add(fieldSubmode, q.Submode)
+	add(fieldRSTSent, q.RSTSent)
+	add(fieldRSTRcvd, q.RSTRcvd)
+	add(fieldTxPwr, formatNull(q.TxPwr, formatFloat))
+	add(fieldStationCallsign, q.StationCallsign)
+	add(fieldOperator, q.Operator)
+	add(fieldName, q.Name)
+	add(fieldQTH, q.QTH)
+	add(fieldGridsquare, q.Gridsquare)
+	add(fieldMyGridsquare, q.MyGridsquare)
+	add(fieldDXCC, formatNull(q.DXCC, strconv.Itoa))
+	add(fieldCountry, q.Country)
+	add(fieldCont, q.Cont)
+	add(fieldCQZ, formatNull(q.CQZ, strconv.Itoa))
+	add(fieldITUZ, formatNull(q.ITUZ, strconv.Itoa))
+	add(fieldState, q.State)
+	add(fieldCnty, q.Cnty)
+	add(fieldDistance, formatNull(q.DistanceKm, formatFloat))
+	add(fieldComment, q.Comment)
 
 	for _, s := range confSpecs {
 		i := slices.IndexFunc(q.Confirmations, func(c Confirmation) bool { return c.Service == s.service })

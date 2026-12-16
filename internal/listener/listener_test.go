@@ -26,7 +26,7 @@ func waitFor[T any](t *testing.T, ch <-chan any) T {
 			}
 		case <-deadline:
 			var zero T
-			t.Fatalf("timed out waiting for %T", zero)
+			require.Fail(t, "timed out", "waiting for %T", zero)
 			return zero
 		}
 	}
@@ -59,16 +59,16 @@ func startListener(t *testing.T, l *Listener) running {
 		select {
 		case <-exited:
 		case <-time.After(waitTimeout):
-			t.Error("Run did not return after cancel")
+			assert.Fail(t, "Run did not return after cancel")
 		}
 	})
 	select {
 	case a := <-bound:
 		return running{events: events, done: done, addr: a, cancel: cancel}
 	case err := <-done:
-		t.Fatalf("Run returned before binding: %v", err)
+		require.Fail(t, "Run returned before binding", "%v", err)
 	case <-time.After(waitTimeout):
-		t.Fatal("timed out waiting for bind")
+		require.Fail(t, "timed out waiting for bind")
 	}
 	return running{}
 }
@@ -152,7 +152,7 @@ func TestListenerStopsOnCancel(t *testing.T) {
 	case err := <-r.done:
 		assert.NoError(t, err)
 	case <-time.After(waitTimeout):
-		t.Fatal("Run did not return after cancel")
+		require.Fail(t, "Run did not return after cancel")
 	}
 }
 

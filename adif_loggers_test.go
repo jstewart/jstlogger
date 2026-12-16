@@ -318,9 +318,7 @@ func TestExportConformsToADIF(t *testing.T) {
 			for _, r := range file.Records {
 				call, _ := r.Get("CALL")
 				for _, f := range r {
-					if err := checkADIFField(f); err != nil {
-						t.Errorf("%s: %v", call, err)
-					}
+					assert.NoError(t, checkADIFField(f), call)
 				}
 				mode, _ := r.Get("MODE")
 				if sub, ok := r.Get("SUBMODE"); ok {

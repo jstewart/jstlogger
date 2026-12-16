@@ -15,14 +15,14 @@ import (
 // sender's side, so its QSL_SENT and QSLSDATE are our eQSL received.
 var downloadMoves = map[string]map[string]string{
 	ServiceLoTW: {
-		"QSL_SENT": "LOTW_QSL_SENT",
-		"QSL_RCVD": "LOTW_QSL_RCVD",
-		"QSLSDATE": "LOTW_QSLSDATE",
-		"QSLRDATE": "LOTW_QSLRDATE",
+		fieldQSLSent:     fieldLoTWQSLSent,
+		fieldQSLRcvd:     fieldLoTWQSLRcvd,
+		fieldQSLSentDate: fieldLoTWQSLSentDate,
+		fieldQSLRcvdDate: fieldLoTWQSLRcvdDate,
 	},
 	ServiceEQSL: {
-		"QSL_SENT": "EQSL_QSL_RCVD",
-		"QSLSDATE": "EQSL_QSLRDATE",
+		fieldQSLSent:     fieldEQSLQSLRcvd,
+		fieldQSLSentDate: fieldEQSLQSLRcvdDate,
 	},
 }
 

@@ -90,13 +90,13 @@ func (m Model) openEdit(q logbook.QSO) (Model, tea.Cmd) {
 }
 
 // saveEntry saves the form as a new QSO, then clears it for the next QSO or,
-// when close is true, closes the screen. While editing, it saves the form
+// when closeAfter is true, closes the screen. While editing, it saves the form
 // over the stored QSO instead, keeping what the form doesn't show. A new
 // QSO whose call the callbook could not be reached for is tagged
 // callinfo.PendingTag, to sync with the callbook later. A form that fails
 // validation shows its errors, with focus on the first field in error, on
 // its tab, and is not saved.
-func (m Model) saveEntry(close bool) (Model, tea.Cmd) {
+func (m Model) saveEntry(closeAfter bool) (Model, tea.Cmd) {
 	e := &m.entry
 	if e.saving {
 		return m, nil
@@ -134,39 +134,39 @@ func (m Model) saveEntry(close bool) (Model, tea.Cmd) {
 	}
 	e.errs, e.err, e.saving = nil, nil, true
 	if e.editing {
-		return m, updateQSOCmd(m.ctx, m.logbook, q, close)
+		return m, updateQSOCmd(m.ctx, m.logbook, q, closeAfter)
 	}
-	return m, addQSOCmd(m.ctx, m.logbook, e.callbook.tagPending(q), close)
+	return m, addQSOCmd(m.ctx, m.logbook, e.callbook.tagPending(q), closeAfter)
 }
 
 // updateQSOCmd returns a command that saves q over the stored QSO with its
 // ID, then reads it back, so the screen has the stored copy, with its
 // derived fields worked out again.
-func updateQSOCmd(ctx context.Context, s logbook.Store, q logbook.QSO, close bool) tea.Cmd {
+func updateQSOCmd(ctx context.Context, s logbook.Store, q logbook.QSO, closeAfter bool) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
 		defer cancel()
 		if err := s.Update(ctx, q); err != nil {
-			return entrySavedMsg{close: close, err: fmt.Errorf("save QSO %d with %s: %w", q.ID, q.Call, err)}
+			return entrySavedMsg{close: closeAfter, err: fmt.Errorf("save QSO %d with %s: %w", q.ID, q.Call, err)}
 		}
 		saved, err := s.Get(ctx, q.ID)
 		if err != nil {
-			return entrySavedMsg{close: close, err: fmt.Errorf("reload saved QSO %d: %w", q.ID, err)}
+			return entrySavedMsg{close: closeAfter, err: fmt.Errorf("reload saved QSO %d: %w", q.ID, err)}
 		}
-		return entrySavedMsg{qso: saved, close: close}
+		return entrySavedMsg{qso: saved, close: closeAfter}
 	}
 }
 
 // addQSOCmd returns a command that adds q to the logbook.
-func addQSOCmd(ctx context.Context, s logbook.Store, q logbook.QSO, close bool) tea.Cmd {
+func addQSOCmd(ctx context.Context, s logbook.Store, q logbook.QSO, closeAfter bool) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(ctx, logbookTimeout)
 		defer cancel()
 		saved, err := s.Add(ctx, q)
 		if err != nil {
-			return entrySavedMsg{close: close, err: fmt.Errorf("save QSO with %s: %w", q.Call, err)}
+			return entrySavedMsg{close: closeAfter, err: fmt.Errorf("save QSO with %s: %w", q.Call, err)}
 		}
-		return entrySavedMsg{qso: saved, close: close}
+		return entrySavedMsg{qso: saved, close: closeAfter}
 	}
 }
 
