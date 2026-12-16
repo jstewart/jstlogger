@@ -85,7 +85,7 @@ const testList = "List of AG members as of 31-Oct-2026 08:19 UTC\r\nW1AW\r\nk1ab
 
 func TestSyncStoresMembersAndMeta(t *testing.T) {
 	ctx := t.Context()
-	now := utc(2026, 11, 8, 10, 0, 0)
+	now := utc(11, 8, 10, 0, 0)
 	f := &listServer{body: testList, etag: `"v1"`, lastModified: "Sun, 08 Nov 2026 09:00:00 GMT"}
 	s := newSyncer(t, f, &now)
 
@@ -107,7 +107,7 @@ func TestSyncStoresMembersAndMeta(t *testing.T) {
 
 func TestSyncNotModified(t *testing.T) {
 	ctx := t.Context()
-	now := utc(2026, 11, 8, 10, 0, 0)
+	now := utc(11, 8, 10, 0, 0)
 	f := &listServer{body: testList, etag: `"v1"`, lastModified: "Sun, 08 Nov 2026 09:00:00 GMT"}
 	s := newSyncer(t, f, &now)
 	_, err := s.Sync(ctx)
@@ -132,7 +132,7 @@ func TestSyncNotModified(t *testing.T) {
 }
 
 func TestSyncNotModifiedWithoutStoredList(t *testing.T) {
-	now := utc(2026, 11, 8, 10, 0, 0)
+	now := utc(11, 8, 10, 0, 0)
 	s := newSyncer(t, &listServer{status: http.StatusNotModified}, &now)
 
 	_, err := s.Sync(t.Context())
@@ -163,7 +163,7 @@ func TestSyncFailuresKeepOldData(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := t.Context()
-			now := utc(2026, 11, 8, 10, 0, 0)
+			now := utc(11, 8, 10, 0, 0)
 			f := &listServer{body: testList, etag: `"v1"`}
 			s := newSyncer(t, f, &now)
 			_, err := s.Sync(ctx)
@@ -181,14 +181,14 @@ func TestSyncFailuresKeepOldData(t *testing.T) {
 			assert.True(t, ok, "old data kept")
 			meta, _, err := s.Store.LastSync(ctx)
 			require.NoError(t, err)
-			assert.Equal(t, Meta{ETag: `"v1"`, SyncedAt: utc(2026, 11, 8, 10, 0, 0)}, meta, "meta unchanged")
+			assert.Equal(t, Meta{ETag: `"v1"`, SyncedAt: utc(11, 8, 10, 0, 0)}, meta, "meta unchanged")
 		})
 	}
 }
 
 func TestSyncRejectsOversizedList(t *testing.T) {
 	ctx := t.Context()
-	now := utc(2026, 11, 8, 10, 0, 0)
+	now := utc(11, 8, 10, 0, 0)
 	f := &listServer{body: testList, etag: `"v1"`}
 	s := newSyncer(t, f, &now)
 	_, err := s.Sync(ctx)
@@ -211,7 +211,7 @@ func TestSyncRejectsOversizedList(t *testing.T) {
 }
 
 func TestSyncCancelledContext(t *testing.T) {
-	now := utc(2026, 11, 8, 10, 0, 0)
+	now := utc(11, 8, 10, 0, 0)
 	s := newSyncer(t, &listServer{body: testList}, &now)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -232,7 +232,7 @@ func TestSyncDefaults(t *testing.T) {
 
 func TestSyncIfStale(t *testing.T) {
 	ctx := t.Context()
-	now := utc(2026, 11, 8, 10, 0, 0)
+	now := utc(11, 8, 10, 0, 0)
 	f := &listServer{body: testList, etag: `"v1"`}
 	s := newSyncer(t, f, &now)
 
@@ -259,7 +259,7 @@ func TestSyncIfStale(t *testing.T) {
 }
 
 func TestSyncIfStaleReportsError(t *testing.T) {
-	now := utc(2026, 11, 8, 10, 0, 0)
+	now := utc(11, 8, 10, 0, 0)
 	s := newSyncer(t, &listServer{status: http.StatusBadGateway}, &now)
 
 	_, synced, err := s.SyncIfStale(t.Context(), MaxAge)
@@ -271,7 +271,7 @@ func TestSyncIfStaleReportsError(t *testing.T) {
 
 func TestIsAGDuringSync(t *testing.T) {
 	ctx := t.Context()
-	now := utc(2026, 11, 8, 10, 0, 0)
+	now := utc(11, 8, 10, 0, 0)
 	var list strings.Builder
 	list.WriteString("List of AG members as of 31-Oct-2026 08:19 UTC\r\nW1AW\r\n")
 	for i := range 5000 {

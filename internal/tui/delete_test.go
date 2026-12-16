@@ -14,7 +14,7 @@ var deleteKey = keyPress('d', 0)
 const deleteQuestion = "Delete QSO with K3A on 2026-10-31 12:03? [y/N]"
 
 func TestDeleteConfirmation(t *testing.T) {
-	m, _ := newBulkModel(t, 5)
+	m, _ := newBulkModel(t)
 	require.Equal(t, int64(3), currentID(t, m))
 
 	m = press(t, m, deleteKey)
@@ -26,7 +26,7 @@ func TestDeleteConfirmation(t *testing.T) {
 func TestDeleteCancel(t *testing.T) {
 	for _, k := range []tea.KeyPressMsg{keyPress('n', 0), enterKey, escKey, keyPress('x', 0)} {
 		t.Run(k.String(), func(t *testing.T) {
-			m, s := newBulkModel(t, 5)
+			m, s := newBulkModel(t)
 			m = press(t, m, deleteKey)
 
 			m, cmd := update(t, m, k)
@@ -42,7 +42,7 @@ func TestDeleteCancel(t *testing.T) {
 func TestDelete(t *testing.T) {
 	for _, k := range []tea.KeyPressMsg{keyPress('y', 0), keyPress('Y', 0)} {
 		t.Run(k.String(), func(t *testing.T) {
-			m, s := newBulkModel(t, 5)
+			m, s := newBulkModel(t)
 			// A QSO logged behind the index's back shows the index reloads.
 			addPatternQSO(t, s, 6)
 			m = press(t, m, deleteKey)
@@ -61,7 +61,7 @@ func TestDelete(t *testing.T) {
 }
 
 func TestDeleteMarked(t *testing.T) {
-	m, s := newBulkModel(t, 5)
+	m, s := newBulkModel(t)
 	m = press(t, m, keyPress('k', 0))
 	require.Equal(t, int64(4), currentID(t, m))
 
@@ -72,7 +72,7 @@ func TestDeleteMarked(t *testing.T) {
 }
 
 func TestDeleteNamesQuestionedQSO(t *testing.T) {
-	m, s := newBulkModel(t, 5)
+	m, s := newBulkModel(t)
 	m = press(t, m, deleteKey)
 	// A search moves the cursor while the question is open.
 	m, _ = update(t, m, indexSearchMsg{gen: m.idx.gen, row: 0})
@@ -84,7 +84,7 @@ func TestDeleteNamesQuestionedQSO(t *testing.T) {
 }
 
 func TestDeleteError(t *testing.T) {
-	m, s := newBulkModel(t, 5)
+	m, s := newBulkModel(t)
 	// QSO 3 is deleted behind the index's back.
 	require.NoError(t, s.Delete(t.Context(), 3))
 
@@ -105,7 +105,7 @@ func TestDeleteEmptyIndex(t *testing.T) {
 }
 
 func TestDeleteCtrlCQuits(t *testing.T) {
-	m, _ := newBulkModel(t, 5)
+	m, _ := newBulkModel(t)
 	m = press(t, m, deleteKey)
 
 	_, cmd := update(t, m, keyPress('c', tea.ModCtrl))

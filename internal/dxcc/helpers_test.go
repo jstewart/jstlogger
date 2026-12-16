@@ -54,7 +54,7 @@ func zipOf(t *testing.T, files map[string][]byte) []byte {
 	return buf.Bytes()
 }
 
-// utc builds a UTC time.
-func utc(year int, month time.Month, day, hour, minute, sec int) time.Time {
-	return time.Date(year, month, day, hour, minute, sec, 0, time.UTC)
+// utc builds a UTC time in 2026.
+func utc(month time.Month, day, hour, minute, sec int) time.Time {
+	return time.Date(2026, month, day, hour, minute, sec, 0, time.UTC)
 }

@@ -40,16 +40,8 @@ const testWSJTXADIF = "\n<adif_ver:5>3.1.0\n<programid:6>WSJT-X\n<EOH>\n" +
 	"<band:3>20m <freq:9>14.075123 <station_callsign:5>W1XYZ <my_gridsquare:6>FN42ab <EOR>"
 
 // wsjtxLoggedADIF returns a WSJT-X LoggedADIF (type 12) packet.
-func wsjtxLoggedADIF(id, adif string) []byte {
-	var b []byte
-	b = binary.BigEndian.AppendUint32(b, 0xADBCCBDA)
-	b = binary.BigEndian.AppendUint32(b, 3)
-	b = binary.BigEndian.AppendUint32(b, 12)
-	for _, s := range []string{id, adif} {
-		b = binary.BigEndian.AppendUint32(b, uint32(len(s)))
-		b = append(b, s...)
-	}
-	return b
+func wsjtxLoggedADIF(adif string) []byte {
+	return appendQString(wsjtxHeader(12), adif)
 }
 
 // freeUDPAddr returns a loopback address with a UDP port that was free a
@@ -92,13 +84,13 @@ func openTestLogbook(t *testing.T) *logbook.SQLiteStore {
 }
 
 // startListener runs runListener in the background until the test ends.
-func startListener(t *testing.T, name string, cfg config.Listener, store logbook.Store, info callinfo.Looker, logger *slog.Logger, send func(tea.Msg)) {
+func startListener(t *testing.T, cfg config.Listener, store logbook.Store, info callinfo.Looker, logger *slog.Logger, send func(tea.Msg)) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		runListener(ctx, name, cfg, store, info, logger, send)
+		runListener(ctx, "wsjtx", cfg, store, info, logger, send)
 	}()
 	t.Cleanup(func() {
 		cancel()
@@ -130,10 +122,10 @@ func TestRunListenerLogsQSOsOnce(t *testing.T) {
 	send, sent := recordSends()
 	var logs lockedBuffer
 	logger := slog.New(slog.NewTextHandler(&logs, nil))
-	startListener(t, "wsjtx", config.Listener{Protocol: "wsjtx", Address: addr, Tags: []string{"wsjtx", "ft8"}}, store, info, logger, send)
+	startListener(t, config.Listener{Protocol: "wsjtx", Address: addr, Tags: []string{"wsjtx", "ft8"}}, store, info, logger, send)
 
 	// The listener binds in the background, so send until the QSO lands.
-	packet := wsjtxLoggedADIF("WSJT-X", testWSJTXADIF)
+	packet := wsjtxLoggedADIF(testWSJTXADIF)
 	require.Eventually(t, func() bool {
 		sendUDP(t, addr, packet)
 		return len(sent()) > 0
@@ -141,7 +133,7 @@ func TestRunListenerLogsQSOsOnce(t *testing.T) {
 
 	// WSJT-X sending the QSO again doesn't log it twice.
 	sendUDP(t, addr, packet)
-	sendUDP(t, addr, wsjtxLoggedADIF("WSJT-X", "garbage <call:2>K1"))
+	sendUDP(t, addr, wsjtxLoggedADIF("garbage <call:2>K1"))
 	require.Eventually(t, func() bool {
 		return strings.Contains(logs.String(), "dropped")
 	}, 3*time.Second, 20*time.Millisecond, "the bad packet is logged")
@@ -304,15 +296,15 @@ func TestHandleListenerEventTagsUnreachableLookup(t *testing.T) {
 }
 
 // wsjtxStatus returns a WSJT-X Status (type 1) packet, cut after the mode.
-func wsjtxStatus(id string, dialHz uint64, mode string) []byte {
-	b := wsjtxHeader(1, id)
+func wsjtxStatus(dialHz uint64, mode string) []byte {
+	b := wsjtxHeader(1)
 	b = binary.BigEndian.AppendUint64(b, dialHz)
 	return appendQString(b, mode)
 }
 
 // wsjtxDecode returns a WSJT-X Decode (type 2) packet for message.
-func wsjtxDecode(id, message string) []byte {
-	b := wsjtxHeader(2, id)
+func wsjtxDecode(message string) []byte {
+	b := wsjtxHeader(2)
 	b = append(b, 1)                        // new
 	b = append(b, make([]byte, 4+4+8+4)...) // time, SNR, delta time, delta frequency
 	b = appendQString(b, "~")               // mode
@@ -320,13 +312,13 @@ func wsjtxDecode(id, message string) []byte {
 	return append(b, 0, 0) // low confidence, off air
 }
 
-// wsjtxHeader starts a WSJT-X packet of msgType from id.
-func wsjtxHeader(msgType uint32, id string) []byte {
+// wsjtxHeader starts a WSJT-X packet of msgType from the instance "WSJT-X".
+func wsjtxHeader(msgType uint32) []byte {
 	var b []byte
 	b = binary.BigEndian.AppendUint32(b, 0xADBCCBDA)
 	b = binary.BigEndian.AppendUint32(b, 3)
 	b = binary.BigEndian.AppendUint32(b, msgType)
-	return appendQString(b, id)
+	return appendQString(b, "WSJT-X")
 }
 
 // appendQString appends s as a QByteArray.
@@ -378,13 +370,13 @@ func TestRunListenerHighlightsWorkedCalls(t *testing.T) {
 	addr := freeUDPAddr(t)
 	send, _ := recordSends()
 	cfg := config.Listener{Protocol: "wsjtx", Address: addr, Highlight: true, Colors: config.DefaultHighlightColors}
-	startListener(t, "wsjtx", cfg, store, callinfo.Looker{}, slog.New(slog.DiscardHandler), send)
+	startListener(t, cfg, store, callinfo.Looker{}, slog.New(slog.DiscardHandler), send)
 
 	wsjtx := newFakeWSJTX(t, addr)
 	var reply []byte
 	require.Eventually(t, func() bool {
-		wsjtx.send(wsjtxStatus("WSJT-X", 14_074_000, "FT8"))
-		wsjtx.send(wsjtxDecode("WSJT-X", "CQ K1AB FN42"))
+		wsjtx.send(wsjtxStatus(14_074_000, "FT8"))
+		wsjtx.send(wsjtxDecode("CQ K1AB FN42"))
 		reply = wsjtx.read(50 * time.Millisecond)
 		return reply != nil
 	}, 3*time.Second, 10*time.Millisecond)
@@ -394,8 +386,8 @@ func TestRunListenerHighlightsWorkedCalls(t *testing.T) {
 	assert.Equal(t, listener.WSJTXHighlightCallsign("WSJT-X", "K1AB", nil, gray, false), reply)
 
 	// A call worked on another band is highlighted as worked.
-	wsjtx.send(wsjtxStatus("WSJT-X", 7_074_000, "FT8"))
-	wsjtx.send(wsjtxDecode("WSJT-X", "W9XYZ K1AB -10"))
+	wsjtx.send(wsjtxStatus(7_074_000, "FT8"))
+	wsjtx.send(wsjtxDecode("W9XYZ K1AB -10"))
 	yellow, err := config.ParseColor(config.DefaultHighlightColors.Worked.Background)
 	require.NoError(t, err)
 	assert.Equal(t, listener.WSJTXHighlightCallsign("WSJT-X", "K1AB", yellow, nil, false), wsjtx.read(3*time.Second))
@@ -408,16 +400,16 @@ func TestRunListenerHighlightsLoggedCall(t *testing.T) {
 	cfg := config.Listener{Protocol: "wsjtx", Address: addr, Highlight: true, Colors: config.DefaultHighlightColors}
 	// Without a DXCC lookup, K1AB is not highlighted as an all-time new
 	// entity.
-	startListener(t, "wsjtx", cfg, store, callinfo.Looker{Logbook: store}, slog.New(slog.DiscardHandler), send)
+	startListener(t, cfg, store, callinfo.Looker{Logbook: store}, slog.New(slog.DiscardHandler), send)
 
 	wsjtx := newFakeWSJTX(t, addr)
 	// A new call isn't highlighted by default, so nothing comes back
 	// until the QSO is logged.
 	require.Eventually(t, func() bool {
-		wsjtx.send(wsjtxStatus("WSJT-X", 14_074_000, "FT8"))
-		wsjtx.send(wsjtxDecode("WSJT-X", "CQ K1AB FN42"))
-		wsjtx.send(wsjtxLoggedADIF("WSJT-X", testWSJTXADIF))
-		wsjtx.send(wsjtxDecode("WSJT-X", "W1XYZ K1AB RR73"))
+		wsjtx.send(wsjtxStatus(14_074_000, "FT8"))
+		wsjtx.send(wsjtxDecode("CQ K1AB FN42"))
+		wsjtx.send(wsjtxLoggedADIF(testWSJTXADIF))
+		wsjtx.send(wsjtxDecode("W1XYZ K1AB RR73"))
 		return wsjtx.read(50*time.Millisecond) != nil
 	}, 3*time.Second, 10*time.Millisecond)
 }
@@ -432,13 +424,13 @@ func TestRunListenerHighlightsNewEntity(t *testing.T) {
 	addr := freeUDPAddr(t)
 	send, _ := recordSends()
 	cfg := config.Listener{Protocol: "wsjtx", Address: addr, Highlight: true, Colors: config.DefaultHighlightColors}
-	startListener(t, "wsjtx", cfg, store, callinfo.Looker{DXCC: dxcc.Default()}, slog.New(slog.DiscardHandler), send)
+	startListener(t, cfg, store, callinfo.Looker{DXCC: dxcc.Default()}, slog.New(slog.DiscardHandler), send)
 
 	wsjtx := newFakeWSJTX(t, addr)
 	var reply []byte
 	require.Eventually(t, func() bool {
-		wsjtx.send(wsjtxStatus("WSJT-X", 14_074_000, "FT8"))
-		wsjtx.send(wsjtxDecode("WSJT-X", "CQ JA1ABC PM95"))
+		wsjtx.send(wsjtxStatus(14_074_000, "FT8"))
+		wsjtx.send(wsjtxDecode("CQ JA1ABC PM95"))
 		reply = wsjtx.read(50 * time.Millisecond)
 		return reply != nil
 	}, 3*time.Second, 10*time.Millisecond)
@@ -446,8 +438,8 @@ func TestRunListenerHighlightsNewEntity(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, listener.WSJTXHighlightCallsign("WSJT-X", "JA1ABC", pink, nil, false), reply, "Japan is an all-time new one")
 
-	wsjtx.send(wsjtxStatus("WSJT-X", 7_074_000, "FT8"))
-	wsjtx.send(wsjtxDecode("WSJT-X", "CQ VE1ABC FN74"))
+	wsjtx.send(wsjtxStatus(7_074_000, "FT8"))
+	wsjtx.send(wsjtxDecode("CQ VE1ABC FN74"))
 	orange, err := config.ParseColor(config.DefaultHighlightColors.NewEntityBand.Background)
 	require.NoError(t, err)
 	assert.Equal(t, listener.WSJTXHighlightCallsign("WSJT-X", "VE1ABC", orange, nil, false), wsjtx.read(3*time.Second),
@@ -461,13 +453,13 @@ func TestRunListenerWithoutHighlightDoesNotReply(t *testing.T) {
 	require.NoError(t, err)
 	addr := freeUDPAddr(t)
 	send, sent := recordSends()
-	startListener(t, "wsjtx", config.Listener{Protocol: "wsjtx", Address: addr}, store, callinfo.Looker{}, slog.New(slog.DiscardHandler), send)
+	startListener(t, config.Listener{Protocol: "wsjtx", Address: addr}, store, callinfo.Looker{}, slog.New(slog.DiscardHandler), send)
 
 	wsjtx := newFakeWSJTX(t, addr)
 	// Logging a QSO shows the listener is up.
 	require.Eventually(t, func() bool {
-		wsjtx.send(wsjtxDecode("WSJT-X", "CQ K1AB FN42"))
-		wsjtx.send(wsjtxLoggedADIF("WSJT-X", strings.Replace(testWSJTXADIF, "130102", "140102", 1)))
+		wsjtx.send(wsjtxDecode("CQ K1AB FN42"))
+		wsjtx.send(wsjtxLoggedADIF(strings.Replace(testWSJTXADIF, "130102", "140102", 1)))
 		return len(sent()) > 0
 	}, 3*time.Second, 10*time.Millisecond)
 	assert.Nil(t, wsjtx.read(100*time.Millisecond))
@@ -500,10 +492,10 @@ func TestRunListenerBadHighlightColorsStillLogs(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(&logs, nil))
 	send, sent := recordSends()
 	cfg := config.Listener{Protocol: "wsjtx", Address: addr, Highlight: true, Colors: config.HighlightColors{Worked: config.HighlightColor{Background: "yellow"}}}
-	startListener(t, "wsjtx", cfg, store, callinfo.Looker{}, logger, send)
+	startListener(t, cfg, store, callinfo.Looker{}, logger, send)
 
 	require.Eventually(t, func() bool {
-		sendUDP(t, addr, wsjtxLoggedADIF("WSJT-X", testWSJTXADIF))
+		sendUDP(t, addr, wsjtxLoggedADIF(testWSJTXADIF))
 		return len(sent()) > 0
 	}, 3*time.Second, 20*time.Millisecond)
 	assert.Contains(t, logs.String(), "highlighting off")

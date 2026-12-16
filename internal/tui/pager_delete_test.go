@@ -33,7 +33,7 @@ func tagsValue(t *testing.T, m Model) string {
 }
 
 func TestPagerDeleteConfirmation(t *testing.T) {
-	m, _ := newPagerBulkModel(t, 5)
+	m, _ := newPagerBulkModel(t)
 
 	m = pressPager(t, m, deleteKey)
 
@@ -43,7 +43,7 @@ func TestPagerDeleteConfirmation(t *testing.T) {
 }
 
 func TestPagerDelete(t *testing.T) {
-	m, s := newPagerBulkModel(t, 5)
+	m, s := newPagerBulkModel(t)
 	m.pager.scroll = 3
 
 	m = pressPager(t, m, deleteKey, yesKey)
@@ -60,7 +60,7 @@ func TestPagerDelete(t *testing.T) {
 }
 
 func TestPagerDeleteCancel(t *testing.T) {
-	m, s := newPagerBulkModel(t, 5)
+	m, s := newPagerBulkModel(t)
 	m.pager.scroll = 3
 
 	m = pressPager(t, m, deleteKey, keyPress('n', 0))
@@ -74,7 +74,7 @@ func TestPagerDeleteCancel(t *testing.T) {
 }
 
 func TestPagerDeleteLastQSO(t *testing.T) {
-	m, s := newPagerBulkModel(t, 5)
+	m, s := newPagerBulkModel(t)
 	m = pressPager(t, m, keyPress('j', 0), keyPress('j', 0))
 	require.Equal(t, int64(1), m.mustCurrentID(t))
 
@@ -101,7 +101,7 @@ func TestPagerDeleteOnlyQSO(t *testing.T) {
 }
 
 func TestPagerBulkDelete(t *testing.T) {
-	m, s := newPagerBulkModel(t, 5)
+	m, s := newPagerBulkModel(t)
 
 	m = pressPager(t, m, prefixKey, bulkDeleteKey)
 	require.Equal(t, promptConfirm, m.prompt)
@@ -118,7 +118,7 @@ func TestPagerBulkDelete(t *testing.T) {
 }
 
 func TestPagerBulkDeleteCancel(t *testing.T) {
-	m, s := newPagerBulkModel(t, 5)
+	m, s := newPagerBulkModel(t)
 
 	m = pressPager(t, m, prefixKey, bulkDeleteKey, keyPress('n', 0))
 
@@ -128,7 +128,7 @@ func TestPagerBulkDeleteCancel(t *testing.T) {
 }
 
 func TestPagerBulkDeleteShownQSO(t *testing.T) {
-	m, s := newPagerBulkModel(t, 5)
+	m, s := newPagerBulkModel(t)
 	// Mark QSO 3, the one shown, too.
 	m = pressPager(t, m, toggleKey, keyPress('k', 0))
 	require.Equal(t, int64(3), m.mustCurrentID(t))
@@ -145,7 +145,7 @@ func TestPagerBulkDeleteShownQSO(t *testing.T) {
 }
 
 func TestPagerBulkDeleteShownLastQSOs(t *testing.T) {
-	m, s := newPagerBulkModel(t, 5)
+	m, s := newPagerBulkModel(t)
 	// Unmark QSOs 5 and 4 and mark QSOs 3 to 1; t stays on the last QSO.
 	m = pressPager(t, m, keyPress('k', 0), keyPress('k', 0))
 	m = pressPager(t, m, toggleKey, toggleKey, toggleKey, toggleKey, toggleKey, keyPress('k', 0))
@@ -161,7 +161,7 @@ func TestPagerBulkDeleteShownLastQSOs(t *testing.T) {
 }
 
 func TestPagerBulkDeleteEverything(t *testing.T) {
-	m, s := newPagerBulkModel(t, 5)
+	m, s := newPagerBulkModel(t)
 	m = pressPager(t, m, toggleKey, toggleKey, toggleKey)
 	require.Len(t, m.idx.marks, 5)
 
@@ -173,7 +173,7 @@ func TestPagerBulkDeleteEverything(t *testing.T) {
 }
 
 func TestPagerBulkSave(t *testing.T) {
-	m, _ := newPagerBulkModel(t, 5)
+	m, _ := newPagerBulkModel(t)
 	path := filepath.Join(t.TempDir(), "marked.adi")
 
 	m = pressPager(t, m, prefixKey, bulkSaveKey)
@@ -188,7 +188,7 @@ func TestPagerBulkSave(t *testing.T) {
 }
 
 func TestPagerBulkTag(t *testing.T) {
-	m, s := newPagerBulkModel(t, 5)
+	m, s := newPagerBulkModel(t)
 	m = tallPager(t, m)
 	// Mark QSO 3, the one shown, too.
 	m = pressPager(t, m, toggleKey, keyPress('k', 0))
@@ -229,7 +229,7 @@ func TestPagerBulkUntag(t *testing.T) {
 
 // The index's ;d moves on to the next QSO as well.
 func TestBulkDeleteMovesOnPastDeletedQSOs(t *testing.T) {
-	m, s := newBulkModel(t, 5)
+	m, s := newBulkModel(t)
 	// Mark QSO 3, under the cursor, too.
 	m = press(t, m, toggleKey, keyPress('k', 0))
 	require.Equal(t, int64(3), currentID(t, m))
