@@ -47,6 +47,10 @@ type Store interface {
 	// Slots groups the QSOs matching e into award slots: QSOs with the same
 	// DXCC entity, band, mode and submode. A nil e matches every QSO.
 	Slots(ctx context.Context, e Expr) ([]Slot, error)
+	// AwardSlots groups the QSOs matching e by everything awards count,
+	// including the state, CQ zone and the services that confirmed them. A
+	// nil e matches every QSO.
+	AwardSlots(ctx context.Context, e Expr) ([]AwardSlot, error)
 	// Tag applies tags to each of the given QSOs, creating tags as needed.
 	Tag(ctx context.Context, qsoIDs []int64, tags ...string) error
 	// Untag removes tags from each of the given QSOs.

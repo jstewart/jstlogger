@@ -1,6 +1,7 @@
 package logbook
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 )
@@ -65,4 +66,21 @@ func BandForFreq(hz int64) (string, bool) {
 // enumeration that BandForFreq knows.
 func IsBand(name string) bool {
 	return slices.ContainsFunc(bands, func(b band) bool { return strings.EqualFold(b.name, name) })
+}
+
+// CompareBands orders ADIF band names by frequency, lowest first, ignoring
+// case. Names that BandForFreq does not know come after the others, in
+// alphabetical order.
+func CompareBands(a, b string) int {
+	rank := func(name string) int {
+		i := slices.IndexFunc(bands, func(b band) bool { return strings.EqualFold(b.name, name) })
+		if i < 0 {
+			return len(bands)
+		}
+		return i
+	}
+	if c := cmp.Compare(rank(a), rank(b)); c != 0 {
+		return c
+	}
+	return strings.Compare(strings.ToLower(a), strings.ToLower(b))
 }

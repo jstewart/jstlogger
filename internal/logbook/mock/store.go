@@ -56,6 +56,21 @@ func (mr *MockStoreMockRecorder) Add(ctx, q any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Add", reflect.TypeOf((*MockStore)(nil).Add), ctx, q)
 }
 
+// AwardSlots mocks base method.
+func (m *MockStore) AwardSlots(ctx context.Context, e logbook.Expr) ([]logbook.AwardSlot, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AwardSlots", ctx, e)
+	ret0, _ := ret[0].([]logbook.AwardSlot)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// AwardSlots indicates an expected call of AwardSlots.
+func (mr *MockStoreMockRecorder) AwardSlots(ctx, e any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AwardSlots", reflect.TypeOf((*MockStore)(nil).AwardSlots), ctx, e)
+}
+
 // Count mocks base method.
 func (m *MockStore) Count(ctx context.Context, e logbook.Expr) (int, error) {
 	m.ctrl.T.Helper()
