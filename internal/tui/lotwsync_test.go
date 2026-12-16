@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"runtime"
 	"slices"
 	"sync"
 	"testing"
@@ -335,6 +336,53 @@ func TestLoTWSyncRuns(t *testing.T) {
 	assert.Contains(t, statusLine(t, m), "312 uploaded, 9 skipped (no certificate), 41 confirmed, 2 unmatched")
 	assert.NotContains(t, statusLine(t, m), "esc to stop")
 	assert.Len(t, m.idx.marks, 2, "W leaves the marks alone")
+}
+
+// TestLoTWSyncProgressBeforeDone checks that every progress update of a
+// sync is shown before the sync is reported done. With one P, the done
+// message used to overtake the last progress update every time.
+func TestLoTWSyncProgressBeforeDone(t *testing.T) {
+	prev := runtime.GOMAXPROCS(1)
+	t.Cleanup(func() { runtime.GOMAXPROCS(prev) })
+
+	steps := []lotw.Progress{
+		{Phase: lotw.PhaseUpload, Done: 0, Total: 2},
+		{Phase: lotw.PhaseUpload, Done: 2, Total: 2},
+		{Phase: lotw.PhaseDownload},
+	}
+	want := []string{
+		"Uploading 0/2… esc to stop",
+		"Uploading 2/2… esc to stop",
+		"Downloading confirmations… esc to stop",
+	}
+	for range 50 {
+		f := &fakeLoTWSyncer{pending: 2, steps: steps, res: lotw.QSOSyncResult{Uploaded: 2}}
+		m := newLoTWSyncModel(t, f)
+		m = ask(t, m, lotwSyncKey)
+		m, cmd := update(t, m, keyPress('y', 0))
+		done := false
+		m, progress := driveLoTWSync(t, m, cmd, func(m Model, msg tea.Msg) (Model, tea.Cmd) {
+			if _, ok := msg.(lotwSyncDoneMsg); ok {
+				done = true
+			}
+			return m, nil
+		})
+		require.True(t, done, "the sync reports done")
+		require.Equal(t, want, progress, "each progress update is shown before the sync is done")
+		require.Nil(t, m.lotwSync)
+	}
+}
+
+func TestLoTWSyncFailsBeforeProgress(t *testing.T) {
+	f := &fakeLoTWSyncer{pending: 2, err: fmt.Errorf("sync with LoTW: lotw: report: %w", lotw.ErrAuth)}
+	m := newLoTWSyncModel(t, f)
+	m = ask(t, m, lotwSyncKey)
+	m, cmd := update(t, m, keyPress('y', 0))
+	m, progress := driveLoTWSync(t, m, cmd, nil)
+
+	assert.Empty(t, progress, "the sync reported no progress")
+	assert.Nil(t, m.lotwSync, "the sync is done")
+	assert.Contains(t, statusLine(t, m), "LoTW sync stopped: LoTW login failed")
 }
 
 func TestLoTWSyncMarked(t *testing.T) {

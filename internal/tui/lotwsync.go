@@ -54,8 +54,10 @@ type lotwSyncRun struct {
 	// unmarked once synced.
 	marked bool
 	// progress carries the progress of the run from the goroutine that
-	// syncs to the UI.
+	// syncs to the UI, and done carries its outcome once progress closes,
+	// so the UI applies every update before it ends the run.
 	progress chan lotw.Progress
+	done     chan lotwSyncDoneMsg
 	// cancel stops the run, and canceled reports that esc stopped it.
 	cancel   context.CancelFunc
 	canceled bool
@@ -188,40 +190,45 @@ func (m Model) startLoTWSync(ids []int64) (Model, tea.Cmd) {
 		gen:      m.lotwSyncGen,
 		marked:   ids != nil,
 		progress: make(chan lotw.Progress),
+		done:     make(chan lotwSyncDoneMsg, 1),
 		cancel:   cancel,
 	}
 	m.lotwSync = r
 	m.idx.progress = "Syncing with LoTW… esc to stop"
 	return m, tea.Batch(
-		runLoTWSyncCmd(ctx, m.lotwSyncer, r.gen, ids, r.progress),
-		waitLoTWProgressCmd(r.gen, r.progress),
+		runLoTWSyncCmd(ctx, m.lotwSyncer, r.gen, ids, r.progress, r.done),
+		waitLoTWProgressCmd(r.gen, r.progress, r.done),
 	)
 }
 
 // runLoTWSyncCmd returns a command that syncs the QSOs with the given IDs
-// for run gen, sending its progress on progress, which it closes when the
-// sync returns. Each send waits for the UI to take it, unless ctx is
-// canceled first.
-func runLoTWSyncCmd(ctx context.Context, s LoTWSyncer, gen int, ids []int64, progress chan<- lotw.Progress) tea.Cmd {
+// for run gen, sending its progress on progress. When the sync returns, it
+// puts the outcome on done, which must have room for it, and then closes
+// progress; the command itself returns no message, so the outcome reaches
+// the UI only through waitLoTWProgressCmd, after every progress update.
+// Each send waits for the UI to take it, unless ctx is canceled first.
+func runLoTWSyncCmd(ctx context.Context, s LoTWSyncer, gen int, ids []int64, progress chan<- lotw.Progress, done chan<- lotwSyncDoneMsg) tea.Cmd {
 	return func() tea.Msg {
-		defer close(progress)
 		res, err := s.Run(ctx, ids, func(p lotw.Progress) {
 			select {
 			case progress <- p:
 			case <-ctx.Done():
 			}
 		})
-		return lotwSyncDoneMsg{gen: gen, res: res, err: err}
+		done <- lotwSyncDoneMsg{gen: gen, res: res, err: err}
+		close(progress)
+		return nil
 	}
 }
 
 // waitLoTWProgressCmd returns a command that waits for the next progress
-// of run gen. It returns nil once the run has closed progress.
-func waitLoTWProgressCmd(gen int, progress <-chan lotw.Progress) tea.Cmd {
+// of run gen. Once the run has closed progress, it returns the run's
+// outcome from done instead.
+func waitLoTWProgressCmd(gen int, progress <-chan lotw.Progress, done <-chan lotwSyncDoneMsg) tea.Cmd {
 	return func() tea.Msg {
 		p, ok := <-progress
 		if !ok {
-			return nil
+			return <-done
 		}
 		return lotwSyncProgressMsg{gen: gen, progress: p}
 	}
@@ -237,7 +244,7 @@ func (m Model) applyLoTWProgress(msg lotwSyncProgressMsg) (Model, tea.Cmd) {
 	if !r.canceled {
 		m.idx.progress = lotwProgressText(msg.progress)
 	}
-	return m, waitLoTWProgressCmd(r.gen, r.progress)
+	return m, waitLoTWProgressCmd(r.gen, r.progress, r.done)
 }
 
 // lotwProgressText returns the status of a sync at p, such as "Uploading
