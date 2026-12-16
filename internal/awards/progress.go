@@ -46,6 +46,23 @@ func ParseAward(s string) (Award, error) {
 	return 0, fmt.Errorf("%w: %q", ErrUnknownAward, s)
 }
 
+// Items returns every item the award asks for, in the order Tally lists them:
+// entities and states by name, zones by number. Deleted DXCC entities are left
+// out. It is nil for an unknown award.
+func (a Award) Items() []Item {
+	r, ok := rulesOf[a]
+	if !ok {
+		return nil
+	}
+	return slices.Clone(r.items())
+}
+
+// CountsBand reports whether QSOs on band, ignoring case, count for the award.
+func (a Award) CountsBand(band string) bool {
+	r, ok := rulesOf[a]
+	return ok && !slices.Contains(r.noBands, strings.ToLower(strings.TrimSpace(band)))
+}
+
 // Item is one thing an award asks you to work: a DXCC entity, a US state or a
 // CQ zone.
 type Item struct {
