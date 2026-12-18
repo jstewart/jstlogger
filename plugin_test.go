@@ -28,15 +28,25 @@ func readJSON[T any](t *testing.T, path string) T {
 	return v
 }
 
-// pluginDir returns the directory of the jstlogger plugin, as the repo's
-// marketplace lists it.
-func pluginDir(t *testing.T) string {
+// pluginSource is where the marketplace fetches the plugin from: a folder of
+// this repo at a release tag, so users get the skills written for the
+// released binary rather than whatever is on main.
+type pluginSource struct {
+	Source string `json:"source"`
+	URL    string `json:"url"`
+	Path   string `json:"path"`
+	Ref    string `json:"ref"`
+}
+
+// marketSource returns where the repo's marketplace fetches the jstlogger
+// plugin from.
+func marketSource(t *testing.T) pluginSource {
 	t.Helper()
 	type market struct {
 		Name    string `json:"name"`
 		Plugins []struct {
-			Name   string `json:"name"`
-			Source string `json:"source"`
+			Name   string       `json:"name"`
+			Source pluginSource `json:"source"`
 		} `json:"plugins"`
 	}
 	m := readJSON[market](t, filepath.Join(".claude-plugin", "marketplace.json"))
@@ -44,19 +54,40 @@ func pluginDir(t *testing.T) string {
 	require.Len(t, m.Plugins, 1)
 	p := m.Plugins[0]
 	assert.Equal(t, "jstlogger", p.Name)
-	require.True(t, strings.HasPrefix(p.Source, "./"), "a local source starts with ./: %q", p.Source)
-	return filepath.FromSlash(p.Source)
+	assert.Equal(t, "git-subdir", p.Source.Source)
+	assert.Equal(t, "jstewart/jstlogger", p.Source.URL)
+	require.NotEmpty(t, p.Source.Path)
+	return p.Source
+}
+
+// pluginDir returns the plugin's directory in this checkout.
+func pluginDir(t *testing.T) string {
+	t.Helper()
+	return filepath.FromSlash(marketSource(t).Path)
+}
+
+// pluginManifest is the plugin's .claude-plugin/plugin.json.
+type pluginManifest struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Version     string `json:"version"`
 }
 
 func TestPluginManifest(t *testing.T) {
-	dir := pluginDir(t)
-	type manifest struct {
-		Name        string `json:"name"`
-		Description string `json:"description"`
-	}
-	m := readJSON[manifest](t, filepath.Join(dir, ".claude-plugin", "plugin.json"))
+	m := readJSON[pluginManifest](t, filepath.Join(pluginDir(t), ".claude-plugin", "plugin.json"))
 	assert.Equal(t, "jstlogger", m.Name)
 	assert.NotEmpty(t, m.Description)
+}
+
+// releaseTag matches a release tag, as CONTRIBUTING.md describes them.
+var releaseTag = regexp.MustCompile(`^v\d+\.\d+\.\d+$`)
+
+func TestPluginVersionIsItsReleaseTag(t *testing.T) {
+	src := marketSource(t)
+	m := readJSON[pluginManifest](t, filepath.Join(pluginDir(t), ".claude-plugin", "plugin.json"))
+	assert.Regexp(t, releaseTag, src.Ref, "the marketplace fetches the plugin from a release tag")
+	assert.Equal(t, src.Ref, "v"+m.Version,
+		"users stay on a cached plugin until its version changes, so it changes with the tag; run just plugin-version")
 }
 
 func TestPluginStartsMCPServer(t *testing.T) {

@@ -9,9 +9,20 @@
   "plugins": [
     {
       "name": "jstlogger",
-      "source": "./plugin",
+      "source": {
+        "source": "git-subdir",
+        "url": "jstewart/jstlogger",
+        "path": "plugin",
+        "ref": "v0.1.0"
+      },
       "description": "Ask Claude about your jstlogger log: award progress, stations worked and what to chase next",
-      "keywords": ["ham-radio", "amateur-radio", "logbook", "dxcc", "mcp"]
+      "keywords": [
+        "ham-radio",
+        "amateur-radio",
+        "logbook",
+        "dxcc",
+        "mcp"
+      ]
     }
   ]
 }

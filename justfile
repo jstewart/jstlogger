@@ -39,6 +39,25 @@ release-check:
     goreleaser check
     goreleaser release --snapshot --clean
 
+# Point the Claude Code plugin at a release, such as 0.2.0, before tagging
+# it v0.2.0: the plugin's version, and the tag its marketplace fetches it
+# from. Users stay on their cached plugin until the version changes.
+plugin-version version:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ ! "{{version}}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        echo "plugin-version: give a version such as 0.2.0, without the v" >&2
+        exit 1
+    fi
+    for f in plugin/.claude-plugin/plugin.json .claude-plugin/marketplace.json; do
+        case "$f" in
+        plugin/*) filter='.version = $v' ;;
+        *) filter='.plugins[0].source.ref = "v" + $v' ;;
+        esac
+        jq --arg v "{{version}}" "$filter" "$f" > "$f.tmp"
+        mv "$f.tmp" "$f"
+    done
+
 # Preview the docs site at http://localhost:1313/jstlogger/, rebuilding as
 # pages change. Needs Hugo (CI pins it in .github/workflows/docs.yml) and Go.
 docs:

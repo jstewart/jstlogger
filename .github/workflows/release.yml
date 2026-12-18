@@ -18,8 +18,25 @@ jobs:
     # The same format, vet, build, test, lint and vulncheck steps as CI.
     uses: ./.github/workflows/ci.yml
 
+  plugin-version:
+    # The Claude Code plugin is fetched from this tag, at the version its
+    # manifest gives, so they must agree. just plugin-version sets both.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the plugin version matches the tag
+        run: |
+          version=$(jq -r .version plugin/.claude-plugin/plugin.json)
+          ref=$(jq -r '.plugins[0].source.ref' .claude-plugin/marketplace.json)
+          if [ "v$version" != "$GITHUB_REF_NAME" ] || [ "$ref" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME, but the plugin is version $version fetched from $ref."
+            echo "Run just plugin-version ${GITHUB_REF_NAME#v} on main, merge it, and tag that commit."
+            exit 1
+          fi
+
   release:
-    needs: checks
+    needs: [checks, plugin-version]
     runs-on: ubuntu-latest
     permissions:
       # Create the release and upload its files.
