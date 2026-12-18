@@ -20,7 +20,7 @@ Created by Jason Stewart - K8JST
 - LoTW sync without TQSL, and LoTW and eQSL AG status for every call
 - ADIF import and export
 - A read-only MCP server, so AI agents such as Claude can answer questions
-  about your log
+  about your log, and a Claude Code plugin that sets it up
 
 ## Install
 
