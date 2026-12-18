@@ -62,6 +62,14 @@ claude mcp add --scope user jstlogger -- jstlogger --mcp
 
 Use one or the other, not both.
 
+The plugin matches your jstlogger release. When you upgrade jstlogger,
+update the plugin too:
+
+```sh
+claude plugin marketplace update jstlogger
+claude plugin update jstlogger@jstlogger
+```
+
 ### Claude Desktop
 
 Open **Settings → Developer → Edit Config** and add jstlogger:
