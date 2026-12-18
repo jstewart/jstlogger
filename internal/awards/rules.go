@@ -20,6 +20,9 @@ type rules struct {
 	services []string
 	// noBands are the bands that don't count.
 	noBands []string
+	// noBandAwards are the bands that count toward the award on all bands,
+	// but have no single-band award.
+	noBandAwards []string
 	// items returns the items to work, in the order to list them.
 	items func() []Item
 	// key returns the key of the slot's item, or why the slot has none.
@@ -44,6 +47,15 @@ type rules struct {
 //     (https://www.arrl.org/news/lotw-support-for-cq-worked-all-zones-waz-award-goes-live).
 //     CQ's own page on online confirmations is
 //     https://cq-amateur-radio.com/cq_awards/cq_on_line_confirmation/cq_on_line_confirmations.html.
+//   - WAC: the IARU rules RAC issues it under, updated 2025-04-06, at
+//     https://www.rac.ca/mivahih/2025/04/IARU-WAC.Rules_.en_.pdf; ARRL issues
+//     it elsewhere (https://www.arrl.org/wac). Confirmations are cards, LoTW,
+//     QRZ.com and eQSLs from Authenticity Guaranteed members. A confirmation
+//     doesn't say whether an eQSL came from one, so eQSL is left out. Any band
+//     counts, but there is no 60m single-band award. Satellites have their
+//     own award, and repeaters don't count. Continents are the DXCC list's
+//     (https://www.arrl.org/files/file/DXCC/WAC_Continents.txt), so Hawaii is
+//     in Oceania; Antarctica doesn't count.
 var rulesOf = map[Award]rules{
 	DXCC: {
 		name:     "DXCC",
@@ -68,6 +80,19 @@ var rulesOf = map[Award]rules{
 		items:    zones,
 		key:      zoneKey,
 	},
+	WAC: {
+		name:         "WAC",
+		goal:         len(continents),
+		services:     []string{logbook.ServiceLoTW, logbook.ServiceCard},
+		noBandAwards: []string{"60m"},
+		items:        func() []Item { return continents },
+		key:          continentKey,
+	},
+}
+
+// bandAward reports whether the award has a single-band award for band.
+func (r rules) bandAward(band string) bool {
+	return !slices.Contains(r.noBandAwards, band)
 }
 
 // relayModes are the ADIF propagation modes that go through a satellite,
@@ -174,4 +199,45 @@ var states = []Item{
 	{"SD", "South Dakota"}, {"TN", "Tennessee"}, {"TX", "Texas"}, {"UT", "Utah"},
 	{"VT", "Vermont"}, {"VA", "Virginia"}, {"WA", "Washington"}, {"WV", "West Virginia"},
 	{"WI", "Wisconsin"}, {"WY", "Wyoming"},
+}
+
+// continents are the continents WAC asks for, in order of name.
+var continents = []Item{
+	{Key: "AF", Name: "Africa"},
+	{Key: "AS", Name: "Asia"},
+	{Key: "EU", Name: "Europe"},
+	{Key: "NA", Name: "North America"},
+	{Key: "OC", Name: "Oceania"},
+	{Key: "SA", Name: "South America"},
+}
+
+// Antarctica's DXCC entity number and continent code.
+const (
+	entityAntarctica = 13
+	antarctica       = "AN"
+)
+
+// continentKey returns the code of the slot's continent: the one logged, or
+// else its DXCC entity's. Antarctica's QSOs could never count, though the
+// country file puts its entity in South America.
+func continentKey(sl logbook.AwardSlot) (string, skip) {
+	if sl.DXCC == entityAntarctica {
+		return "", irrelevant
+	}
+	cont := sl.Continent
+	if !isContinent(cont) {
+		cont, _ = dxcc.Default().EntityContinent(sl.DXCC)
+	}
+	switch {
+	case cont == antarctica:
+		return "", irrelevant
+	case !isContinent(cont):
+		return "", noContinent
+	}
+	return cont, counted
+}
+
+// isContinent reports whether code is a continent code, Antarctica's too.
+func isContinent(code string) bool {
+	return code == antarctica || slices.ContainsFunc(continents, func(it Item) bool { return it.Key == code })
 }

@@ -184,3 +184,30 @@ func TestDefault(t *testing.T) {
 	assert.InDelta(t, 60.50, shetland.Lat, 1e-9, "a WAE entity keeps its own location")
 	assert.InDelta(t, -1.50, shetland.Lon, 1e-9)
 }
+
+func TestEntityContinent(t *testing.T) {
+	table, err := Parse(strings.NewReader(
+		"K,United States,291,NA,5,8,37.60,91.87,5.0,K W KH6(31)[61]{OC};\n" +
+			"*TA1,European Turkey,390,EU,20,39,41.02,-28.97,-2.0,TA1;\n" +
+			"TA,Asiatic Turkey,390,AS,20,39,39.18,-35.65,-2.0,TA;\n"))
+	require.NoError(t, err)
+	tests := []struct {
+		code int
+		want string
+		ok   bool
+	}{
+		{291, "NA", true},
+		{390, "AS", true}, // the DXCC entity's continent, not a WAE entity's
+		{1, "", false},
+		{0, "", false},
+	}
+	for _, tt := range tests {
+		got, ok := table.EntityContinent(tt.code)
+		assert.Equal(t, tt.ok, ok, tt.code)
+		assert.Equal(t, tt.want, got, tt.code)
+	}
+
+	got, ok := Default().EntityContinent(110)
+	assert.True(t, ok)
+	assert.Equal(t, "OC", got, "Hawaii")
+}

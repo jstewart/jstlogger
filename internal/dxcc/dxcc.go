@@ -33,6 +33,17 @@ type Table struct {
 	exact        map[string]Entity // calls listed as "=CALL"
 	prefixes     map[string]Entity
 	maxPrefixLen int
+	// continents holds the continent of each DXCC entity.
+	continents map[int]string
+}
+
+// EntityContinent returns the continent of the DXCC entity with code, as the
+// country file gives it, such as "OC" for Hawaii (110). Calls in an entity
+// that spans continents can be in another one. It reports false for an entity
+// the country file doesn't list, such as a deleted one.
+func (t *Table) EntityContinent(code int) (string, bool) {
+	c, ok := t.continents[code]
+	return c, ok
 }
 
 // Default returns the table parsed from the embedded cty.csv snapshot. It

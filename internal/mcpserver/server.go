@@ -112,9 +112,11 @@ func New(cfg Config) *mcp.Server {
 			"a new call, band or mode for the station, or a new DXCC entity, or band or mode for that entity. "+
 			"Portable forms of a call, such as W1AW/P, count as the same station."), s.workedBefore)
 	mcp.AddTool(srv, readOnly("award_progress", "Award progress",
-		"Report progress toward DXCC (100 entities), WAS (50 US states) or WAZ (40 CQ zones): what is worked, confirmed, "+
+		"Report progress toward DXCC (100 entities), WAS (50 US states), WAZ (40 CQ zones) or WAC (6 continents, not "+
+			"Antarctica): what is worked, confirmed, "+
 			"still missing, and worked but not confirmed. Only confirmations the sponsor accepts count: LoTW and cards, "+
-			"and for WAZ eQSL too. skipped counts the QSOs left out because their entity, state or zone isn't logged, or their "+
+			"and for WAZ eQSL too. WAC also takes eQSLs from Authenticity Guaranteed members, but the log can't tell which those "+
+			"are, so eQSL doesn't count for WAC here. skipped counts the QSOs left out because their entity, state, zone or continent isn't known, or their "+
 			"band, satellite or repeater doesn't count. The goal is for all bands; some single-band awards need fewer. "+
 			"This is an estimate from the log: the sponsor keeps the official count, and credits already granted aren't known."),
 		s.awardProgress)

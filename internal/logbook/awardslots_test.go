@@ -14,9 +14,9 @@ func TestAwardSlots(t *testing.T) {
 	at := func(i int) time.Time { return queryT0.Add(time.Duration(i) * time.Minute) }
 	seed(t, s,
 		// QSOs with Connecticut on 20m FT8: two unconfirmed, one confirmed.
-		QSO{StartUTC: at(0), Call: "W1AW", Band: "20m", Mode: "MFSK", Submode: "FT8", DXCC: valid(291), State: "CT", CQZ: valid(5)},
-		QSO{StartUTC: at(1), Call: "K1ABC", Band: "20m", Mode: "MFSK", Submode: "FT8", DXCC: valid(291), State: " ct", CQZ: valid(5)},
-		QSO{StartUTC: at(2), Call: "W1AW", Band: "20m", Mode: "MFSK", Submode: "FT8", DXCC: valid(291), State: "CT", CQZ: valid(5),
+		QSO{StartUTC: at(0), Call: "W1AW", Band: "20m", Mode: "MFSK", Submode: "FT8", DXCC: valid(291), State: "CT", CQZ: valid(5), Cont: "NA"},
+		QSO{StartUTC: at(1), Call: "K1ABC", Band: "20m", Mode: "MFSK", Submode: "FT8", DXCC: valid(291), State: " ct", CQZ: valid(5), Cont: " na"},
+		QSO{StartUTC: at(2), Call: "W1AW", Band: "20m", Mode: "MFSK", Submode: "FT8", DXCC: valid(291), State: "CT", CQZ: valid(5), Cont: "NA",
 			Confirmations: []Confirmation{rcvd(ServiceLoTW)}},
 		// Another state, through a satellite.
 		QSO{StartUTC: at(3), Call: "W1ABC", Band: "70cm", Mode: "FM", DXCC: valid(291), State: "MA", CQZ: valid(5),
@@ -41,8 +41,8 @@ func TestAwardSlots(t *testing.T) {
 	require.NoError(t, err)
 	assert.ElementsMatch(t, append([]AwardSlot{
 		{Band: "20m", Mode: "SSB", QSOs: 1},
-		{DXCC: 291, State: "CT", CQZ: 5, Band: "20m", Mode: "MFSK", Submode: "FT8", QSOs: 2},
-		{DXCC: 291, State: "CT", CQZ: 5, Band: "20m", Mode: "MFSK", Submode: "FT8", ConfirmedBy: []string{ServiceLoTW}, QSOs: 1},
+		{DXCC: 291, State: "CT", CQZ: 5, Continent: "NA", Band: "20m", Mode: "MFSK", Submode: "FT8", QSOs: 2},
+		{DXCC: 291, State: "CT", CQZ: 5, Continent: "NA", Band: "20m", Mode: "MFSK", Submode: "FT8", ConfirmedBy: []string{ServiceLoTW}, QSOs: 1},
 		{DXCC: 291, State: "MA", CQZ: 5, Band: "70cm", Mode: "FM", PropMode: "SAT", QSOs: 1},
 	}, england...), got)
 

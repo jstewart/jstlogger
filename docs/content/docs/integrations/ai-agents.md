@@ -79,6 +79,7 @@ QSOs right away.
 - How close am I to Worked All States, and which states are missing?
 - Which DXCC entities have I worked but not confirmed?
 - What zones do I still need on 40m CW?
+- Which continents do I still need confirmed on 15m?
 - Have I worked JA1XYZ? Would 15m be a new band?
 - How many QSOs did I make each month this year?
 - Which of my unconfirmed QSOs are with stations that use LoTW?
@@ -87,8 +88,12 @@ QSOs right away.
 ## What to know about the answers
 
 - **Award counts are estimates.** They come from your log, following the
-  ARRL's rules for DXCC and WAS and CQ's for WAZ. They don't know which
+  ARRL's rules for DXCC and WAS, CQ's for WAZ and the IARU's for Worked All
+  Continents. They don't know which
   credits you've already been granted. The sponsor keeps the official count.
+- **eQSL doesn't count for Worked All Continents here.** The award takes
+  eQSLs only from Authenticity Guaranteed members, and your log doesn't say
+  which ones those are.
 - **Missing details are left out.** A US QSO with no state logged can't count
   toward WAS. The agent is told how many were skipped.
 - **LoTW and eQSL status** comes from the

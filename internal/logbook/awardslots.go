@@ -20,6 +20,9 @@ type AwardSlot struct {
 	State string
 	// CQZ is the CQ zone, 0 when unknown.
 	CQZ int
+	// Continent is the continent code in upper case, such as "NA", "" when
+	// unknown.
+	Continent string
 	// Band is the ADIF band, "" when unknown.
 	Band string
 	// Mode and Submode are the ADIF mode and submode, "" when unknown.
@@ -40,7 +43,7 @@ type AwardSlot struct {
 // whose QSL status is received (Y), or verified (V), which ADIF used for a QSO
 // already credited toward DXCC. The services are joined with newlines, which a
 // service name never holds.
-const awardSlotsSelect = `SELECT COALESCE(dxcc, 0), UPPER(TRIM(state)), COALESCE(cqz, 0), band, mode, submode,
+const awardSlotsSelect = `SELECT COALESCE(dxcc, 0), UPPER(TRIM(state)), COALESCE(cqz, 0), UPPER(TRIM(cont)), band, mode, submode,
 	COALESCE((SELECT UPPER(TRIM(f.value)) FROM qso_adif_field f
 		WHERE f.qso_id = qso.id AND f.name = 'PROP_MODE'), ''),
 	COALESCE((SELECT GROUP_CONCAT(c.service, char(10) ORDER BY c.service) FROM qso_confirmation c
@@ -49,7 +52,7 @@ const awardSlotsSelect = `SELECT COALESCE(dxcc, 0), UPPER(TRIM(state)), COALESCE
 
 // awardSlotsGroup groups and orders the award slots query by every column but
 // the count.
-const awardSlotsGroup = " GROUP BY 1, 2, 3, 4, 5, 6, 7, 8 ORDER BY 1, 2, 3, 4, 5, 6, 7, 8"
+const awardSlotsGroup = " GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9 ORDER BY 1, 2, 3, 4, 5, 6, 7, 8, 9"
 
 // AwardSlots returns the award slots of the QSOs matching e, ordered by
 // AwardSlot's fields, or an error wrapping ErrInvalidFilter if a Filter in e is
@@ -78,7 +81,7 @@ func (s *SQLiteStore) awardSlots(ctx context.Context, e Expr) (out []AwardSlot, 
 			sl          AwardSlot
 			confirmedBy string
 		)
-		if err := rows.Scan(&sl.DXCC, &sl.State, &sl.CQZ, &sl.Band, &sl.Mode, &sl.Submode,
+		if err := rows.Scan(&sl.DXCC, &sl.State, &sl.CQZ, &sl.Continent, &sl.Band, &sl.Mode, &sl.Submode,
 			&sl.PropMode, &confirmedBy, &sl.QSOs); err != nil {
 			return nil, fmt.Errorf("scan award slot: %w", err)
 		}
