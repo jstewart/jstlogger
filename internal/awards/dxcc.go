@@ -44,6 +44,17 @@ func (c Class) String() string {
 	return fmt.Sprintf("Class(%d)", int(c))
 }
 
+// ParseClass returns the class named s, as String names it, ignoring case and
+// surrounding space, and false when there is none.
+func ParseClass(s string) (Class, bool) {
+	s = strings.TrimSpace(s)
+	i := slices.IndexFunc(classes, func(c Class) bool { return strings.EqualFold(c.String(), s) })
+	if i < 0 {
+		return Mixed, false
+	}
+	return classes[i], true
+}
+
 // phoneModes are the ADIF modes that count as phone.
 var phoneModes = []string{"SSB", "AM", "FM", "DIGITALVOICE", "SSTV", "ATV", "FAX"}
 

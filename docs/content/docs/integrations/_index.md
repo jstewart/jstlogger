@@ -13,3 +13,4 @@ logging programs.
 - [Logging from WSJT-X]({{< relref "/docs/integrations/wsjtx.md" >}})
 - [LoTW and eQSL]({{< relref "/docs/integrations/lotw-eqsl.md" >}})
 - [ADIF import and export]({{< relref "/docs/integrations/adif.md" >}})
+- [AI agents]({{< relref "/docs/integrations/ai-agents.md" >}})

@@ -31,6 +31,9 @@ Created by Jason Stewart - K8JST
 - [LoTW sync]({{< relref "/docs/integrations/lotw-eqsl.md" >}}) without TQSL,
   and LoTW and eQSL AG status for every call
 - [ADIF import and export]({{< relref "/docs/integrations/adif.md" >}})
+- Questions about your log answered by
+  [AI agents]({{< relref "/docs/integrations/ai-agents.md" >}}) such as
+  Claude, if you set it up
 - A SQLite [logbook]({{< relref "/docs/using/logbook.md" >}}) that is backed
   up before every schema upgrade
 

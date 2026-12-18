@@ -45,7 +45,8 @@ As you type, jstlogger fills in what it can:
   the image modes such as SSTV), CW, and digital (everything else, such as
   FT8 and RTTY). jstlogger doesn't show award totals yet. For those, use
   [LoTW]({{< relref "/docs/integrations/lotw-eqsl.md" >}}), which also keeps
-  the official count for DXCC and WAS.
+  the official count for DXCC and WAS, or ask an
+  [AI agent]({{< relref "/docs/integrations/ai-agents.md" >}}).
 
 Anything you type yourself is never overwritten.
 

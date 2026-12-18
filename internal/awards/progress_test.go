@@ -304,3 +304,34 @@ func TestParseAward(t *testing.T) {
 	_, err = ParseAward("VUCC")
 	require.ErrorIs(t, err, ErrUnknownAward)
 }
+
+func TestAwardItems(t *testing.T) {
+	assert.Len(t, DXCC.Items(), 340)
+	assert.Len(t, WAS.Items(), 50)
+	assert.Len(t, WAZ.Items(), 40)
+	assert.Empty(t, Award(99).Items())
+
+	WAS.Items()[0].Name = "changed"
+	assert.Equal(t, "Alabama", WAS.Items()[0].Name, "callers get a copy")
+}
+
+func TestAwardCountsBand(t *testing.T) {
+	assert.False(t, DXCC.CountsBand("60m"))
+	assert.False(t, WAS.CountsBand(" 60M "))
+	assert.True(t, WAZ.CountsBand("60m"))
+	assert.True(t, DXCC.CountsBand("20m"))
+	assert.False(t, Award(99).CountsBand("20m"))
+}
+
+func TestParseClass(t *testing.T) {
+	for _, c := range []Class{Mixed, Phone, CW, Digital} {
+		got, ok := ParseClass(" " + c.String() + " ")
+		assert.True(t, ok)
+		assert.Equal(t, c, got)
+	}
+	got, ok := ParseClass("cw")
+	assert.True(t, ok)
+	assert.Equal(t, CW, got)
+	_, ok = ParseClass("RTTY")
+	assert.False(t, ok)
+}
