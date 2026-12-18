@@ -40,11 +40,35 @@ Start jstlogger normally at least once first, so your logbook exists.
 
 ### Claude Code
 
+Install the jstlogger plugin. It connects Claude Code to jstlogger and
+adds [skills](#skills) that help Claude answer award questions well. In
+Claude Code, type:
+
+```text
+/plugin marketplace add jstewart/jstlogger
+/plugin install jstlogger@jstlogger
+```
+
+Then restart Claude Code and type `/mcp` to check that jstlogger is
+connected.
+
+The plugin runs `jstlogger --mcp`, so jstlogger must be on your `PATH`, and
+your config file must be in the usual place. If either isn't so, skip the
+plugin and add jstlogger yourself, with the full path and `-c` if needed:
+
 ```sh
 claude mcp add --scope user jstlogger -- jstlogger --mcp
 ```
 
-Type `/mcp` in Claude Code to check that it's connected.
+Use one or the other, not both.
+
+The plugin matches your jstlogger release. When you upgrade jstlogger,
+update the plugin too:
+
+```sh
+claude plugin marketplace update jstlogger
+claude plugin update jstlogger@jstlogger
+```
 
 ### Claude Desktop
 
@@ -83,6 +107,28 @@ QSOs right away.
 - How many QSOs did I make each month this year?
 - Which of my unconfirmed QSOs are with stations that use LoTW?
 - Show me last weekend's POTA contacts.
+
+## Skills
+
+The Claude Code plugin comes with skills: short instructions Claude reads
+when a question matches, so it uses jstlogger the right way. You don't need
+to call them by name. Just ask.
+
+### Award progress
+
+For DXCC, Worked All States (WAS) and Worked All Zones (WAZ). Claude gets
+the counts from jstlogger, never by counting QSOs itself. It tells you what
+you have confirmed, what you've worked but not confirmed, and what to do
+next: whose QSL to chase first, and which bands to try for the rest.
+
+Try asking:
+
+- How close am I to DXCC?
+- Which states do I still need on 40m?
+- Who should I ask for a QSL card to finish WAS?
+- What CQ zones am I missing on CW?
+
+You can also name the skill: `/jstlogger:award-progress WAS on 20m`.
 
 ## What to know about the answers
 

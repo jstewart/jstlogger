@@ -119,6 +119,15 @@ CI checks and, if they pass, builds the binaries with GoReleaser
 changelog grouped from the conventional-commit messages since the last
 tag:
 
+First point the Claude Code plugin at the new release. Its marketplace
+fetches the plugin from the release tag, so users get the skills written
+for the tools in that release, and they only get an update when the
+plugin's version changes. Run `just plugin-version 0.1.0` (no `v`), and
+merge the change to `main`. The release fails if the plugin's version and
+the tag don't match.
+
+Then tag the merged commit:
+
 ```sh
 git checkout main && git pull
 just format && just lint && just test && just vuln
