@@ -57,6 +57,7 @@ func TestProgressEmptyLog(t *testing.T) {
 		{DXCC, 100, 340},
 		{WAS, 50, 50},
 		{WAZ, 40, 40},
+		{WAC, 6, 6},
 	}
 	for _, tt := range tests {
 		t.Run(tt.award.String(), func(t *testing.T) {
@@ -309,6 +310,10 @@ func TestAwardItems(t *testing.T) {
 	assert.Len(t, DXCC.Items(), 340)
 	assert.Len(t, WAS.Items(), 50)
 	assert.Len(t, WAZ.Items(), 40)
+	assert.Equal(t, []Item{
+		{Key: "AF", Name: "Africa"}, {Key: "AS", Name: "Asia"}, {Key: "EU", Name: "Europe"},
+		{Key: "NA", Name: "North America"}, {Key: "OC", Name: "Oceania"}, {Key: "SA", Name: "South America"},
+	}, WAC.Items())
 	assert.Empty(t, Award(99).Items())
 
 	WAS.Items()[0].Name = "changed"
@@ -319,6 +324,8 @@ func TestAwardCountsBand(t *testing.T) {
 	assert.False(t, DXCC.CountsBand("60m"))
 	assert.False(t, WAS.CountsBand(" 60M "))
 	assert.True(t, WAZ.CountsBand("60m"))
+	assert.False(t, WAC.CountsBand("60m"), "WAC has no 60m endorsement")
+	assert.True(t, WAC.CountsBand("20m"))
 	assert.True(t, DXCC.CountsBand("20m"))
 	assert.False(t, Award(99).CountsBand("20m"))
 }
@@ -334,4 +341,51 @@ func TestParseClass(t *testing.T) {
 	assert.Equal(t, CW, got)
 	_, ok = ParseClass("RTTY")
 	assert.False(t, ok)
+}
+
+func TestProgressWAC(t *testing.T) {
+	lotw, card, eqsl := []string{"lotw"}, []string{"card"}, []string{"eqsl"}
+	p := progress(t, WAC,
+		// The logged continent decides, even where it isn't the entity's.
+		logbook.AwardSlot{DXCC: 291, Continent: "NA", Band: "20m", Mode: "SSB", ConfirmedBy: lotw, QSOs: 2},
+		logbook.AwardSlot{DXCC: 390, Continent: "EU", Band: "20m", Mode: "CW", ConfirmedBy: card, QSOs: 1},
+		// Without one, the entity's continent: Hawaii is in Oceania.
+		logbook.AwardSlot{DXCC: 110, Band: "40m", Mode: "CW", ConfirmedBy: lotw, QSOs: 1},
+		logbook.AwardSlot{DXCC: 339, Continent: "XX", Band: "40m", Mode: "CW", QSOs: 1},
+		// eQSL can't be checked for AG status, so it doesn't count.
+		logbook.AwardSlot{DXCC: 100, Continent: "SA", Band: "20m", Mode: "MFSK", Submode: "FT8", ConfirmedBy: eqsl, QSOs: 1},
+		// 60m counts for the basic award, but has no endorsement.
+		logbook.AwardSlot{DXCC: 1, Continent: "NA", Band: "60m", Mode: "CW", ConfirmedBy: card, QSOs: 1},
+		logbook.AwardSlot{Continent: "AF", Band: "60m", Mode: "CW", ConfirmedBy: lotw, QSOs: 1},
+	)
+
+	all := tally(t, p, "", Mixed)
+	assert.Equal(t, 6, all.Worked)
+	assert.Equal(t, 4, all.Confirmed)
+	assert.Equal(t, []string{"AS", "SA"}, keys(all.Unconfirmed))
+	assert.Empty(t, all.Missing)
+
+	assert.Equal(t, []string{"SA"}, keys(tally(t, p, "", CW).Missing), "60m QSOs count for all bands")
+	assert.Equal(t, 3, tally(t, p, "20m", Mixed).Worked)
+	assert.Equal(t, []string{"AF", "AS", "EU", "OC", "SA"}, keys(tally(t, p, "20m", Phone).Missing))
+	_, ok := p.Tally("60m", Mixed)
+	assert.False(t, ok, "no 60m tally")
+	assert.Zero(t, p.Skipped)
+}
+
+func TestProgressWACSkipped(t *testing.T) {
+	p := progress(t, WAC,
+		// Antarctica doesn't count, whatever the log or country file says.
+		logbook.AwardSlot{DXCC: 13, Continent: "AN", Band: "20m", QSOs: 1},
+		logbook.AwardSlot{DXCC: 13, Continent: "SA", Band: "20m", QSOs: 2},
+		logbook.AwardSlot{Continent: "AN", Band: "20m", QSOs: 4},
+		// No continent, logged or known for the entity.
+		logbook.AwardSlot{Band: "20m", QSOs: 8},
+		logbook.AwardSlot{DXCC: 2, Continent: " ", Band: "20m", QSOs: 16},
+		// Satellites and repeaters have their own endorsement or don't count.
+		logbook.AwardSlot{Continent: "EU", Band: "70cm", PropMode: "SAT", ConfirmedBy: []string{"lotw"}, QSOs: 32},
+		logbook.AwardSlot{Continent: "EU", Band: "2m", PropMode: "RPT", QSOs: 64},
+	)
+	assert.Equal(t, Skipped{NoContinent: 24, Ineligible: 96}, p.Skipped)
+	assert.Zero(t, tally(t, p, "", Mixed).Worked)
 }
