@@ -1,0 +1,17 @@
+{
+  "name": "jstlogger",
+  "owner": {
+    "name": "Jason Stewart"
+  },
+  "metadata": {
+    "description": "Claude Code plugins for jstlogger, the terminal amateur radio logger"
+  },
+  "plugins": [
+    {
+      "name": "jstlogger",
+      "source": "./plugin",
+      "description": "Ask Claude about your jstlogger log: award progress, stations worked and what to chase next",
+      "keywords": ["ham-radio", "amateur-radio", "logbook", "dxcc", "mcp"]
+    }
+  ]
+}
