@@ -24,6 +24,9 @@ const (
 	WAS
 	// WAZ is CQ magazine's Worked All Zones: the 40 CQ zones.
 	WAZ
+	// WAC is the IARU's Worked All Continents: the six continents other
+	// than Antarctica.
+	WAC
 )
 
 // String returns the award's usual abbreviation, such as "DXCC".
@@ -47,7 +50,7 @@ func ParseAward(s string) (Award, error) {
 }
 
 // Items returns every item the award asks for, in the order Tally lists them:
-// entities and states by name, zones by number. Deleted DXCC entities are left
+// entities, states and continents by name, zones by number. Deleted DXCC entities are left
 // out. It is nil for an unknown award.
 func (a Award) Items() []Item {
 	r, ok := rulesOf[a]
@@ -57,10 +60,13 @@ func (a Award) Items() []Item {
 	return slices.Clone(r.items())
 }
 
-// CountsBand reports whether QSOs on band, ignoring case, count for the award.
+// CountsBand reports whether QSOs on band, ignoring case, count toward the
+// award on that band. A band can count toward the award on all bands without
+// a single-band award of its own, as 60m does for WAC.
 func (a Award) CountsBand(band string) bool {
 	r, ok := rulesOf[a]
-	return ok && !slices.Contains(r.noBands, strings.ToLower(strings.TrimSpace(band)))
+	band = strings.ToLower(strings.TrimSpace(band))
+	return ok && !slices.Contains(r.noBands, band) && !slices.Contains(r.noBandAwards, band)
 }
 
 // Item is one thing an award asks you to work: a DXCC entity, a US state or a
@@ -123,9 +129,9 @@ type Tally struct {
 // Skipped counts the QSOs an award's tallies leave out, by reason. QSOs that
 // could never count, such as one with Japan for WAS, are in none of them.
 type Skipped struct {
-	// NoEntity, NoState and NoZone count QSOs whose DXCC entity, US state or
-	// CQ zone is missing or not a known one.
-	NoEntity, NoState, NoZone int
+	// NoEntity, NoState, NoZone and NoContinent count QSOs whose DXCC
+	// entity, US state, CQ zone or continent is missing or not a known one.
+	NoEntity, NoState, NoZone, NoContinent int
 	// Ineligible counts QSOs the award's rules leave out for their band or
 	// for going through a satellite or a repeater.
 	Ineligible int
@@ -156,7 +162,7 @@ func CheckProgress(ctx context.Context, s AwardSlotter, a Award, stations []stri
 			why = ineligible
 		}
 		if why == counted {
-			c.add(sl, key, r.confirmed(sl))
+			c.add(sl, key, r.confirmed(sl), r.bandAward(sl.Band))
 		} else {
 			p.Skipped.add(why, sl.QSOs)
 		}
@@ -176,6 +182,7 @@ const (
 	noEntity
 	noState
 	noZone
+	noContinent
 	ineligible
 )
 
@@ -188,6 +195,8 @@ func (s *Skipped) add(why skip, n int) {
 		s.NoState += n
 	case noZone:
 		s.NoZone += n
+	case noContinent:
+		s.NoContinent += n
 	case ineligible:
 		s.Ineligible += n
 	case counted, irrelevant:
@@ -204,10 +213,11 @@ type group struct {
 // is confirmed.
 type counts map[group]map[string]bool
 
-// add counts the slot's item in each group the slot belongs to.
-func (c counts) add(sl logbook.AwardSlot, key string, confirmed bool) {
+// add counts the slot's item in each group the slot belongs to: on its band
+// too when bandAward is true.
+func (c counts) add(sl logbook.AwardSlot, key string, confirmed, bandAward bool) {
 	bands := []string{""}
-	if sl.Band != "" {
+	if sl.Band != "" && bandAward {
 		bands = append(bands, sl.Band)
 	}
 	classes := []Class{Mixed}

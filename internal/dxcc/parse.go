@@ -55,14 +55,15 @@ func Parse(r io.Reader) (*Table, error) {
 		return nil, fmt.Errorf("reading cty.csv: %w", err)
 	}
 
+	t := &Table{exact: make(map[string]Entity), prefixes: make(map[string]Entity), continents: make(map[int]string)}
 	names := make(map[int]string)
 	for _, l := range lines {
 		if !l.wae {
 			names[l.entity.DXCC] = l.entity.Name
+			t.continents[l.entity.DXCC] = l.entity.Continent
 		}
 	}
 
-	t := &Table{exact: make(map[string]Entity), prefixes: make(map[string]Entity)}
 	for _, l := range lines {
 		if l.wae {
 			name, ok := names[l.entity.DXCC]

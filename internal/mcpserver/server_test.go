@@ -407,6 +407,20 @@ func TestAwardProgress(t *testing.T) {
 	assert.Zero(t, got.Worked)
 	assert.Equal(t, 40, got.MissingCount, "a band never used still has everything missing")
 	assert.Len(t, got.Missing, 40)
+
+	got = callOK[awardOutput](t, f, "award_progress", args{"award": "wac"})
+	assert.Equal(t, "WAC", got.Award)
+	assert.Equal(t, 6, got.Goal)
+	assert.Equal(t, 2, got.Worked)
+	assert.Equal(t, 1, got.Confirmed)
+	assert.Equal(t, []awardItem{{"EU", "Europe"}}, got.Unconfirmed)
+	assert.Equal(t, []awardItem{{"AF", "Africa"}, {"AS", "Asia"}, {"OC", "Oceania"}, {"SA", "South America"}}, got.Missing)
+}
+
+func TestAwardProgressNoContinent(t *testing.T) {
+	f := newFixture(t, logbook.QSO{StartUTC: t0, Call: "W1AW/MM", Band: "20m", Mode: "CW"})
+	got := callOK[awardOutput](t, f, "award_progress", args{"award": "WAC"})
+	assert.Equal(t, 1, got.Skipped.NoContinent)
 }
 
 func TestAwardProgressStations(t *testing.T) {
@@ -419,10 +433,11 @@ func TestAwardProgressStations(t *testing.T) {
 
 func TestAwardProgressErrors(t *testing.T) {
 	f := newFixture(t)
-	assert.Contains(t, callErr(t, f, "award_progress", args{"award": "VUCC"}), "DXCC, WAS or WAZ")
+	assert.Contains(t, callErr(t, f, "award_progress", args{"award": "VUCC"}), "DXCC, WAS, WAZ or WAC")
 	assert.Contains(t, callErr(t, f, "award_progress", args{"award": "WAS", "class": "RTTY"}), "mixed, phone, CW or digital")
 	assert.Contains(t, callErr(t, f, "award_progress", args{"award": "WAS", "band": "20"}), "20m")
 	assert.Contains(t, callErr(t, f, "award_progress", args{"award": "WAS", "band": "60m"}), "doesn't count")
+	assert.Contains(t, callErr(t, f, "award_progress", args{"award": "WAC", "band": "60m"}), "leave band out")
 }
 
 func TestLookupCall(t *testing.T) {

@@ -17,7 +17,7 @@ const (
 )
 
 type awardInput struct {
-	Award    string   `json:"award" jsonschema:"DXCC, WAS or WAZ"`
+	Award    string   `json:"award" jsonschema:"DXCC, WAS, WAZ or WAC"`
 	Band     string   `json:"band,omitempty" jsonschema:"count only this band, such as 20m; leave out for all bands"`
 	Class    string   `json:"class,omitempty" jsonschema:"count only this kind of mode: phone, CW or digital; leave out for mixed, which is every mode"`
 	Stations []string `json:"station_callsigns,omitempty" jsonschema:"count only QSOs made with these callsigns of the user's, for a log covering several locations; leave out for all"`
@@ -25,7 +25,7 @@ type awardInput struct {
 }
 
 type awardItem struct {
-	Key  string `json:"key" jsonschema:"DXCC entity number, state abbreviation or zone number"`
+	Key  string `json:"key" jsonschema:"DXCC entity number, state abbreviation, zone number or continent code"`
 	Name string `json:"name"`
 }
 
@@ -37,10 +37,11 @@ type awardCount struct {
 }
 
 type awardSkipped struct {
-	NoEntity   int `json:"no_entity" jsonschema:"QSOs with no known DXCC entity"`
-	NoState    int `json:"no_state" jsonschema:"US QSOs with no known state"`
-	NoZone     int `json:"no_zone" jsonschema:"QSOs with no valid CQ zone"`
-	Ineligible int `json:"ineligible" jsonschema:"QSOs on a band, or through a satellite or repeater, that doesn't count"`
+	NoEntity    int `json:"no_entity" jsonschema:"QSOs with no known DXCC entity"`
+	NoState     int `json:"no_state" jsonschema:"US QSOs with no known state"`
+	NoZone      int `json:"no_zone" jsonschema:"QSOs with no valid CQ zone"`
+	NoContinent int `json:"no_continent" jsonschema:"QSOs with no known continent"`
+	Ineligible  int `json:"ineligible" jsonschema:"QSOs on a band, or through a satellite or repeater, that doesn't count"`
 }
 
 type awardOutput struct {
@@ -66,7 +67,7 @@ func (s *server) awardProgress(ctx context.Context, _ *mcp.CallToolRequest, in a
 	fail := func(err error) (*mcp.CallToolResult, awardOutput, error) { return nil, awardOutput{}, err }
 	award, err := awards.ParseAward(in.Award)
 	if err != nil {
-		return fail(fmt.Errorf("%q is not an award this can track; use DXCC, WAS or WAZ", in.Award))
+		return fail(fmt.Errorf("%q is not an award this can track; use DXCC, WAS, WAZ or WAC", in.Award))
 	}
 	class := awards.Mixed
 	if !isBlank(in.Class) {
@@ -80,7 +81,7 @@ func (s *server) awardProgress(ctx context.Context, _ *mcp.CallToolRequest, in a
 		return fail(err)
 	}
 	if band != "" && !award.CountsBand(band) {
-		return fail(fmt.Errorf("%s doesn't count for %s", band, award))
+		return fail(fmt.Errorf("%s doesn't count for %s on its own; leave band out for all bands", band, award))
 	}
 	limit, err := pageLimit(in.Limit, defaultItems, maxItems)
 	if err != nil {
