@@ -23,12 +23,20 @@ type nopWriteCloser struct{ io.Writer }
 
 func (nopWriteCloser) Close() error { return nil }
 
-// runMCP serves the session's logbook, opened read-only, to the MCP client
-// on stdin and stdout until the client closes stdin or ctx is cancelled.
-// Only protocol messages go to stdout; warnings go to stderr. The logbook is
-// never created or migrated. This is the --mcp mode.
-func runMCP(ctx context.Context, session config.Session, stdin io.ReadCloser, stdout, stderr io.Writer) (err error) {
-	store, err := openLogbookReadOnly(ctx, session.Config.Logbook.Path)
+// runMCP serves the session's logbook to the MCP client on stdin and stdout
+// until the client closes stdin or ctx is cancelled. Only protocol messages
+// go to stdout; warnings go to stderr. The logbook is never created or
+// migrated. Without write, it is opened read-only, and the server only reads;
+// this is the --mcp mode. With write, the server also logs, edits and tags
+// QSOs, from the session's station profiles; this is --mcp --mcp-write.
+func runMCP(ctx context.Context, session config.Session, write bool, stdin io.ReadCloser, stdout, stderr io.Writer) (err error) {
+	open := openLogbookReadOnly
+	if write {
+		open = func(ctx context.Context, path string) (*logbook.SQLiteStore, error) {
+			return openLogbookExisting(ctx, path, session.Station.Gridsquare)
+		}
+	}
+	store, err := open(ctx, session.Config.Logbook.Path)
 	if err != nil {
 		return err
 	}
@@ -38,14 +46,17 @@ func runMCP(ctx context.Context, session config.Session, stdin io.ReadCloser, st
 		}
 	}()
 	logger := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
-	srv := mcpserver.New(mcpserver.Config{
+	cfg := mcpserver.Config{
 		Version: version,
 		Logbook: store,
 		DXCC:    loadDXCCTable(ctx, dxcc.NewStore(store.DB()), logger),
 		LoTW:    lotw.NewStore(store.DB()),
 		EQSL:    eqsl.NewStore(store.DB()),
-	})
-	err = srv.Run(ctx, &mcp.IOTransport{Reader: stdin, Writer: nopWriteCloser{stdout}})
+	}
+	if write {
+		cfg.Writer, cfg.Stations = store, stationProfiles(session)
+	}
+	err = mcpserver.New(cfg).Run(ctx, &mcp.IOTransport{Reader: stdin, Writer: nopWriteCloser{stdout}})
 	if err != nil && ctx.Err() == nil {
 		return fmt.Errorf("MCP server: %w", err)
 	}
@@ -58,13 +69,32 @@ func runMCP(ctx context.Context, session config.Session, stdin io.ReadCloser, st
 // close the store.
 func openLogbookReadOnly(ctx context.Context, path string) (*logbook.SQLiteStore, error) {
 	store, err := logbook.OpenReadOnly(ctx, path)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return nil, fmt.Errorf("there is no logbook yet; start jstlogger once to create it: %w", err)
-	case errors.Is(err, logbook.ErrSchemaTooOld):
-		return nil, fmt.Errorf("the logbook needs upgrading; start jstlogger once to upgrade it: %w", err)
-	case err != nil:
-		return nil, fmt.Errorf("opening logbook: %w", err)
+	if err != nil {
+		return nil, explainNotReady(err)
 	}
 	return store, nil
+}
+
+// openLogbookExisting opens the logbook at path for writing, as
+// openLogbookReadOnly opens it for reading, measuring distances from
+// stationGrid when a QSO has no MY_GRIDSQUARE. The caller must close the
+// store.
+func openLogbookExisting(ctx context.Context, path, stationGrid string) (*logbook.SQLiteStore, error) {
+	store, err := logbook.OpenExisting(ctx, path, logbook.Options{StationGrid: stationGrid})
+	if err != nil {
+		return nil, explainNotReady(err)
+	}
+	return store, nil
+}
+
+// explainNotReady returns err, from opening the logbook, explaining what to do
+// when jstlogger itself has to create or upgrade it first.
+func explainNotReady(err error) error {
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return fmt.Errorf("there is no logbook yet; start jstlogger once to create it: %w", err)
+	case errors.Is(err, logbook.ErrSchemaTooOld):
+		return fmt.Errorf("the logbook needs upgrading; start jstlogger once to upgrade it: %w", err)
+	}
+	return fmt.Errorf("opening logbook: %w", err)
 }

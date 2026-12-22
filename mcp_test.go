@@ -29,10 +29,11 @@ const mcpChildEnv = "JSTLOGGER_TEST_MCP"
 const mcpInitialize = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}` + "\n"
 
 // mcpCommand returns a command that runs jstlogger --mcp in a process of its
-// own, with the config at cfg.
-func mcpCommand(t *testing.T, cfg string) *exec.Cmd {
+// own, with the config at cfg and any more flags.
+func mcpCommand(t *testing.T, cfg string, flags ...string) *exec.Cmd {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestMCPProcess$", "--", "--mcp", "-c", cfg)
+	cmdArgs := append([]string{"-test.run=^TestMCPProcess$", "--", "--mcp", "-c", cfg}, flags...)
+	cmd := exec.CommandContext(t.Context(), os.Args[0], cmdArgs...)
 	cmd.Env = append(os.Environ(), mcpChildEnv+"=1")
 	return cmd
 }
@@ -78,7 +79,7 @@ func TestMCPProcess(t *testing.T) {
 
 	tools, err := client.ListTools(t.Context(), nil)
 	require.NoError(t, err)
-	assert.Len(t, tools.Tools, 7)
+	assert.Len(t, tools.Tools, 7, "only the tools that read")
 
 	total := func() int {
 		t.Helper()
@@ -98,6 +99,53 @@ func TestMCPProcess(t *testing.T) {
 
 	require.NoError(t, client.Close(), "it exits cleanly when the client hangs up")
 	assert.Contains(t, stderr.String(), "warning", "warnings go to stderr")
+}
+
+// TestMCPWriteProcess runs jstlogger --mcp --mcp-write as a client does, and
+// logs a QSO while the logbook is open in this process.
+func TestMCPWriteProcess(t *testing.T) {
+	store, cfg := mcpLogbook(t)
+	client, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).
+		Connect(t.Context(), &mcp.CommandTransport{Command: mcpCommand(t, cfg, "--mcp-write")}, nil)
+	require.NoError(t, err)
+
+	tools, err := client.ListTools(t.Context(), nil)
+	require.NoError(t, err)
+	assert.Len(t, tools.Tools, 11, "the tools that read, and the ones that change the log")
+
+	res, err := client.CallTool(t.Context(), &mcp.CallToolParams{
+		Name:      "log_qso",
+		Arguments: map[string]any{"station": "rover", "fields": map[string]string{"CALL": "G4ABC", "BAND": "40m", "MODE": "CW"}},
+	})
+	require.NoError(t, err)
+	require.Len(t, res.Content, 1)
+	text, ok := res.Content[0].(*mcp.TextContent)
+	require.True(t, ok)
+	require.False(t, res.IsError, text.Text)
+	var out struct {
+		QSO struct{ ID int64 } `json:"qso"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(text.Text), &out))
+	require.NoError(t, client.Close())
+
+	q, err := store.Get(t.Context(), out.QSO.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "G4ABC", q.Call)
+	assert.Equal(t, "DM04", q.MyGridsquare, "logged from the configured rover station")
+	assert.Equal(t, []string{"agent"}, q.Tags)
+}
+
+func TestMCPWriteNeedsMCP(t *testing.T) {
+	var stderr strings.Builder
+	_, code, ok := parseFlags([]string{"--mcp-write"}, &stderr)
+	assert.False(t, ok)
+	assert.Equal(t, exitUsage, code)
+	assert.Contains(t, stderr.String(), "--mcp-write requires --mcp")
+
+	opts, _, ok := parseFlags([]string{"--mcp", "--mcp-write"}, &stderr)
+	require.True(t, ok)
+	assert.True(t, opts.mcp)
+	assert.True(t, opts.mcpWrite)
 }
 
 // TestMCPStdoutIsProtocolOnly checks that every line on stdout is a message
@@ -136,11 +184,17 @@ func TestMCPLogbookNotReady(t *testing.T) {
 	require.NoError(t, err)
 
 	for path, want := range map[string]string{missing: "start jstlogger once to create it", old: "start jstlogger once to upgrade it"} {
-		r := invoke(t, nil, nil, "--mcp", "-c", writeConfig(t, validConfig+logbookSection(path)))
-		assert.Equal(t, exitError, r.code)
-		assert.Contains(t, r.stderr, want)
-		assert.Empty(t, r.stdout)
-		assert.False(t, r.tuiCalled)
+		for _, write := range []bool{false, true} {
+			flags := []string{"--mcp", "-c", writeConfig(t, validConfig+logbookSection(path))}
+			if write {
+				flags = append(flags, "--mcp-write")
+			}
+			r := invoke(t, nil, nil, flags...)
+			assert.Equal(t, exitError, r.code)
+			assert.Contains(t, r.stderr, want)
+			assert.Empty(t, r.stdout)
+			assert.False(t, r.tuiCalled)
+		}
 	}
 	assert.NoFileExists(t, missing)
 	after, err := os.ReadFile(old)
@@ -159,7 +213,7 @@ func TestRunMCPStopsWhenCancelled(t *testing.T) {
 	t.Cleanup(func() { _ = send.Close() })
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- runMCP(ctx, session, stdin, stdout, io.Discard) }()
+	go func() { done <- runMCP(ctx, session, false, stdin, stdout, io.Discard) }()
 	_, err = io.WriteString(send, mcpInitialize)
 	require.NoError(t, err)
 	var reply map[string]any

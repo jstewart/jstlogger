@@ -300,6 +300,8 @@ type options struct {
 	// the logbook.
 	backupPath string
 	mcp        bool
+	// mcpWrite adds, to --mcp, the tools that change the logbook.
+	mcpWrite bool
 }
 
 func main() {
@@ -360,7 +362,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	case opts.backup:
 		return report(stderr, runBackup(ctx, session, opts.backupPath, stderr))
 	case opts.mcp:
-		return report(stderr, runMCP(ctx, session, os.Stdin, stdout, stderr))
+		return report(stderr, runMCP(ctx, session, opts.mcpWrite, os.Stdin, stdout, stderr))
 	}
 
 	logger, closeLog := slog.New(slog.DiscardHandler), func() error { return nil }
@@ -421,6 +423,8 @@ func newFlagSet(opts *options, stderr io.Writer) *pflag.FlagSet {
 		"without a path the copy goes next to the logbook. Safe while jstlogger is running")
 	fs.BoolVar(&opts.mcp, "mcp", false, "let an AI agent query the logbook, read-only, as an MCP server on standard input and output. "+
 		"The agent's app starts this itself; safe while jstlogger is running")
+	fs.BoolVar(&opts.mcpWrite, "mcp-write", false, "with --mcp, also let the agent log, edit and tag QSOs. "+
+		"It can't delete QSOs, and tags those it logs or edits \"agent\". Back up first with --backup")
 	fs.BoolVar(&opts.debug, "debug", false, "write a debug log to $XDG_STATE_HOME/jstlogger/debug.log")
 	return fs
 }
@@ -468,6 +472,10 @@ func parseFlags(args []string, stderr io.Writer) (opts options, code int, ok boo
 			printStderr(stderr, "jstlogger: --%s requires a path\nRun 'jstlogger --help' for usage.\n", name)
 			return opts, exitUsage, false
 		}
+	}
+	if opts.mcpWrite && !opts.mcp {
+		printStderr(stderr, "jstlogger: --mcp-write requires --mcp\nRun 'jstlogger --help' for usage.\n")
+		return opts, exitUsage, false
 	}
 	if fs.Changed("tag") && !fs.Changed("import-adif") && !fs.Changed("export-adif") {
 		printStderr(stderr, "jstlogger: --tag requires --import-adif or --export-adif\nRun 'jstlogger --help' for usage.\n")
