@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -13,6 +14,7 @@ import (
 	"github.com/jstewart/jstlogger/internal/feed"
 	"github.com/jstewart/jstlogger/internal/logbook"
 	"github.com/jstewart/jstlogger/internal/pattern"
+	"github.com/jstewart/jstlogger/internal/qsoentry"
 )
 
 // Logbook is what the tools read of the logbook; logbook.SQLiteStore is one.
@@ -39,25 +41,39 @@ type EQSLList interface {
 	LastSync(ctx context.Context) (feed.Meta, bool, error)
 }
 
-// Config is what a server needs. Every field but Version and Now is required.
+// Config is what a server needs. Every field but Version, Writer, Stations
+// and Now is required.
 type Config struct {
 	// Version is jstlogger's version, reported to clients.
 	Version string
 	Logbook Logbook
-	DXCC    *dxcc.Table
-	LoTW    LoTWList
-	EQSL    EQSLList
+	// Writer, when set, adds the tools that log, edit and tag QSOs, which
+	// write with it. It should change the same logbook Logbook reads. Leave
+	// it nil for a server that only reads.
+	Writer Writer
+	// Stations are the station profiles log_qso logs from, the default
+	// first; jstlogger's New QSO screen offers the same ones.
+	Stations []qsoentry.Station
+	DXCC     *dxcc.Table
+	LoTW     LoTWList
+	EQSL     EQSLList
 	// Now returns the current time; nil means time.Now.
 	Now func() time.Time
 }
 
 // server holds what the tools use.
 type server struct {
-	log  Logbook
-	dxcc *dxcc.Table
-	lotw LoTWList
-	eqsl EQSLList
-	now  func() time.Time
+	log   Logbook
+	write Writer
+	// writing is held by each tool that changes the log, from its checks to
+	// its last write. The client can call tools at once, and a QSO checked
+	// for duplicates must not have one logged before it is.
+	writing  sync.Mutex
+	stations []qsoentry.Station
+	dxcc     *dxcc.Table
+	lotw     LoTWList
+	eqsl     EQSLList
+	now      func() time.Time
 }
 
 // instructions tell the agent what the server is for.
@@ -85,16 +101,24 @@ A country must match the whole name as logged, which varies between logs; log_st
 Examples:
 ` + patternExamples
 
-// New returns an MCP server with jstlogger's tools, all of them read-only.
+// New returns an MCP server with jstlogger's tools: the ones that read,
+// and the ones that change the log when cfg has a Writer.
 func New(cfg Config) *mcp.Server {
-	s := &server{log: cfg.Logbook, dxcc: cfg.DXCC, lotw: cfg.LoTW, eqsl: cfg.EQSL, now: cfg.Now}
+	s := &server{
+		log: cfg.Logbook, write: cfg.Writer, stations: cfg.Stations,
+		dxcc: cfg.DXCC, lotw: cfg.LoTW, eqsl: cfg.EQSL, now: cfg.Now,
+	}
 	if s.now == nil {
 		s.now = time.Now
+	}
+	intro := instructions
+	if s.write != nil {
+		intro = writeInstructions
 	}
 	srv := mcp.NewServer(
 		&mcp.Implementation{Name: "jstlogger", Title: "jstlogger", Version: cmp.Or(cfg.Version, "dev")},
 		// No Capabilities would offer the client logging, which is not used.
-		&mcp.ServerOptions{Instructions: instructions, Capabilities: &mcp.ServerCapabilities{}},
+		&mcp.ServerOptions{Instructions: intro, Capabilities: &mcp.ServerCapabilities{}},
 	)
 	mcp.AddTool(srv, readOnly("search_qsos", "Search QSOs",
 		"Find QSOs (logged contacts) matching a pattern, newest first, with the total number that match. "+
@@ -126,6 +150,9 @@ func New(cfg Config) *mcp.Server {
 			"\"unknown\" means the list isn't there yet. It doesn't look up names or addresses."), s.lookupCall)
 	mcp.AddTool(srv, readOnly("list_tags", "List tags",
 		"List the tags the user has put on QSOs, for use in patterns as ~y TAG."), s.listTags)
+	if s.write != nil {
+		s.addWriteTools(srv)
+	}
 	return srv
 }
 
