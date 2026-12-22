@@ -2,8 +2,8 @@ package tui
 
 import tea "charm.land/bubbletea/v2"
 
-// LogbookChanged reports that background work, such as a UDP listener,
-// added QSOs to the logbook.
+// LogbookChanged reports that background work, such as a UDP listener, or
+// another program, such as the MCP server, changed the logbook.
 type LogbookChanged struct{}
 
 // refreshIndex reloads the index after a background change to the logbook,
@@ -12,10 +12,14 @@ type LogbookChanged struct{}
 // at the top of the newest-first index, shows up, and the cursor's row
 // moves down with its QSO. While a new
 // limit or sort loads, it marks the index stale instead, and the reload
-// follows that load (see refreshStale).
+// follows that load (see refreshStale). An open pager fetches its QSO
+// again, as the change may be to that QSO.
 func (m Model) refreshIndex() (Model, tea.Cmd) {
 	if m.logbook == nil {
 		return m, nil
+	}
+	if m.pager.open {
+		m.pager.fetched, m.pager.pending = 0, 0
 	}
 	if m.idx.settling {
 		m.idx.stale = true

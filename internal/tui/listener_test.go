@@ -166,3 +166,23 @@ func TestLogbookChangedUnderOtherScreens(t *testing.T) {
 		})
 	}
 }
+
+func TestLogbookChangedRefetchesPagerQSO(t *testing.T) {
+	m, s := newPagerBulkModel(t)
+	q, err := s.Get(t.Context(), 3)
+	require.NoError(t, err)
+	require.NotEqual(t, "changed elsewhere", m.pager.qso.Comment)
+
+	// Another program, such as the MCP server, edits and tags the QSO
+	// the pager shows.
+	q.Comment = "changed elsewhere"
+	require.NoError(t, s.Update(t.Context(), q))
+	require.NoError(t, s.Tag(t.Context(), []int64{3}, "agent"))
+	m, cmd := update(t, m, LogbookChanged{})
+	m = runPager(t, m, cmd)
+
+	assert.True(t, m.pager.open)
+	assert.Equal(t, int64(3), m.pager.fetched)
+	assert.Equal(t, "changed elsewhere", m.pager.qso.Comment, "the pager shows the QSO as it is now")
+	assert.Contains(t, m.pager.qso.Tags, "agent")
+}

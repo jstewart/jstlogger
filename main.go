@@ -68,8 +68,9 @@ func newTransport() http.RoundTripper {
 
 // runTUI starts the terminal UI on store, the rig when the session enables
 // one, and background syncs of the LoTW activity feed, the eQSL AG member
-// list and the DXCC country file when store is a SQLite logbook, and the
-// configured UDP listeners, and blocks until the UI exits. Rig events, the
+// list and the DXCC country file when store is a SQLite logbook, a watch
+// for other programs' changes to that logbook, and the configured UDP
+// listeners, and blocks until the UI exits. Rig events, the
 // syncs' outcomes and the listeners' QSOs and errors are logged to logger;
 // all but the DXCC sync's outcome and listener errors are also sent to the
 // UI.
@@ -120,6 +121,7 @@ var runTUI = func(parent context.Context, session config.Session, store logbook.
 	var syncer *lotw.Syncer
 	var eqslSyncer *eqsl.Syncer
 	var dxccSyncer *dxcc.Syncer
+	var watched *logbook.SQLiteStore
 	if db, ok := store.(*logbook.SQLiteStore); ok {
 		users := lotw.NewStore(db.DB())
 		syncer = newLoTWSyncer(users, transport)
@@ -131,6 +133,7 @@ var runTUI = func(parent context.Context, session config.Session, store logbook.
 		table := loadDXCCTable(ctx, countries, logger)
 		dxccSyncer = newDXCCSyncer(countries, transport)
 		tuiOpts = append(tuiOpts, tui.WithLoTW(users), tui.WithEQSL(members), tui.WithDXCC(table))
+		watched = db
 		info.DXCC = table
 		if session.Config.LoTW.Configured() {
 			tuiOpts = append(tuiOpts, tui.WithLoTWSync(newLoTWQSOSyncer(session.Config, os.Getenv, db, writes, logger)))
@@ -169,6 +172,9 @@ var runTUI = func(parent context.Context, session config.Session, store logbook.
 	}
 	if dxccSyncer != nil {
 		wg.Go(func() { syncDXCCInBackground(ctx, dxccSyncer, logger) })
+	}
+	if watched != nil {
+		wg.Go(func() { watchLogbook(ctx, watched, watchEvery, logger, p.Send) })
 	}
 	for _, name := range slices.Sorted(maps.Keys(session.Config.Listeners)) {
 		cfg := session.Config.Listeners[name]
