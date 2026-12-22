@@ -137,6 +137,18 @@ func (f Field) String() string {
 	return fieldNames[f]
 }
 
+// ParseField returns the field whose name, as String returns it, is name,
+// ignoring case and surrounding space, and whether there is one.
+func ParseField(name string) (Field, bool) {
+	name = strings.TrimSpace(name)
+	for f, n := range fieldNames {
+		if strings.EqualFold(n, name) {
+			return Field(f), true
+		}
+	}
+	return 0, false
+}
+
 // Form holds the text of each field of the New QSO form, as typed.
 //
 // Dates and times are UTC, in the layouts and short forms ParseDate and

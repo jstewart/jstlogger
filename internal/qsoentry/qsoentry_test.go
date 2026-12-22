@@ -594,3 +594,19 @@ func TestBuildTabValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestParseField(t *testing.T) {
+	for f := range FieldCount {
+		got, ok := ParseField(f.String())
+		require.True(t, ok, f.String())
+		assert.Equal(t, f, got)
+	}
+	got, ok := ParseField(" rst_sent ")
+	require.True(t, ok)
+	assert.Equal(t, RSTSent, got)
+
+	for _, name := range []string{"", "COUNTRY", "Field(3)", "QSO DATE"} {
+		_, ok := ParseField(name)
+		assert.False(t, ok, name)
+	}
+}
