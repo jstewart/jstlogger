@@ -94,6 +94,7 @@ These do one job and exit, without opening the app:
 | `--sync-dxcc`            | Update the [country file]({{< relref "/docs/using/logbook.md#the-country-file" >}}) |
 | `--backup [path]`        | [Back up your logbook]({{< relref "/docs/using/logbook.md#backing-up-your-logbook" >}}) |
 | `--mcp`                  | [Let an AI agent read your log]({{< relref "/docs/integrations/ai-agents.md" >}}); the agent's app starts this itself |
+| `--mcp-write`            | With `--mcp`: [let the agent log, edit and tag QSOs]({{< relref "/docs/integrations/ai-agents.md#letting-the-agent-change-your-log" >}}) |
 | `--check-config`         | Check the config for mistakes                                       |
 | `--print-config`         | Print the settings in use (passwords hidden)                        |
 | `--print-default-config` | Print the example config with every option                          |
