@@ -229,6 +229,34 @@ func TestUpdateQSO(t *testing.T) {
 	assert.ElementsMatch(t, []string{"pota", AgentTag}, q.Tags, "an edited QSO is tagged too")
 }
 
+// tagFailingStore is a logbook whose Tag fails.
+type tagFailingStore struct{ *logbook.SQLiteStore }
+
+func (tagFailingStore) Tag(context.Context, []int64, ...string) error { return errBoom }
+
+// TestUpdateQSOTagsInTheSameWrite checks that an edited QSO is tagged in the
+// write that changes it, so it is never changed without the tag.
+func TestUpdateQSOTagsInTheSameWrite(t *testing.T) {
+	f := newFixture(t, seedQSOs()...)
+	c := connect(t, Config{
+		Logbook: f.log, Writer: tagFailingStore{f.log}, Stations: testStations,
+		DXCC: dxcc.Default(), LoTW: lotw.NewStore(f.log.DB()), EQSL: eqsl.NewStore(f.log.DB()),
+		Now: func() time.Time { return f.now },
+	})
+
+	text, isErr := call(t, c, "update_qso", args{"id": 1, "fields": map[string]string{"NAME": "Bob"}})
+
+	require.False(t, isErr, text)
+	q := f.get(t, 1)
+	assert.Equal(t, "Bob", q.Name)
+	assert.ElementsMatch(t, []string{"pota", AgentTag}, q.Tags)
+
+	text, isErr = call(t, c, "update_qso", args{"id": 1, "fields": map[string]string{"NAME": "Carl"}})
+
+	require.False(t, isErr, text)
+	assert.ElementsMatch(t, []string{"pota", AgentTag}, f.get(t, 1).Tags, "a QSO tagged already is tagged once")
+}
+
 func TestUpdateQSOWithoutChange(t *testing.T) {
 	f := newWriteFixture(t, seedQSOs()...)
 

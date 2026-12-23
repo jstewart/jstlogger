@@ -319,11 +319,11 @@ func (s *server) updateQSO(ctx context.Context, _ *mcp.CallToolRequest, in updat
 	if len(out.Changes) == 0 {
 		return nil, out, nil
 	}
+	// Update stores q's tags too, so the QSO is never changed without the
+	// agent tag. Tags match ignoring case, so one it has already is kept.
+	q.Tags = append(q.Tags, AgentTag)
 	if err := s.write.Update(ctx, q); err != nil {
 		return fail(err)
-	}
-	if err := s.write.Tag(ctx, []int64{q.ID}, AgentTag); err != nil {
-		return fail(fmt.Errorf("the QSO was changed, but tagging it %q failed: %w", AgentTag, err))
 	}
 	return nil, out, nil
 }
