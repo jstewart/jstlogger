@@ -43,7 +43,7 @@ Start jstlogger normally at least once first, so your logbook exists.
 ### Claude Code
 
 Install the jstlogger plugin. It connects Claude Code to jstlogger and
-adds [skills](#skills) that help Claude answer award questions well. In
+adds [skills](#skills) that help Claude answer award and QSL questions well. In
 Claude Code, type:
 
 ```text
@@ -202,6 +202,27 @@ Try asking:
 - What CQ zones am I missing on CW?
 
 You can also name the skill: `/jstlogger:award-progress WAS on 20m`.
+
+### QSL chaser
+
+For QSOs that aren't confirmed yet, whether or not you're after an award.
+Claude counts them first, then sorts them by what to do: upload to LoTW,
+wait for the other station's upload, check for a logging mistake, send an
+email, or send a card. QSOs that would give you a new entity, state, zone or
+continent come first. You get a few calls for each and a count of the rest,
+not a long list.
+
+It checks up to ten calls against the
+[LoTW and eQSL user lists]({{< relref "/docs/integrations/lotw-eqsl.md#lotw-and-eqsl-user-lists" >}}),
+so download those first for the best answers.
+
+Try asking:
+
+- Which of my QSOs from last month still aren't confirmed?
+- Who should I send cards to?
+- Which unconfirmed QSOs are with stations that use LoTW?
+
+You can also name the skill: `/jstlogger:qsl-chaser 20m this year`.
 
 ## What to know about the answers
 

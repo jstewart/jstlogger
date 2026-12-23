@@ -1,6 +1,6 @@
 ---
 name: award-progress
-description: Report progress toward the DXCC, WAS (Worked All States) and WAZ (Worked All Zones) amateur radio awards from the user's jstlogger log, and suggest what to chase next. Use when the user asks how close they are to one of these awards, which entities, states or zones they still need or haven't confirmed, or whom to ask for a QSL. Not for other awards, contest scores, or questions about a single QSO.
+description: Report progress toward the DXCC, WAS (Worked All States) and WAZ (Worked All Zones) amateur radio awards from the user's jstlogger log, and suggest what to chase next. Use when the user asks how close they are to one of these awards, which entities, states or zones they still need or haven't confirmed, or whom to ask for a QSL to finish one of these awards. Not for other awards, contest scores, or questions about a single QSO.
 ---
 
 # Award progress
