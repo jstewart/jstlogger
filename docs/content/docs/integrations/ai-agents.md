@@ -9,8 +9,10 @@ jstlogger does this with the
 [Model Context Protocol](https://modelcontextprotocol.io) (MCP), which many
 AI apps support.
 
-It's off unless you set it up, and the agent can only read. It can't
-change, delete or upload anything.
+It's off unless you set it up. At first the agent can only read. If you
+want, you can also [let it log, edit and tag QSOs](#letting-the-agent-change-your-log),
+for example "log W1AW on 20m CW, 599 both ways". It can never delete or
+upload anything.
 
 ## What gets sent
 
@@ -98,6 +100,69 @@ The app starts and stops jstlogger by itself, so don't run `--mcp` by hand.
 You can keep logging in jstlogger at the same time, and the agent sees new
 QSOs right away.
 
+## Letting the agent change your log
+
+You can let the agent log new QSOs, fix the ones you have, and tag them.
+This is off unless you turn it on, by adding `--mcp-write` after `--mcp`.
+
+{{< callout type="warning" >}}
+Back up your logbook first with
+[`jstlogger --backup`]({{< relref "/docs/using/logbook.md#backing-up-your-logbook" >}}).
+Your log is a permanent record, and agents make mistakes.
+{{< /callout >}}
+
+### Turning it on
+
+In Claude Code, add a second server next to the plugin's:
+
+```sh
+claude mcp add --scope user jstlogger-write -- jstlogger --mcp --mcp-write
+```
+
+In Claude Desktop and other apps, add `"--mcp-write"` to the arguments:
+
+```json
+"args": ["--mcp", "--mcp-write"]
+```
+
+To turn it off again, remove the server or the argument.
+
+### What it can do
+
+- **Log a QSO.** It's checked the same way as on the
+  [New QSO screen]({{< relref "/docs/using/new-qso.md" >}}), and gets the
+  same defaults: now as the time, the usual signal reports, the DXCC entity
+  and zones of the call, and your default station. Name another station to
+  log from it.
+- **Edit a QSO.** It changes only the fields it names, and tells you each
+  one before and after, so a change can be put back.
+- **Tag and untag QSOs**, up to 100 at a time.
+
+It can't delete QSOs, upload to LoTW or eQSL, or control your radio.
+
+### Checking what it did
+
+Every QSO the agent logs or edits gets the tag `agent`. To see them, limit
+the index with `~y agent`. Fix or delete anything wrong as usual. Once
+you're happy, mark the QSOs and take the tag off with `;Y`. The agent
+can't take that tag off itself.
+
+If jstlogger is open while the agent works, the changes show up within a
+couple of seconds.
+
+### Safety checks
+
+- **Your app asks first.** jstlogger tells your AI app which tools change
+  the log. Most apps ask you before running one, and show what the agent
+  wants to do. Read it before you say yes.
+- **Likely duplicates are refused.** If you already logged the same call on
+  the same band and mode within 15 minutes, the agent has to check with you
+  before logging it again.
+- **Text in your log isn't trusted.** Comments and names come from other
+  people, callbooks and imported files, and could try to give the agent
+  orders. The agent is told to ignore them. The limits above are built
+  into jstlogger, so they hold even if it doesn't.
+
 ## Things to ask
 
 - How close am I to Worked All States, and which states are missing?
@@ -108,6 +173,13 @@ QSOs right away.
 - How many QSOs did I make each month this year?
 - Which of my unconfirmed QSOs are with stations that use LoTW?
 - Show me last weekend's POTA contacts.
+
+With [`--mcp-write`](#letting-the-agent-change-your-log) on, you can also
+say things like:
+
+- Log K1ABC on 40m SSB just now, 59 both ways, name Bob.
+- Tag Saturday's QSOs `field-day`.
+- Fix the grid on my last QSO: it should be FN31pr.
 
 ## Skills
 

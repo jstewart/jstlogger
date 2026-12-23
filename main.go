@@ -68,8 +68,9 @@ func newTransport() http.RoundTripper {
 
 // runTUI starts the terminal UI on store, the rig when the session enables
 // one, and background syncs of the LoTW activity feed, the eQSL AG member
-// list and the DXCC country file when store is a SQLite logbook, and the
-// configured UDP listeners, and blocks until the UI exits. Rig events, the
+// list and the DXCC country file when store is a SQLite logbook, a watch
+// for other programs' changes to that logbook, and the configured UDP
+// listeners, and blocks until the UI exits. Rig events, the
 // syncs' outcomes and the listeners' QSOs and errors are logged to logger;
 // all but the DXCC sync's outcome and listener errors are also sent to the
 // UI.
@@ -120,6 +121,7 @@ var runTUI = func(parent context.Context, session config.Session, store logbook.
 	var syncer *lotw.Syncer
 	var eqslSyncer *eqsl.Syncer
 	var dxccSyncer *dxcc.Syncer
+	var watched *logbook.SQLiteStore
 	if db, ok := store.(*logbook.SQLiteStore); ok {
 		users := lotw.NewStore(db.DB())
 		syncer = newLoTWSyncer(users, transport)
@@ -131,6 +133,7 @@ var runTUI = func(parent context.Context, session config.Session, store logbook.
 		table := loadDXCCTable(ctx, countries, logger)
 		dxccSyncer = newDXCCSyncer(countries, transport)
 		tuiOpts = append(tuiOpts, tui.WithLoTW(users), tui.WithEQSL(members), tui.WithDXCC(table))
+		watched = db
 		info.DXCC = table
 		if session.Config.LoTW.Configured() {
 			tuiOpts = append(tuiOpts, tui.WithLoTWSync(newLoTWQSOSyncer(session.Config, os.Getenv, db, writes, logger)))
@@ -169,6 +172,9 @@ var runTUI = func(parent context.Context, session config.Session, store logbook.
 	}
 	if dxccSyncer != nil {
 		wg.Go(func() { syncDXCCInBackground(ctx, dxccSyncer, logger) })
+	}
+	if watched != nil {
+		wg.Go(func() { watchLogbook(ctx, watched, watchEvery, logger, p.Send) })
 	}
 	for _, name := range slices.Sorted(maps.Keys(session.Config.Listeners)) {
 		cfg := session.Config.Listeners[name]
@@ -294,6 +300,8 @@ type options struct {
 	// the logbook.
 	backupPath string
 	mcp        bool
+	// mcpWrite adds, to --mcp, the tools that change the logbook.
+	mcpWrite bool
 }
 
 func main() {
@@ -354,7 +362,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	case opts.backup:
 		return report(stderr, runBackup(ctx, session, opts.backupPath, stderr))
 	case opts.mcp:
-		return report(stderr, runMCP(ctx, session, os.Stdin, stdout, stderr))
+		return report(stderr, runMCP(ctx, session, opts.mcpWrite, os.Stdin, stdout, stderr))
 	}
 
 	logger, closeLog := slog.New(slog.DiscardHandler), func() error { return nil }
@@ -415,6 +423,8 @@ func newFlagSet(opts *options, stderr io.Writer) *pflag.FlagSet {
 		"without a path the copy goes next to the logbook. Safe while jstlogger is running")
 	fs.BoolVar(&opts.mcp, "mcp", false, "let an AI agent query the logbook, read-only, as an MCP server on standard input and output. "+
 		"The agent's app starts this itself; safe while jstlogger is running")
+	fs.BoolVar(&opts.mcpWrite, "mcp-write", false, "with --mcp, also let the agent log, edit and tag QSOs. "+
+		"It can't delete QSOs, and tags those it logs or edits \"agent\". Back up first with --backup")
 	fs.BoolVar(&opts.debug, "debug", false, "write a debug log to $XDG_STATE_HOME/jstlogger/debug.log")
 	return fs
 }
@@ -462,6 +472,10 @@ func parseFlags(args []string, stderr io.Writer) (opts options, code int, ok boo
 			printStderr(stderr, "jstlogger: --%s requires a path\nRun 'jstlogger --help' for usage.\n", name)
 			return opts, exitUsage, false
 		}
+	}
+	if opts.mcpWrite && !opts.mcp {
+		printStderr(stderr, "jstlogger: --mcp-write requires --mcp\nRun 'jstlogger --help' for usage.\n")
+		return opts, exitUsage, false
 	}
 	if fs.Changed("tag") && !fs.Changed("import-adif") && !fs.Changed("export-adif") {
 		printStderr(stderr, "jstlogger: --tag requires --import-adif or --export-adif\nRun 'jstlogger --help' for usage.\n")

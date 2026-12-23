@@ -19,8 +19,9 @@ Created by Jason Stewart - K8JST
 - Logging from WSJT-X, JTDX and MSHV, with worked-before highlighting
 - LoTW sync without TQSL, and LoTW and eQSL AG status for every call
 - ADIF import and export
-- A read-only MCP server, so AI agents such as Claude can answer questions
-  about your log, and a Claude Code plugin that sets it up
+- An MCP server, so AI agents such as Claude can answer questions about
+  your log, and a Claude Code plugin that sets it up. It's read-only unless
+  you let the agent log, edit and tag QSOs too
 
 ## Install
 
