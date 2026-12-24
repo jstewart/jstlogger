@@ -173,6 +173,9 @@ couple of seconds.
 - How many QSOs did I make each month this year?
 - Which of my unconfirmed QSOs are with stations that use LoTW?
 - Show me last weekend's POTA contacts.
+- Which of my US QSOs have no state, so they don't count for WAS?
+- Check my last import for duplicates, or bands that don't match the
+  frequency.
 
 With [`--mcp-write`](#letting-the-agent-change-your-log) on, you can also
 say things like:
@@ -234,7 +237,12 @@ You can also name the skill: `/jstlogger:qsl-chaser 20m this year`.
   eQSLs only from Authenticity Guaranteed members, and your log doesn't say
   which ones those are.
 - **Missing details are left out.** A US QSO with no state logged can't count
-  toward WAS. The agent is told how many were skipped.
+  toward WAS. The agent is told which QSOs were skipped and why, so it can
+  tell you which ones to fix.
+- **The agent can check your log.** It finds QSOs whose band doesn't match
+  the frequency, frequencies outside the amateur bands, and the same QSO
+  logged twice within 15 minutes. It only reports them: fix them in
+  jstlogger.
 - **LoTW and eQSL status** comes from the
   [user lists]({{< relref "/docs/integrations/lotw-eqsl.md#lotw-and-eqsl-user-lists" >}})
   jstlogger has downloaded, not from a live lookup.
