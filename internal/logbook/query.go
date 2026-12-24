@@ -113,13 +113,18 @@ func (s *SQLiteStore) IDs(ctx context.Context, e Expr) ([]int64, error) {
 	return out, nil
 }
 
-func (s *SQLiteStore) ids(ctx context.Context, e Expr) (out []int64, err error) {
+func (s *SQLiteStore) ids(ctx context.Context, e Expr) ([]int64, error) {
 	conds, args, err := exprConds(e)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx,
-		"SELECT id FROM qso"+where(conds)+" ORDER BY start_utc DESC, id DESC", args...)
+	return s.queryIDs(ctx, "SELECT id FROM qso"+where(conds)+" ORDER BY start_utc DESC, id DESC", args...)
+}
+
+// queryIDs runs query, which selects QSO IDs, and returns them in order, or
+// nil when there are none.
+func (s *SQLiteStore) queryIDs(ctx context.Context, query string, args ...any) (out []int64, err error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("query qso ids: %w", err)
 	}

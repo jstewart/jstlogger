@@ -38,14 +38,21 @@ type AwardSlot struct {
 	QSOs int
 }
 
+// awardSlotKey holds the SQL expressions for the fields of AwardSlot that
+// say which slot a QSO is in, in AwardSlot's order: everything but
+// ConfirmedBy and QSOs.
+var awardSlotKey = []string{
+	"COALESCE(dxcc, 0)", "UPPER(TRIM(state))", "COALESCE(cqz, 0)", "UPPER(TRIM(cont))", "band", "mode", "submode",
+	`COALESCE((SELECT UPPER(TRIM(f.value)) FROM qso_adif_field f
+		WHERE f.qso_id = qso.id AND f.name = 'PROP_MODE'), '')`,
+}
+
 // awardSlotsSelect is the SELECT ... FROM part of the award slots query, which
 // groups the QSOs by what AwardSlot holds. A QSO is confirmed by a service
 // whose QSL status is received (Y), or verified (V), which ADIF used for a QSO
 // already credited toward DXCC. The services are joined with newlines, which a
 // service name never holds.
-const awardSlotsSelect = `SELECT COALESCE(dxcc, 0), UPPER(TRIM(state)), COALESCE(cqz, 0), UPPER(TRIM(cont)), band, mode, submode,
-	COALESCE((SELECT UPPER(TRIM(f.value)) FROM qso_adif_field f
-		WHERE f.qso_id = qso.id AND f.name = 'PROP_MODE'), ''),
+var awardSlotsSelect = "SELECT " + strings.Join(awardSlotKey, ", ") + `,
 	COALESCE((SELECT GROUP_CONCAT(c.service, char(10) ORDER BY c.service) FROM qso_confirmation c
 		WHERE c.qso_id = qso.id AND UPPER(TRIM(c.rcvd)) IN ('Y', 'V')), ''),
 	COUNT(*) FROM qso`
@@ -94,4 +101,35 @@ func (s *SQLiteStore) awardSlots(ctx context.Context, e Expr) (out []AwardSlot, 
 		return nil, fmt.Errorf("query award slots: %w", err)
 	}
 	return out, nil
+}
+
+// AwardSlotIDs returns the IDs of up to limit QSOs matching e that are in any
+// of slots, newest first. A QSO is in a slot when it has the slot's values
+// for every field but ConfirmedBy and QSOs, as AwardSlots reports them. It
+// returns an error wrapping ErrInvalidFilter if a Filter in e is invalid.
+func (s *SQLiteStore) AwardSlotIDs(ctx context.Context, e Expr, slots []AwardSlot, limit int) ([]int64, error) {
+	if len(slots) == 0 || limit <= 0 {
+		return nil, nil
+	}
+	conds, args, err := exprConds(e)
+	if err != nil {
+		return nil, fmt.Errorf("logbook: award slot ids: %w", err)
+	}
+	eq := make([]string, len(awardSlotKey))
+	for i, x := range awardSlotKey {
+		eq[i] = x + " = ?"
+	}
+	match := "(" + strings.Join(eq, " AND ") + ")"
+	inSlot := make([]string, len(slots))
+	for i, sl := range slots {
+		inSlot[i] = match
+		args = append(args, sl.DXCC, sl.State, sl.CQZ, sl.Continent, sl.Band, sl.Mode, sl.Submode, sl.PropMode)
+	}
+	conds = append(conds, "("+strings.Join(inSlot, " OR ")+")")
+	args = append(args, limit)
+	ids, err := s.queryIDs(ctx, "SELECT id FROM qso"+where(conds)+" ORDER BY start_utc DESC, id DESC LIMIT ?", args...)
+	if err != nil {
+		return nil, fmt.Errorf("logbook: award slot ids: %w", err)
+	}
+	return ids, nil
 }
