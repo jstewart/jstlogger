@@ -79,7 +79,7 @@ func TestMCPProcess(t *testing.T) {
 
 	tools, err := client.ListTools(t.Context(), nil)
 	require.NoError(t, err)
-	assert.Len(t, tools.Tools, 7, "only the tools that read")
+	assert.Len(t, tools.Tools, 8, "only the tools that read")
 
 	total := func() int {
 		t.Helper()
@@ -111,7 +111,7 @@ func TestMCPWriteProcess(t *testing.T) {
 
 	tools, err := client.ListTools(t.Context(), nil)
 	require.NoError(t, err)
-	assert.Len(t, tools.Tools, 11, "the tools that read, and the ones that change the log")
+	assert.Len(t, tools.Tools, 12, "the tools that read, and the ones that change the log")
 
 	res, err := client.CallTool(t.Context(), &mcp.CallToolParams{
 		Name:      "log_qso",

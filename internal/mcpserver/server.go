@@ -13,6 +13,7 @@ import (
 	"github.com/jstewart/jstlogger/internal/dxcc"
 	"github.com/jstewart/jstlogger/internal/feed"
 	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/logcheck"
 	"github.com/jstewart/jstlogger/internal/pattern"
 	"github.com/jstewart/jstlogger/internal/qsoentry"
 )
@@ -21,6 +22,8 @@ import (
 type Logbook interface {
 	awards.Slotter
 	awards.AwardSlotter
+	logcheck.Source
+	AwardSlotIDs(ctx context.Context, e logbook.Expr, slots []logbook.AwardSlot, limit int) ([]int64, error)
 	Get(ctx context.Context, id int64) (logbook.QSO, error)
 	Count(ctx context.Context, e logbook.Expr) (int, error)
 	CountBy(ctx context.Context, e logbook.Expr, by logbook.GroupBy) ([]logbook.GroupCount, error)
@@ -150,6 +153,12 @@ func New(cfg Config) *mcp.Server {
 			"\"unknown\" means the list isn't there yet. It doesn't look up names or addresses."), s.lookupCall)
 	mcp.AddTool(srv, readOnly("list_tags", "List tags",
 		"List the tags the user has put on QSOs, for use in patterns as ~y TAG."), s.listTags)
+	mcp.AddTool(srv, readOnly("check_qsos", "Check QSOs",
+		fmt.Sprintf("Find QSOs whose details look wrong, newest first: a band that doesn't match the frequency, a frequency in no amateur band, "+
+			"and likely duplicates, which have the same call, band and mode as another QSO within %d minutes. "+
+			"A pattern limits which QSOs are checked, such as an import's tag; duplicates are still looked for in the whole log. "+
+			"It only reports: the user fixes QSOs in jstlogger. For QSOs an award leaves out, such as US QSOs with no state, use award_progress.\n\n",
+			int(logcheck.DuplicateWindow.Minutes()))+patternHelp), s.checkQSOs)
 	if s.write != nil {
 		s.addWriteTools(srv)
 	}
