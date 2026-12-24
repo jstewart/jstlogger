@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/jstewart/jstlogger/internal/mcpserver"
+	"github.com/jstewart/jstlogger/internal/pattern"
 )
 
 // The Claude Code plugin is files, not Go, so these tests check that it
@@ -124,6 +125,19 @@ func frontmatter(t *testing.T, doc string) map[string]string {
 // toolName matches a backquoted name in the form the server's tools take.
 var toolName = regexp.MustCompile("`([a-z]+(?:_[a-z]+)+)`")
 
+// examplePattern matches a backquoted search pattern, which starts with a
+// term such as ~Q or a negated one such as !~Q.
+var examplePattern = regexp.MustCompile("`(!?~[^`]*)`")
+
+// skillPaths returns the path of each skill's SKILL.md.
+func skillPaths(t *testing.T) []string {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(pluginDir(t), "skills", "*", "SKILL.md"))
+	require.NoError(t, err)
+	require.NotEmpty(t, paths)
+	return paths
+}
+
 func TestPluginSkills(t *testing.T) {
 	tools := map[string]bool{}
 	client := connectMCP(t)
@@ -133,10 +147,7 @@ func TestPluginSkills(t *testing.T) {
 	}
 	require.NotEmpty(t, tools)
 
-	paths, err := filepath.Glob(filepath.Join(pluginDir(t), "skills", "*", "SKILL.md"))
-	require.NoError(t, err)
-	require.NotEmpty(t, paths)
-	for _, path := range paths {
+	for _, path := range skillPaths(t) {
 		t.Run(filepath.Base(filepath.Dir(path)), func(t *testing.T) {
 			data, err := os.ReadFile(path)
 			require.NoError(t, err)
@@ -149,7 +160,21 @@ func TestPluginSkills(t *testing.T) {
 			for _, m := range matches {
 				assert.True(t, tools[m[1]], "%s names %s, which the server doesn't have", path, m[1])
 			}
+			for _, m := range examplePattern.FindAllStringSubmatch(doc, -1) {
+				_, err := pattern.Parse(m[1])
+				assert.NoError(t, err, "%s shows the pattern %s, which the server refuses", path, m[1])
+			}
 		})
+	}
+}
+
+func TestPluginSkillsAreDocumented(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("docs", "content", "docs", "integrations", "ai-agents.md"))
+	require.NoError(t, err)
+	for _, path := range skillPaths(t) {
+		name := filepath.Base(filepath.Dir(path))
+		assert.True(t, strings.Contains(string(data), "/jstlogger:"+name),
+			"the AI agents page shows how to call the %s skill, as /jstlogger:%s", name, name)
 	}
 }
 
