@@ -149,7 +149,7 @@ func TestToolsAreReadOnly(t *testing.T) {
 		assert.False(t, *tool.Annotations.OpenWorldHint, "%s reads only local data", tool.Name)
 	}
 	assert.ElementsMatch(t, []string{
-		"search_qsos", "get_qso", "log_stats", "worked_before", "award_progress", "lookup_call", "list_tags",
+		"search_qsos", "get_qso", "log_stats", "worked_before", "award_progress", "lookup_call", "list_tags", "check_qsos",
 	}, names)
 }
 
@@ -511,6 +511,12 @@ func (failingLogbook) Slots(context.Context, logbook.Expr) ([]logbook.Slot, erro
 func (failingLogbook) AwardSlots(context.Context, logbook.Expr) ([]logbook.AwardSlot, error) {
 	return nil, errBoom
 }
+func (failingLogbook) AwardSlotIDs(context.Context, logbook.Expr, []logbook.AwardSlot, int) ([]int64, error) {
+	return nil, errBoom
+}
+func (failingLogbook) Briefs(context.Context, logbook.Expr) ([]logbook.QSO, error) {
+	return nil, errBoom
+}
 func (failingLogbook) Tags(context.Context) ([]logbook.Tag, error) { return nil, errBoom }
 func (failingLogbook) TagsFor(context.Context, []int64) (map[int64][]string, error) {
 	return nil, errBoom
@@ -534,6 +540,7 @@ func TestToolsReportFailures(t *testing.T) {
 		"award_progress": {"award": "WAS"},
 		"lookup_call":    {"call": "W1AW"},
 		"list_tags":      {},
+		"check_qsos":     {},
 	} {
 		text, isErr := call(t, c, tool, a)
 		assert.True(t, isErr, tool)

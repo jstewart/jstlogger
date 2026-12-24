@@ -3,10 +3,12 @@ package mcpserver
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/jstewart/jstlogger/internal/awards"
+	"github.com/jstewart/jstlogger/internal/logbook"
 )
 
 // Caps on the items in each of award_progress's lists. The most is more than
@@ -44,6 +46,14 @@ type awardSkipped struct {
 	Ineligible  int `json:"ineligible" jsonschema:"QSOs on a band, or through a satellite or repeater, that doesn't count"`
 }
 
+type skippedQSO struct {
+	ID     int64  `json:"id"`
+	Start  string `json:"start" jsonschema:"UTC start time"`
+	Call   string `json:"call"`
+	Band   string `json:"band,omitempty"`
+	Reason string `json:"reason" jsonschema:"why the award leaves it out"`
+}
+
 type awardOutput struct {
 	Award            string       `json:"award"`
 	Band             string       `json:"band,omitempty" jsonschema:"left out for all bands"`
@@ -59,6 +69,8 @@ type awardOutput struct {
 	DeletedWorked    int          `json:"deleted_worked,omitempty" jsonschema:"deleted DXCC entities worked, not in the other counts"`
 	DeletedConfirmed int          `json:"deleted_confirmed,omitempty"`
 	Skipped          awardSkipped `json:"skipped" jsonschema:"QSOs on any band and in any mode left out of the counts, by reason"`
+	SkippedQSOs      []skippedQSO `json:"skipped_qsos" jsonschema:"the QSOs behind the skipped counts, newest first, so the user can fix them in jstlogger"`
+	SkippedTruncated bool         `json:"skipped_truncated" jsonschema:"whether skipped_qsos leaves some out; ask for a higher limit to see them"`
 	Breakdown        []awardCount `json:"breakdown" jsonschema:"counts for every band and class with anything worked"`
 }
 
@@ -120,6 +132,9 @@ func (s *server) awardProgress(ctx context.Context, _ *mcp.CallToolRequest, in a
 		Skipped:          awardSkipped(p.Skipped),
 		Breakdown:        []awardCount{},
 	}
+	if out.SkippedQSOs, out.SkippedTruncated, err = s.skippedQSOs(ctx, p, logbook.Filter{StationCallsigns: stations}, limit); err != nil {
+		return fail(err)
+	}
 	for _, t := range p.Tallies {
 		if t.Worked > 0 {
 			out.Breakdown = append(out.Breakdown, awardCount{
@@ -138,4 +153,44 @@ func firstItems(items []awards.Item, limit int) []awardItem {
 		out = append(out, awardItem(it))
 	}
 	return out
+}
+
+// skippedQSOs returns up to limit of the QSOs matching e that p skipped,
+// newest first, and whether there are more.
+func (s *server) skippedQSOs(ctx context.Context, p awards.Progress, e logbook.Expr, limit int) ([]skippedQSO, bool, error) {
+	byReason := map[awards.Reason][]logbook.AwardSlot{}
+	var reasons []awards.Reason
+	for _, sk := range p.SkippedSlots {
+		if _, ok := byReason[sk.Reason]; !ok {
+			reasons = append(reasons, sk.Reason)
+		}
+		byReason[sk.Reason] = append(byReason[sk.Reason], sk.Slot)
+	}
+	why := map[int64]awards.Reason{}
+	var ids []int64
+	for _, r := range reasons {
+		found, err := s.log.AwardSlotIDs(ctx, e, byReason[r], limit)
+		if err != nil {
+			return nil, false, err
+		}
+		for _, id := range found {
+			why[id] = r
+		}
+		ids = append(ids, found...)
+	}
+	out := []skippedQSO{}
+	if len(ids) > 0 {
+		qs, err := s.log.Index(ctx, logbook.Filter{IDs: ids}, logbook.DefaultSort, 0, limit)
+		if err != nil {
+			return nil, false, err
+		}
+		for _, q := range qs {
+			out = append(out, skippedQSO{
+				ID: q.ID, Start: q.StartUTC.UTC().Format(time.RFC3339), Call: q.Call, Band: q.Band, Reason: why[q.ID].String(),
+			})
+		}
+	}
+	sk := p.Skipped
+	total := sk.NoEntity + sk.NoState + sk.NoZone + sk.NoContinent + sk.Ineligible
+	return out, total > len(out), nil
 }

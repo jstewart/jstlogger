@@ -83,7 +83,7 @@ func TestWriteTools(t *testing.T) {
 		require.NotNil(t, tool.Annotations.DestructiveHint, tool.Name)
 		destructive[tool.Name] = *tool.Annotations.DestructiveHint
 	}
-	assert.Len(t, res.Tools, 11, "the read-only tools are there too")
+	assert.Len(t, res.Tools, 12, "the read-only tools are there too")
 	assert.Equal(t, map[string]bool{
 		"log_qso": false, "update_qso": true, "tag_qsos": false, "untag_qsos": true,
 	}, destructive, "the tools that change the log say so")

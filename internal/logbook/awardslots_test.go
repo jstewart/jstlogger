@@ -60,3 +60,56 @@ func TestAwardSlotsInvalidFilter(t *testing.T) {
 	_, err := s.AwardSlots(t.Context(), Filter{Confirmed: Confirmed(99)})
 	require.ErrorIs(t, err, ErrInvalidFilter)
 }
+
+func TestAwardSlotIDs(t *testing.T) {
+	s := newTestStore(t)
+	at := func(i int) time.Time { return queryT0.Add(time.Duration(i) * time.Minute) }
+	us := func(i int, call, band, mode, submode, state string) QSO {
+		return QSO{StartUTC: at(i), Call: call, Band: band, Mode: mode, Submode: submode,
+			DXCC: valid(291), State: state, CQZ: valid(5), Cont: "NA", StationCallsign: "N0CALL"}
+	}
+	confirmed := us(1, "K1ABC", "20m", "MFSK", "FT8", "")
+	confirmed.Confirmations = []Confirmation{{Service: ServiceLoTW, Rcvd: "Y"}}
+	other := us(4, "W9XYZ", "20m", "MFSK", "FT8", "")
+	other.StationCallsign = "N0CALL/P"
+	qs := seed(t, s,
+		us(0, "W1AW", "20m", "MFSK", "FT8", ""),
+		confirmed,
+		us(2, "K5OLD", "40m", "CW", "", ""),
+		us(3, "W1XX", "20m", "MFSK", "FT8", " ct"),
+		other,
+	)
+	noState20m := AwardSlot{DXCC: 291, CQZ: 5, Continent: "NA", Band: "20m", Mode: "MFSK", Submode: "FT8"}
+	noState40m := AwardSlot{DXCC: 291, CQZ: 5, Continent: "NA", Band: "40m", Mode: "CW"}
+	ct20m := noState20m
+	ct20m.State = "CT"
+	mine := Filter{StationCallsigns: []string{"N0CALL"}}
+
+	tests := []struct {
+		name  string
+		e     Expr
+		slots []AwardSlot
+		limit int
+		want  []int64
+	}{
+		{"one slot, confirmed or not, newest first", mine, []AwardSlot{noState20m}, 10, []int64{qs[1].ID, qs[0].ID}},
+		{"several slots", mine, []AwardSlot{noState20m, noState40m}, 10, []int64{qs[2].ID, qs[1].ID, qs[0].ID}},
+		{"up to the limit", mine, []AwardSlot{noState20m, noState40m}, 2, []int64{qs[2].ID, qs[1].ID}},
+		{"values as the slots hold them", mine, []AwardSlot{ct20m}, 10, []int64{qs[3].ID}},
+		{"every QSO with no expression", nil, []AwardSlot{noState20m}, 10, []int64{qs[4].ID, qs[1].ID, qs[0].ID}},
+		{"no slots", mine, nil, 10, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := s.AwardSlotIDs(t.Context(), tt.e, tt.slots, tt.limit)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestAwardSlotIDsInvalidFilter(t *testing.T) {
+	s := newTestStore(t)
+	_, err := s.AwardSlotIDs(t.Context(), Filter{Confirmed: Confirmed(99)}, []AwardSlot{{}}, 10)
+	require.ErrorIs(t, err, ErrInvalidFilter)
+}

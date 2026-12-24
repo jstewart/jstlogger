@@ -91,6 +91,9 @@ type Progress struct {
 	Tallies []Tally
 	// Skipped counts the QSOs that were left out.
 	Skipped Skipped
+	// SkippedSlots are the slots of the QSOs Skipped counts, in the order
+	// they were read, so the QSOs themselves can be found.
+	SkippedSlots []SkippedSlot
 }
 
 // Tally returns the tally for band, ignoring case, and class. A band of "" is
@@ -159,45 +162,79 @@ func CheckProgress(ctx context.Context, s AwardSlotter, a Award, stations []stri
 	for _, sl := range slots {
 		key, why := r.key(sl)
 		if why == counted && !r.eligible(sl) {
-			why = ineligible
+			why = Ineligible
 		}
 		if why == counted {
 			c.add(sl, key, r.confirmed(sl), r.bandAward(sl.Band))
 		} else {
 			p.Skipped.add(why, sl.QSOs)
+			if why != irrelevant {
+				p.SkippedSlots = append(p.SkippedSlots, SkippedSlot{Slot: sl, Reason: why})
+			}
 		}
 	}
 	p.Tallies = c.tallies(r.items())
 	return p, nil
 }
 
-// skip is why a QSO is left out of an award's tallies.
-type skip int
+// Reason is why QSOs are left out of an award's tallies.
+type Reason int
 
 const (
-	// counted means the QSO is not left out.
-	counted skip = iota
-	// irrelevant means the QSO could never count for the award.
+	// counted means the QSOs are not left out.
+	counted Reason = iota
+	// irrelevant means the QSOs could never count for the award, such as
+	// ones with Japan for WAS. They are in no Skipped count.
 	irrelevant
-	noEntity
-	noState
-	noZone
-	noContinent
-	ineligible
+	// NoEntity means the DXCC entity is missing or not a known one.
+	NoEntity
+	// NoState means a US QSO's state is missing or not one of the 50.
+	NoState
+	// NoZone means the CQ zone is missing or not a valid one.
+	NoZone
+	// NoContinent means the continent is missing or not a known one.
+	NoContinent
+	// Ineligible means the award's rules leave out the band, or QSOs
+	// through a satellite or a repeater.
+	Ineligible
 )
 
+// String returns what r means, such as "no US state".
+func (r Reason) String() string {
+	switch r {
+	case NoEntity:
+		return "no DXCC entity"
+	case NoState:
+		return "no US state"
+	case NoZone:
+		return "no CQ zone"
+	case NoContinent:
+		return "no continent"
+	case Ineligible:
+		return "band, satellite or repeater doesn't count"
+	case counted, irrelevant:
+	}
+	return fmt.Sprintf("Reason(%d)", int(r))
+}
+
+// SkippedSlot is a slot of QSOs an award's tallies leave out, and why.
+type SkippedSlot struct {
+	Slot   logbook.AwardSlot
+	Reason Reason
+}
+
 // add counts n QSOs left out for the reason why.
-func (s *Skipped) add(why skip, n int) {
+func (s *Skipped) add(why Reason, n int) {
 	switch why {
-	case noEntity:
+	case NoEntity:
 		s.NoEntity += n
-	case noState:
+	case NoState:
 		s.NoState += n
-	case noZone:
+	case NoZone:
 		s.NoZone += n
-	case noContinent:
+	case NoContinent:
 		s.NoContinent += n
-	case ineligible:
+	case Ineligible:
 		s.Ineligible += n
 	case counted, irrelevant:
 	}

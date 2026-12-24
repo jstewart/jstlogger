@@ -12,6 +12,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/jstewart/jstlogger/internal/logbook"
+	"github.com/jstewart/jstlogger/internal/logcheck"
 	"github.com/jstewart/jstlogger/internal/qsoentry"
 )
 
@@ -34,10 +35,6 @@ const (
 	maxTagQSOs     = 100
 	maxTagsPerCall = 10
 )
-
-// duplicateWindow is how close in time a QSO with the same call, band and
-// mode must be to look like a duplicate.
-const duplicateWindow = 15 * time.Minute
 
 // writeInstructions are added to the instructions when the tools can change
 // the log.
@@ -236,11 +233,10 @@ func (s *server) defaults(f *qsoentry.Form, now time.Time) {
 	}
 }
 
-// duplicate returns a logged QSO that q looks like a duplicate of: one with
-// the same call, band, mode and submode, starting within duplicateWindow of
-// q's start.
+// duplicate returns a logged QSO that q looks like a duplicate of, by
+// logcheck's rule.
 func (s *server) duplicate(ctx context.Context, q logbook.QSO) (logbook.QSO, bool, error) {
-	f := logbook.Filter{From: q.StartUTC.Add(-duplicateWindow), To: q.StartUTC.Add(duplicateWindow + time.Second)}
+	f := logbook.Filter{From: q.StartUTC.Add(-logcheck.DuplicateWindow), To: q.StartUTC.Add(logcheck.DuplicateWindow + time.Second)}
 	if q.Band != "" {
 		f.Bands = []string{q.Band}
 	}
@@ -249,8 +245,7 @@ func (s *server) duplicate(ctx context.Context, q logbook.QSO) (logbook.QSO, boo
 		return logbook.QSO{}, false, err
 	}
 	for _, n := range near {
-		if strings.EqualFold(n.Call, q.Call) && n.Band == q.Band &&
-			strings.EqualFold(n.Mode, q.Mode) && strings.EqualFold(n.Submode, q.Submode) {
+		if logcheck.Duplicate(n, q) {
 			return n, true, nil
 		}
 	}
