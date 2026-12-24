@@ -216,8 +216,49 @@ func TestProgressSkipped(t *testing.T) {
 		t.Run(tt.award.String(), func(t *testing.T) {
 			p := progress(t, tt.award, slots...)
 			assert.Equal(t, tt.want, p.Skipped)
+			assert.Equal(t, tt.want, sumSkipped(p.SkippedSlots), "the skipped slots make up the counts")
 			assert.Equal(t, tt.worked, tally(t, p, "", Mixed).Worked)
 		})
+	}
+}
+
+// sumSkipped adds up the QSOs in slots by why they were skipped.
+func sumSkipped(slots []SkippedSlot) Skipped {
+	var s Skipped
+	for _, sl := range slots {
+		switch sl.Reason {
+		case NoEntity:
+			s.NoEntity += sl.Slot.QSOs
+		case NoState:
+			s.NoState += sl.Slot.QSOs
+		case NoZone:
+			s.NoZone += sl.Slot.QSOs
+		case NoContinent:
+			s.NoContinent += sl.Slot.QSOs
+		case Ineligible:
+			s.Ineligible += sl.Slot.QSOs
+		}
+	}
+	return s
+}
+
+func TestProgressSkippedSlots(t *testing.T) {
+	noState := logbook.AwardSlot{DXCC: 291, CQZ: 5, Band: "20m", Mode: "SSB", QSOs: 4}
+	sat := logbook.AwardSlot{DXCC: 291, State: "CT", CQZ: 5, Band: "70cm", Mode: "FM", PropMode: "SAT", QSOs: 2}
+	japan := logbook.AwardSlot{DXCC: 339, CQZ: 25, Band: "20m", Mode: "SSB", QSOs: 8}
+	p := progress(t, WAS, noState, sat, japan,
+		logbook.AwardSlot{DXCC: 291, State: "CT", CQZ: 5, Band: "20m", Mode: "SSB", QSOs: 1})
+
+	assert.Equal(t, []SkippedSlot{{Slot: noState, Reason: NoState}, {Slot: sat, Reason: Ineligible}}, p.SkippedSlots,
+		"in the order given, without QSOs that could never count, such as Japan for WAS")
+}
+
+func TestReasonString(t *testing.T) {
+	for r, want := range map[Reason]string{
+		NoEntity: "no DXCC entity", NoState: "no US state", NoZone: "no CQ zone",
+		NoContinent: "no continent", Ineligible: "band, satellite or repeater doesn't count",
+	} {
+		assert.Equal(t, want, r.String())
 	}
 }
 

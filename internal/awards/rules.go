@@ -26,7 +26,7 @@ type rules struct {
 	// items returns the items to work, in the order to list them.
 	items func() []Item
 	// key returns the key of the slot's item, or why the slot has none.
-	key func(logbook.AwardSlot) (string, skip)
+	key func(logbook.AwardSlot) (string, Reason)
 }
 
 // rulesOf holds the rules of each award, looked up in December 2026:
@@ -131,9 +131,9 @@ func entities() []Item {
 }
 
 // entityKey returns the key of the slot's DXCC entity, current or deleted.
-func entityKey(sl logbook.AwardSlot) (string, skip) {
+func entityKey(sl logbook.AwardSlot) (string, Reason) {
 	if _, ok := dxcc.EntityName(sl.DXCC); !ok {
-		return "", noEntity
+		return "", NoEntity
 	}
 	return strconv.Itoa(sl.DXCC), counted
 }
@@ -141,7 +141,7 @@ func entityKey(sl logbook.AwardSlot) (string, skip) {
 // stateKey returns the abbreviation of the slot's US state. Alaska and Hawaii
 // are states whatever the QSOs' state says. The state of any other entity but
 // the US is a province of another country.
-func stateKey(sl logbook.AwardSlot) (string, skip) {
+func stateKey(sl logbook.AwardSlot) (string, Reason) {
 	switch sl.DXCC {
 	case entityAlaska:
 		return "AK", counted
@@ -150,7 +150,7 @@ func stateKey(sl logbook.AwardSlot) (string, skip) {
 	case entityUS:
 	default:
 		if _, ok := dxcc.EntityName(sl.DXCC); !ok {
-			return "", noEntity
+			return "", NoEntity
 		}
 		return "", irrelevant
 	}
@@ -159,7 +159,7 @@ func stateKey(sl logbook.AwardSlot) (string, skip) {
 		state = "MD"
 	}
 	if !slices.ContainsFunc(states, func(it Item) bool { return it.Key == state }) {
-		return "", noState
+		return "", NoState
 	}
 	return state, counted
 }
@@ -177,9 +177,9 @@ func zones() []Item {
 }
 
 // zoneKey returns the key of the slot's CQ zone.
-func zoneKey(sl logbook.AwardSlot) (string, skip) {
+func zoneKey(sl logbook.AwardSlot) (string, Reason) {
 	if sl.CQZ < 1 || sl.CQZ > cqZones {
-		return "", noZone
+		return "", NoZone
 	}
 	return strconv.Itoa(sl.CQZ), counted
 }
@@ -220,7 +220,7 @@ const (
 // continentKey returns the code of the slot's continent: the one logged, or
 // else its DXCC entity's. Antarctica's QSOs could never count, though the
 // country file puts its entity in South America.
-func continentKey(sl logbook.AwardSlot) (string, skip) {
+func continentKey(sl logbook.AwardSlot) (string, Reason) {
 	if sl.DXCC == entityAntarctica {
 		return "", irrelevant
 	}
@@ -232,7 +232,7 @@ func continentKey(sl logbook.AwardSlot) (string, skip) {
 	case cont == antarctica:
 		return "", irrelevant
 	case !isContinent(cont):
-		return "", noContinent
+		return "", NoContinent
 	}
 	return cont, counted
 }
