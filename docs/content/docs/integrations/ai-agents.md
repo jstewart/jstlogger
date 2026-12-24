@@ -43,8 +43,8 @@ Start jstlogger normally at least once first, so your logbook exists.
 ### Claude Code
 
 Install the jstlogger plugin. It connects Claude Code to jstlogger and
-adds [skills](#skills) that help Claude answer award and QSL questions well. In
-Claude Code, type:
+adds [skills](#skills) that help Claude with awards, QSLs and checking
+your log. In Claude Code, type:
 
 ```text
 /plugin marketplace add jstewart/jstlogger
@@ -226,6 +226,25 @@ Try asking:
 - Which unconfirmed QSOs are with stations that use LoTW?
 
 You can also name the skill: `/jstlogger:qsl-chaser 20m this year`.
+
+### Log review
+
+For finding QSOs that need fixing. Claude starts with what costs you award
+credit: US QSOs with no state, and QSOs with no entity, zone or continent.
+Then it checks for likely duplicates, and bands that don't match the
+frequency. You get a list of what to fix, most useful first, with the call,
+date and band of each so you can find it in jstlogger.
+
+Claude only reports what jstlogger finds. It doesn't change your log or
+guess a missing state for you.
+
+Try asking:
+
+- Why don't all my US QSOs count for WAS?
+- Check my last import for problems.
+- Which QSOs have no state or zone?
+
+You can also name the skill: `/jstlogger:log-review last month`.
 
 ## What to know about the answers
 
