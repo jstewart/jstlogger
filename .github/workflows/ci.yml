@@ -19,10 +19,14 @@ env:
 jobs:
   test:
     # Releases ship macOS and Windows binaries, so test on those too.
+    # Hosted macOS runners are often short of capacity and cancel jobs
+    # before they start, so pull requests skip macOS. Pushes to main and
+    # the release checks, which see the tag push as their event, still
+    # test on it.
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       # Keep LF line endings on Windows so tests read the test data as
