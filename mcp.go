@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -75,12 +76,17 @@ func openLogbookReadOnly(ctx context.Context, path string) (*logbook.SQLiteStore
 	return store, nil
 }
 
+// mcpBusyTimeout is how long the MCP server's writes wait for jstlogger's,
+// such as a big import, to finish. An agent can wait longer than a person
+// at the keyboard, and failing means its change didn't happen.
+const mcpBusyTimeout = 30 * time.Second
+
 // openLogbookExisting opens the logbook at path for writing, as
 // openLogbookReadOnly opens it for reading, measuring distances from
 // stationGrid when a QSO has no MY_GRIDSQUARE. The caller must close the
 // store.
 func openLogbookExisting(ctx context.Context, path, stationGrid string) (*logbook.SQLiteStore, error) {
-	store, err := logbook.OpenExisting(ctx, path, logbook.Options{StationGrid: stationGrid})
+	store, err := logbook.OpenExisting(ctx, path, logbook.Options{StationGrid: stationGrid, BusyTimeout: mcpBusyTimeout})
 	if err != nil {
 		return nil, explainNotReady(err)
 	}

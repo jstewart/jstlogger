@@ -117,6 +117,16 @@ func fillForm(f *qsoentry.Form, fields map[string]string, tags bool) error {
 	return nil
 }
 
+// writeError returns err, from writing the log, explaining a logbook that
+// jstlogger kept busy for longer than the store waits.
+func writeError(err error) error {
+	if errors.Is(err, logbook.ErrBusy) {
+		return errors.New("jstlogger is busy writing the logbook, perhaps importing a file, so nothing changed. " +
+			"Tell the user, and try again in a moment")
+	}
+	return err
+}
+
 // formError returns err, from qsoentry.Build or Edit, with each message
 // naming its field, so the agent knows what to fix.
 func formError(err error) error {
@@ -175,7 +185,7 @@ func (s *server) logQSO(ctx context.Context, _ *mcp.CallToolRequest, in logInput
 	q.Tags = append(q.Tags, AgentTag)
 	stored, err := s.write.Add(ctx, q)
 	if err != nil {
-		return fail(err)
+		return fail(writeError(err))
 	}
 	return nil, logOutput{QSO: summarize(stored, stored.Tags, maxSummaryText)}, nil
 }
@@ -323,7 +333,7 @@ func (s *server) updateQSO(ctx context.Context, _ *mcp.CallToolRequest, in updat
 	// agent tag. Tags match ignoring case, so one it has already is kept.
 	q.Tags = append(q.Tags, AgentTag)
 	if err := s.write.Update(ctx, q); err != nil {
-		return fail(err)
+		return fail(writeError(err))
 	}
 	return nil, out, nil
 }
@@ -351,7 +361,7 @@ func (s *server) tagQSOs(ctx context.Context, _ *mcp.CallToolRequest, in tagInpu
 		return fail(err)
 	}
 	if err := s.write.Tag(ctx, in.IDs, tags...); err != nil {
-		return fail(err)
+		return fail(writeError(err))
 	}
 	return nil, tagOutput{IDs: in.IDs, Tags: tags}, nil
 }
@@ -369,7 +379,7 @@ func (s *server) untagQSOs(ctx context.Context, _ *mcp.CallToolRequest, in tagIn
 		return fail(fmt.Errorf("the %q tag marks what an agent changed; only the user can take it off, in jstlogger", AgentTag))
 	}
 	if err := s.write.Untag(ctx, in.IDs, tags...); err != nil {
-		return fail(err)
+		return fail(writeError(err))
 	}
 	return nil, tagOutput{IDs: in.IDs, Tags: tags}, nil
 }

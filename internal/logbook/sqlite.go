@@ -1,6 +1,7 @@
 package logbook
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite" // registers the "sqlite" database/sql driver
+	sqlite3 "modernc.org/sqlite/lib"
 
 	"github.com/jstewart/jstlogger/migrations"
 )
@@ -28,6 +30,10 @@ type Options struct {
 	// before migrating it to a newer schema. A new, empty logbook and one
 	// already at the latest schema are not backed up.
 	OnBackup func(b Backup)
+	// BusyTimeout is how long a write waits for another connection's,
+	// perhaps another program's, to finish before failing with an error
+	// wrapping ErrBusy; 0 means 5 seconds.
+	BusyTimeout time.Duration
 	// now returns the current time, used to name backups; nil means
 	// time.Now. Tests set it.
 	now func() time.Time
@@ -43,19 +49,30 @@ type SQLiteStore struct {
 
 var _ Store = (*SQLiteStore)(nil)
 
-// dsnPragmas are applied by the driver to every new connection. _txlock
-// makes transactions take the write lock when they begin: in WAL mode a
-// deferred transaction that reads and then writes fails at once with
-// SQLITE_BUSY if another connection wrote in between, and busy_timeout does
-// not retry that.
-const dsnPragmas = "_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_txlock=immediate"
+// defaultBusyTimeout is Options.BusyTimeout when it is 0.
+const defaultBusyTimeout = 5 * time.Second
+
+// ErrBusy is returned (wrapped) when a write waited Options.BusyTimeout for
+// another connection's write to finish, and gave up.
+var ErrBusy = errors.New("logbook: busy")
+
+// writePragmas returns the pragmas the driver applies to every new
+// connection of a store opened with opts. _txlock makes transactions take
+// the write lock when they begin: in WAL mode a deferred transaction that
+// reads and then writes fails at once with SQLITE_BUSY if another
+// connection wrote in between, and busy_timeout does not retry that.
+func writePragmas(opts Options) string {
+	busy := cmp.Or(opts.BusyTimeout, defaultBusyTimeout)
+	return fmt.Sprintf("_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(%d)&_txlock=immediate",
+		busy.Milliseconds())
+}
 
 // Open opens, creating if needed, the SQLite logbook at path and migrates it
 // to the latest schema. Before migrating an existing logbook it backs it up
 // next to path (see Backup and Options.OnBackup); if the backup fails, Open
 // fails and the logbook is left unchanged.
 func Open(ctx context.Context, path string, opts Options) (*SQLiteStore, error) {
-	dsn, err := sqliteDSN(path, dsnPragmas)
+	dsn, err := sqliteDSN(path, writePragmas(opts))
 	if err != nil {
 		return nil, fmt.Errorf("logbook: open %s: %w", path, err)
 	}
@@ -335,7 +352,7 @@ func (s *SQLiteStore) DeleteMany(ctx context.Context, ids []int64) error {
 func (s *SQLiteStore) inTx(ctx context.Context, fn func(tx *sql.Tx) error) (err error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("begin: %w", err)
+		return busy(fmt.Errorf("begin: %w", err))
 	}
 	defer func() {
 		if err != nil {
@@ -343,12 +360,21 @@ func (s *SQLiteStore) inTx(ctx context.Context, fn func(tx *sql.Tx) error) (err 
 		}
 	}()
 	if err := fn(tx); err != nil {
-		return err
+		return busy(err)
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit: %w", err)
+		return busy(fmt.Errorf("commit: %w", err))
 	}
 	return nil
+}
+
+// busy returns err, wrapping ErrBusy too when SQLite gave up waiting for
+// another connection's write.
+func busy(err error) error {
+	if sqliteCode(err) == sqlite3.SQLITE_BUSY {
+		return fmt.Errorf("%w: %w", ErrBusy, err)
+	}
+	return err
 }
 
 // requireOneRow returns ErrNotFound if res affected no rows.

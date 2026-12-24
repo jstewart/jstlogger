@@ -18,7 +18,7 @@ func OpenExisting(ctx context.Context, path string, opts Options) (*SQLiteStore,
 	if _, err := os.Stat(path); err != nil {
 		return nil, fmt.Errorf("logbook: open existing: %w", err)
 	}
-	// Opening with dsnPragmas switches the file to WAL, so the schema is
+	// Opening with writePragmas switches the file to WAL, so the schema is
 	// checked first, on a connection that changes nothing.
 	ro, err := OpenReadOnly(ctx, path)
 	if err != nil {
@@ -27,7 +27,7 @@ func OpenExisting(ctx context.Context, path string, opts Options) (*SQLiteStore,
 	if err := ro.Close(); err != nil {
 		return nil, fmt.Errorf("logbook: open existing: %w", err)
 	}
-	dsn, err := sqliteDSN(path, dsnPragmas)
+	dsn, err := sqliteDSN(path, writePragmas(opts))
 	if err != nil {
 		return nil, fmt.Errorf("logbook: open %s: %w", path, err)
 	}

@@ -84,8 +84,18 @@ func TestOpenExistingTooNew(t *testing.T) {
 // once, as jstlogger and its MCP server do, and loses nothing.
 func TestWritingFromTwoPrograms(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "logbook.db")
-	stores := []*SQLiteStore{openTestStore(t, path), openTestExisting(t, path)}
 	ctx := t.Context()
+	// Both write in a tight loop, which real programs don't, so one can
+	// keep missing the moments the other lets go of the lock. On a slow
+	// runner that takes seconds; a minute is enough for any.
+	patient := Options{StationGrid: testStationGrid, BusyTimeout: time.Minute}
+	jstlogger, err := Open(ctx, path, patient)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, jstlogger.Close()) })
+	mcp, err := OpenExisting(ctx, path, patient)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, mcp.Close()) })
+	stores := []*SQLiteStore{jstlogger, mcp}
 	const each = 25
 
 	var wg sync.WaitGroup
@@ -178,4 +188,49 @@ func TestWatchChangesStopsOnError(t *testing.T) {
 
 	err = s.WatchChanges(t.Context(), time.Millisecond, func() {})
 	require.Error(t, err)
+}
+
+// holdWriteLock takes s's write lock, as a long import does, and returns a
+// function that lets it go.
+func holdWriteLock(t *testing.T, s *SQLiteStore) func() {
+	t.Helper()
+	conn, err := s.db.Conn(t.Context())
+	require.NoError(t, err)
+	_, err = conn.ExecContext(t.Context(), "BEGIN IMMEDIATE")
+	require.NoError(t, err)
+	var once sync.Once
+	release := func() {
+		once.Do(func() {
+			_, err := conn.ExecContext(context.Background(), "COMMIT")
+			assert.NoError(t, err)
+			assert.NoError(t, conn.Close())
+		})
+	}
+	t.Cleanup(release)
+	return release
+}
+
+func TestWritingWhileAnotherProgramWrites(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "logbook.db")
+	release := holdWriteLock(t, openTestStore(t, path))
+	q := QSO{StartUTC: queryT0, Call: "W1AW", Band: "20m", Mode: "CW"}
+
+	impatient, err := OpenExisting(t.Context(), path, Options{BusyTimeout: 50 * time.Millisecond})
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, impatient.Close()) })
+	_, err = impatient.Add(t.Context(), q)
+	require.ErrorIs(t, err, ErrBusy, "it gave up waiting")
+
+	patient, err := OpenExisting(t.Context(), path, Options{BusyTimeout: time.Minute})
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, patient.Close()) })
+	time.AfterFunc(300*time.Millisecond, release)
+	_, err = patient.Add(t.Context(), q)
+	require.NoError(t, err, "it waited for the other write to finish")
+}
+
+func TestBusyTimeoutPragma(t *testing.T) {
+	assert.Contains(t, writePragmas(Options{}), "busy_timeout(5000)", "5 seconds unless given")
+	assert.Contains(t, writePragmas(Options{BusyTimeout: 30 * time.Second}), "busy_timeout(30000)")
+	assert.Contains(t, writePragmas(Options{}), "_txlock=immediate")
 }
