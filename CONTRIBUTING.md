@@ -58,6 +58,9 @@ Before you open a pull request:
 
 - Run `just format`, `just lint` and `just test`. CI runs the linters and
   govulncheck on every pull request and fails if either finds a problem.
+  It runs the tests on Linux and Windows. macOS tests run once a change is
+  on main, so if you're not on a Mac, watch for a failure there after
+  merging.
 - Add or update tests for what you changed. Tests use testify's `assert`
   and `require`, and mocks generated with `mockgen`.
 - Don't add a dependency without asking first; prefer the standard library.
