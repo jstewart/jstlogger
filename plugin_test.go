@@ -122,7 +122,8 @@ func frontmatter(t *testing.T, doc string) map[string]string {
 	return fields
 }
 
-// toolName matches a backquoted name in the form the server's tools take.
+// toolName matches a backquoted name in the form the server's tools and
+// their fields take.
 var toolName = regexp.MustCompile("`([a-z]+(?:_[a-z]+)+)`")
 
 // examplePattern matches a backquoted search pattern, which starts with a
@@ -139,13 +140,22 @@ func skillPaths(t *testing.T) []string {
 }
 
 func TestPluginSkills(t *testing.T) {
-	tools := map[string]bool{}
+	// names holds the tools' names and the fields they take and return,
+	// which a skill may name too.
+	names := map[string]bool{}
 	client := connectMCP(t)
 	for tool, err := range client.Tools(t.Context(), nil) {
 		require.NoError(t, err)
-		tools[tool.Name] = true
+		names[tool.Name] = true
+		for _, schema := range []any{tool.InputSchema, tool.OutputSchema} {
+			data, err := json.Marshal(schema)
+			require.NoError(t, err)
+			var v any
+			require.NoError(t, json.Unmarshal(data, &v))
+			addProperties(names, v)
+		}
 	}
-	require.NotEmpty(t, tools)
+	require.NotEmpty(t, names)
 
 	for _, path := range skillPaths(t) {
 		t.Run(filepath.Base(filepath.Dir(path)), func(t *testing.T) {
@@ -158,7 +168,7 @@ func TestPluginSkills(t *testing.T) {
 			matches := toolName.FindAllStringSubmatch(doc, -1)
 			assert.NotEmpty(t, matches, "a skill names the tools it uses")
 			for _, m := range matches {
-				assert.True(t, tools[m[1]], "%s names %s, which the server doesn't have", path, m[1])
+				assert.True(t, names[m[1]], "%s names %s, which is no tool or field the server has", path, m[1])
 			}
 			for _, m := range examplePattern.FindAllStringSubmatch(doc, -1) {
 				_, err := pattern.Parse(m[1])
@@ -175,6 +185,26 @@ func TestPluginSkillsAreDocumented(t *testing.T) {
 		name := filepath.Base(filepath.Dir(path))
 		assert.True(t, strings.Contains(string(data), "/jstlogger:"+name),
 			"the AI agents page shows how to call the %s skill, as /jstlogger:%s", name, name)
+	}
+}
+
+// addProperties adds to names the name of every property in the JSON schema
+// v, at any depth.
+func addProperties(names map[string]bool, v any) {
+	switch v := v.(type) {
+	case map[string]any:
+		if props, ok := v["properties"].(map[string]any); ok {
+			for name := range props {
+				names[name] = true
+			}
+		}
+		for _, x := range v {
+			addProperties(names, x)
+		}
+	case []any:
+		for _, x := range v {
+			addProperties(names, x)
+		}
 	}
 }
 
