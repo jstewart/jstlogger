@@ -412,3 +412,40 @@ func TestLogQSODuplicateAtOnce(t *testing.T) {
 	assert.Equal(t, calls-1, refused)
 	assert.Equal(t, 1, f.count(t))
 }
+
+// busyWriter is a Writer that can't get the logbook's write lock.
+type busyWriter struct{}
+
+func (busyWriter) Add(context.Context, logbook.QSO) (logbook.QSO, error) {
+	return logbook.QSO{}, fmt.Errorf("logbook: add qso: begin: %w", logbook.ErrBusy)
+}
+func (busyWriter) Update(context.Context, logbook.QSO) error {
+	return fmt.Errorf("logbook: update qso 1: %w", logbook.ErrBusy)
+}
+func (busyWriter) Tag(context.Context, []int64, ...string) error {
+	return fmt.Errorf("logbook: tag: %w", logbook.ErrBusy)
+}
+func (busyWriter) Untag(context.Context, []int64, ...string) error {
+	return fmt.Errorf("logbook: untag: %w", logbook.ErrBusy)
+}
+
+func TestWriteToolsWhileLogbookBusy(t *testing.T) {
+	f := newFixture(t, seedQSOs()...)
+	c := connect(t, Config{
+		Logbook: f.log, Writer: busyWriter{}, Stations: testStations,
+		DXCC: dxcc.Default(), LoTW: lotw.NewStore(f.log.DB()), EQSL: eqsl.NewStore(f.log.DB()),
+		Now: func() time.Time { return f.now },
+	})
+	for tool, a := range map[string]args{
+		"log_qso":    {"fields": map[string]string{"CALL": "K1ABC"}},
+		"update_qso": {"id": 1, "fields": map[string]string{"NAME": "Bob"}},
+		"tag_qsos":   {"ids": []int64{1}, "tags": []string{"dx"}},
+		"untag_qsos": {"ids": []int64{1}, "tags": []string{"dx"}},
+	} {
+		text, isErr := call(t, c, tool, a)
+		assert.True(t, isErr, tool)
+		assert.Contains(t, text, "jstlogger is busy writing the logbook", tool)
+		assert.Contains(t, text, "nothing changed", tool)
+		assert.Contains(t, text, "try again", tool)
+	}
+}

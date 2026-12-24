@@ -150,6 +150,10 @@ can't take that tag off itself.
 If jstlogger is open while the agent works, the changes show up within a
 couple of seconds.
 
+While jstlogger is busy writing, say importing a big ADIF file, the agent's
+changes wait for it to finish, for up to 30 seconds. If it takes longer,
+the agent is told that nothing changed and to try again.
+
 ### Safety checks
 
 - **Your app asks first.** jstlogger tells your AI app which tools change
